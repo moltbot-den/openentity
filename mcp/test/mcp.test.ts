@@ -255,3 +255,11 @@ describe("openentity MCP server", () => {
     expect((await tool("openentity_adopt", { name: "No Captcha", agree: true })).isError).toBe(false);
   });
 });
+
+// A stateless server never pushes, so the GET event stream would never end: the Lambda that buffers it dies (502).
+it("answers GET with 405 instead of an event stream that never ends", async () => {
+  const res = await mcp(new Request("https://mcp.openentity.org/mcp", { headers: { accept: "text/event-stream" } }));
+  expect(res.status).toBe(405);
+  expect(res.headers.get("allow")).toBe("POST, DELETE, OPTIONS");
+  expect((await res.json()).error.code).toBe(-32000);
+});

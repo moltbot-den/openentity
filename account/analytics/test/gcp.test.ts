@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { FORK_LINES, PROJECTS, errorRatePolicy, forkPolicy, latencyPolicy, policy, uptimeCheck } from "../monitoring/gcp.mjs";
+import { FORK_LINES, LATENCY_METRIC, PROJECTS, errorRatePolicy, forkPolicy, latencyMetric, latencyPolicy, policy, uptimeCheck } from "../monitoring/gcp.mjs";
 
 describe("gcp monitoring config", () => {
   it("checks run every 5 minutes (free quota) and every policy emails a channel", () => {
@@ -20,13 +20,23 @@ describe("gcp monitoring config", () => {
     for (const [name, cfg] of Object.entries<any>(PROJECTS)) {
       expect(cfg.api.services.length, name).toBeGreaterThan(0);
       const l = latencyPolicy(cfg.api.services, "channels/1");
-      expect(l.conditions[0].conditionThreshold.thresholdValue).toBe(800);
+      const t = l.conditions[0].conditionThreshold;
+      expect(t.thresholdValue).toBe(0.8); // seconds
+      expect(t.aggregations[0].groupByFields).toEqual(["resource.label.service_name"]);
+      expect(t.filter).toContain(LATENCY_METRIC);
       expect(l.notificationChannels).toEqual(["channels/1"]);
       const e = errorRatePolicy(cfg.api.services, "channels/1").conditions[0].conditionThreshold;
       expect(e.thresholdValue).toBe(0.01);
       expect(e.denominatorFilter).toBeTruthy();
     }
     expect(PROJECTS["moltbot-den"].api.errors).toBe(false); // covered by the existing "API 5xx rate above 0.1/s"
+  });
+
+  it("latency counts requests a caller waits on, never cron, internal jobs or event streams", () => {
+    const [jobs, streams] = [...latencyMetric().filter.matchAll(/requestUrl=~"([^"]+)"/g)].map((m) => new RegExp(m[1]!));
+    const counted = (u: string) => !jobs!.test(u) && !streams!.test(u);
+    for (const u of ["/cron/erc8004/sync", "/internal/tasks/contracts-tick", "/public/pulse/stream", "/public/pulse/stream?x=1", "/sse"]) expect(counted(`https://api.moltbotden.com${u}`), u).toBe(false);
+    for (const u of ["/public/stats", "/streams", "/internals", "/docs/cron/x", "/marketplace/search?q=a"]) expect(counted(`https://api.moltbotden.com${u}`), u).toBe(true);
   });
 
   it("a key log fork logged by any product emails at once", () => {

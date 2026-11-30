@@ -88,3 +88,26 @@ describe("social send guard", () => {
     expect(await env.db.first("SELECT 1 AS x FROM social_posts WHERE entry_id = 't3' AND platform IN ('threads', 'linkedin')")).toBeFalsy();
   });
 });
+
+describe("buffer quota", () => {
+  const at = (m: number) => new Date(NOW.getTime() + m * 60_000);
+  const count = (id: string) => E.db.first<{ n: number }>("SELECT count(*)::int AS n FROM social_posts WHERE entry_id = $1", [id]);
+
+  it("asks Buffer for its channels once, not on every cron tick, while a channel is not connected", async () => {
+    vi.stubGlobal("fetch", vi.fn(async (_u: string, init?: RequestInit) =>
+      Response.json({ data: String(init?.body).includes("organizations") ? { account: { organizations: [{ id: "o" }] } } : { channels: [] } })));
+    const env = { ...E, BUFFER_API_KEY: "quota-1" };
+    for (let i = 0; i < 6; i++) await postSocial(env, stats, at(10 * i), [{ ...entry, id: "q1" }]);
+    expect(fetch).toHaveBeenCalledTimes(2); // the organization and its channels
+    expect((await count("q1"))!.n).toBe(0); // no claim left, so the post goes out once the channel connects
+  });
+
+  it("stops calling after a 429 and leaves the post to go out later instead of failing it", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response('{"errors":[{"extensions":{"code":"RATE_LIMIT_EXCEEDED","window":"30d"}}]}', { status: 429 })));
+    const env = { ...E, BUFFER_API_KEY: "quota-2" };
+    await postSocial(env, stats, at(0), [{ ...entry, id: "q2" }]);
+    await postSocial(env, stats, at(10), [{ ...entry, id: "q2" }]);
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect((await count("q2"))!.n).toBe(0);
+  });
+});
