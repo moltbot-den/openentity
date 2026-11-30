@@ -1,7 +1,7 @@
 // Short-form video, posting half: each rendered video goes once to every video network that has credentials and a connected channel.
 // Ported from the One Frequency United feed: Meta Graph Reels, Zernio (TikTok, YouTube), Buffer (Pinterest video pins).
 import type { Env } from "./env.ts";
-import { form, GRAPH, NotConnected, ok, sendOnce, type Creds } from "./social.ts";
+import { bufferChannels, bufferQuery, form, GRAPH, NotConnected, ok, sendOnce, type Creds } from "./social.ts";
 import { dueVideos, type Script } from "./video.ts";
 
 export const VIDEO_PLATFORMS = ["instagram_reel", "facebook_reel", "tiktok", "youtube", "pinterest"] as const;
@@ -65,23 +65,14 @@ async function zernio(c: Creds, platform: "tiktok" | "youtube", caption: string,
 export const pinBoard = (boards: { serviceId: string; name: string }[]) => (boards.find((b) => /video/i.test(b.name)) ?? boards[0])?.serviceId;
 
 async function pinterest(c: Creds, caption: string, title: string, url: string) {
-  const q = async <T>(query: string, variables: Record<string, unknown> = {}) => {
-    const r = await ok<{ data?: T; errors?: { message: string }[] }>("buffer", await fetch("https://api.buffer.com", {
-      method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${c.BUFFER_API_KEY}` }, body: JSON.stringify({ query, variables }),
-    }));
-    if (!r.data) throw new Error(`buffer: ${JSON.stringify(r.errors ?? r).slice(0, 300)}`);
-    return r.data;
-  };
-  const { account } = await q<{ account: { organizations: { id: string }[] } }>("query{account{organizations{id}}}");
-  const { channels } = await q<{ channels: { id: string; service: string }[] }>(
-    "query($organizationId: OrganizationId!){channels(input:{organizationId:$organizationId}){id service}}", { organizationId: account.organizations[0]?.id });
+  const channels = await bufferChannels(c);
   const channel = channels.find((ch) => ch.service === "pinterest");
   if (!channel) throw new NotConnected("pinterest");
-  const { channel: ch } = await q<{ channel: { metadata: { boards?: { serviceId: string; name: string }[] } } }>(
+  const { channel: ch } = await bufferQuery<{ channel: { metadata: { boards?: { serviceId: string; name: string }[] } } }>(c,
     "query($id: ChannelId!){channel(input:{id:$id}){metadata{... on PinterestMetadata{boards{serviceId name}}}}}", { id: channel.id });
   const board = pinBoard(ch.metadata.boards ?? []);
   if (!board) throw new NotConnected("pinterest board");
-  const r = await q<{ createPost: { post?: { id: string }; message?: string } }>(
+  const r = await bufferQuery<{ createPost: { post?: { id: string }; message?: string } }>(c,
     "mutation($input: CreatePostInput!){createPost(input:$input){... on PostActionSuccess{post{id}} ... on MutationError{message}}}",
     { input: { text: caption, channelId: channel.id, schedulingType: "automatic", mode: "shareNow", assets: [{ video: { url } }], metadata: { pinterest: { boardServiceId: board, title: title.slice(0, 100), url: SITE } } } });
   if (!r.createPost.post) throw new Error(`buffer: ${r.createPost.message ?? "createPost failed"}`);

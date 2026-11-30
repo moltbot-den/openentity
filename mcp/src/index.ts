@@ -79,7 +79,10 @@ export function createMcp(deps: McpDeps): (req: Request) => Promise<Response> {
   const handle = serve(deps);
   return async (req) => {
     if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
-    const res = await handle(req);
+    // Stateless: there is nothing to push, and the GET event stream never ends, which kills the Lambda that buffers it.
+    const res = req.method === "GET"
+      ? Response.json({ jsonrpc: "2.0", error: { code: -32000, message: "Method not allowed." }, id: null }, { status: 405, headers: { allow: "POST, DELETE, OPTIONS" } })
+      : await handle(req);
     const headers = new Headers(res.headers);
     for (const [k, v] of Object.entries(CORS)) headers.set(k, v);
     return new Response(res.body, { status: res.status, statusText: res.statusText, headers });

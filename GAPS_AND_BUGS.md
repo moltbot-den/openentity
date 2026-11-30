@@ -208,3 +208,15 @@ Backlog for this repo. Ticket ids are `G-YYYY-NNN` across the Open Entity produc
 - suggested-fix: The calendar test gains the post lint (banned words, typed counts, brand forms) so every entry, not only video scripts, is linted in CI.
 - linked-pr: https://github.com/moltbot-den/openentity/pull/227
 - linked-issue: (none yet)
+
+### G-2026-107 [fixed] P1 bug
+
+- file: mcp/src/index.ts, registry/src/social.ts, registry/src/video-post.ts, account/analytics/monitoring/
+- area: monitoring
+- discovered: 2026-11-29 by owner (alert email volume)
+- summary: Alert mail fired about hourly. GET /mcp with Accept: text/event-stream returned a stream that never ends, so the Lambda exited and answered 502; Buffer was asked for its channels every 10 minutes per unconnected network until its 30-day quota ran out and every post failed; the p95 alarms counted cron jobs and event streams as request latency.
+- owner-agent: openentity
+- reviewer-agent: adversarial-review
+- suggested-fix: GET on the MCP door answers 405; Buffer channels are cached for 6 hours and a 429 pauses calls and leaves the post pending; the registry p95 alarm reads UrlRequestLatency; the GCP p95 policies read a log metric without cron, internal and stream routes, one series per service.
+- linked-pr: (none yet)
+- linked-issue: (none yet)

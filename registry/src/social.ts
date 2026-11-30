@@ -65,22 +65,47 @@ async function instagram(c: Creds, text: string, image: string) {
   return (await ok<{ id: string }>("instagram", await form(`${c.META_IG_USER_ID}/media_publish`, { creation_id: id, access_token: t }))).id;
 }
 
-async function buffer(c: Creds, p: keyof typeof BUFFER_SERVICE, text: string) {
-  const q = async <T>(query: string, variables: Record<string, unknown> = {}) => {
-    const r = await ok<{ data?: T; errors?: { message: string }[] }>("buffer", await fetch("https://api.buffer.com", {
-      method: "POST",
-      headers: { "content-type": "application/json", authorization: `Bearer ${c.BUFFER_API_KEY}` },
-      body: JSON.stringify({ query, variables }),
-    }));
-    if (!r.data) throw new Error(`buffer: ${JSON.stringify(r.errors ?? r).slice(0, 300)}`);
-    return r.data;
-  };
-  const { account } = await q<{ account: { organizations: { id: string }[] } }>("query{account{organizations{id}}}");
-  const { channels } = await q<{ channels: { id: string; service: string }[] }>(
+/** Buffer's API quota is per 30 days, so a 429 pauses every call for hours and the post waits like one with no channel yet. */
+export class RateLimited extends NotConnected {}
+const BUFFER_TTL_MS = 6 * 3600_000;
+// ponytail: per warm Lambda, so a few containers each ask once per 6 hours; move to the database if the quota still runs out.
+const bufferCache = new Map<string, { channels: { id: string; service: string }[]; until: number }>();
+const bufferPaused = new Map<string, number>();
+
+export async function bufferQuery<T>(c: Creds, query: string, variables: Record<string, unknown> = {}): Promise<T> {
+  const key = c.BUFFER_API_KEY!;
+  if (Date.now() < (bufferPaused.get(key) ?? 0)) throw new RateLimited("buffer");
+  const res = await fetch("https://api.buffer.com", {
+    method: "POST",
+    headers: { "content-type": "application/json", authorization: `Bearer ${key}` },
+    body: JSON.stringify({ query, variables }),
+  });
+  if (res.status === 429) {
+    console.warn(JSON.stringify({ buffer: "rate limited", detail: (await res.text()).slice(0, 300) }));
+    bufferPaused.set(key, Date.now() + BUFFER_TTL_MS);
+    throw new RateLimited("buffer");
+  }
+  const r = await ok<{ data?: T; errors?: { message: string }[] }>("buffer", res);
+  if (!r.data) throw new Error(`buffer: ${JSON.stringify(r.errors ?? r).slice(0, 300)}`);
+  return r.data;
+}
+
+/** The connected channels, asked for at most every 6 hours: the cron retries an unconnected network every 10 minutes. */
+export async function bufferChannels(c: Creds) {
+  const key = c.BUFFER_API_KEY!, hit = bufferCache.get(key);
+  if (hit && Date.now() < hit.until) return hit.channels;
+  const { account } = await bufferQuery<{ account: { organizations: { id: string }[] } }>(c, "query{account{organizations{id}}}");
+  const { channels } = await bufferQuery<{ channels: { id: string; service: string }[] }>(c,
     "query($organizationId: OrganizationId!){channels(input:{organizationId:$organizationId}){id service}}", { organizationId: account.organizations[0]?.id });
+  bufferCache.set(key, { channels, until: Date.now() + BUFFER_TTL_MS });
+  return channels;
+}
+
+async function buffer(c: Creds, p: keyof typeof BUFFER_SERVICE, text: string) {
+  const channels = await bufferChannels(c);
   const channel = channels.find((ch) => ch.service === BUFFER_SERVICE[p]);
   if (!channel) throw new NotConnected(p);
-  const r = await q<{ createPost: { post?: { id: string }; message?: string } }>(
+  const r = await bufferQuery<{ createPost: { post?: { id: string }; message?: string } }>(c,
     "mutation($input: CreatePostInput!){createPost(input:$input){... on PostActionSuccess{post{id}} ... on MutationError{message}}}",
     { input: { text, channelId: channel.id, schedulingType: "automatic", mode: "shareNow" } });
   if (!r.createPost.post) throw new Error(`buffer: ${r.createPost.message ?? "createPost failed"}`);
