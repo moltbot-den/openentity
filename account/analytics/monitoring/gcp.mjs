@@ -27,7 +27,7 @@ export const PROJECTS = {
     checks: [
       { name: "ass-api-uptime", host: "api.agentsecretstore.com", path: "/v1/health" },
       { name: "ass-frontend-uptime", host: "agentsecretstore.com", path: "/" },
-      { name: "ass-mcp-uptime", host: "mcp.agentsecretstore.com", path: "/sse" },
+      { name: "ass-mcp-uptime", host: "mcp.agentsecretstore.com", path: "/health" },
     ],
   },
   clawgrc: {
