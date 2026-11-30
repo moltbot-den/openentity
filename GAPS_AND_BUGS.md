@@ -218,5 +218,5 @@ Backlog for this repo. Ticket ids are `G-YYYY-NNN` across the Open Entity produc
 - owner-agent: openentity
 - reviewer-agent: adversarial-review
 - suggested-fix: GET on the MCP door answers 405; Buffer channels are cached for 6 hours and a 429 pauses calls and leaves the post pending; the registry p95 alarm reads UrlRequestLatency; the GCP p95 policies read a log metric without cron, internal and stream routes, one series per service.
-- linked-pr: (none yet)
+- linked-pr: https://github.com/moltbot-den/openentity/pull/229
 - linked-issue: (none yet)
