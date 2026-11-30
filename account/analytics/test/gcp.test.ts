@@ -11,6 +11,10 @@ describe("gcp monitoring config", () => {
         expect(policy(c, "id1", "channels/1").notificationChannels).toEqual(["channels/1"]);
       }
   });
+  it("never checks a path that needs a key: it answers 401 and the incident never closes", () => {
+    const paths = Object.values<any>(PROJECTS).flatMap((p) => p.checks.map((c: any) => c.path));
+    for (const x of ["/sse", "/mcp"]) expect(paths).not.toContain(x);
+  });
   it("covers the registry, account service and every product", () => {
     const hosts = Object.values<any>(PROJECTS).flatMap((p) => p.checks.map((c: any) => c.host));
     for (const h of ["account.openentity.org", "openentity.org", "api.moltbotden.com", "api.agentsecretstore.com", "api.clawgrc.com"]) expect(hosts).toContain(h);
