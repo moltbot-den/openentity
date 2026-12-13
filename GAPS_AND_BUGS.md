@@ -21,6 +21,18 @@ Backlog for this repo. Ticket ids are `G-YYYY-NNN` across the Open Entity produc
 
 ---
 
+### G-2026-108 [in-progress] P1 feature
+
+- file: spec/wag-profile.md, sdk/ts/src/wag.ts, sdk/python/openentity/wag.py, test-vectors/wag-1/
+- area: WAG profile
+- discovered: 2026-12-12 by owner request
+- summary: The standard has no way to tie a Workload Authorization Grant identity (iss, sub) to an Open Entity.
+- owner-agent: openentity
+- reviewer-agent: adversarial-review
+- suggested-fix: This PR: the WAG profile (the `entity` grant claim and the `openentity:wag` Entity Document extension), the SDK verifiers `verifyWag` and `wagEntity` in both SDKs, and the wag-1 vectors. Follow-up: the account service as a WAG issuer, and a registry lookup from (iss, sub) to an entity.
+- linked-pr: (none yet)
+- linked-issue: (none yet)
+
 ### G-2026-001 [fixed] P1 feature
 
 - file: sdk/ts/src/, sdk/python/openentity/

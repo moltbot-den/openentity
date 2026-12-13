@@ -94,8 +94,10 @@ import {
   verifyReceiptChain,
   verifyRequest,
   verifyResponse,
+  verifyWag,
+  wagEntity,
   withdraw
-} from "./chunk-ZYMEN23F.js";
+} from "./chunk-PN7C6AKW.js";
 export {
   A2A_EXTENSION_URI,
   CLIENTS,
@@ -192,5 +194,7 @@ export {
   verifyReceiptChain,
   verifyRequest,
   verifyResponse,
+  verifyWag,
+  wagEntity,
   withdraw
 };

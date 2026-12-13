@@ -74,13 +74,13 @@ function canonicalize(obj) {
 function parseJson(text) {
   const v = JSON.parse(text);
   const scopes = [];
-  const str = /"(?:[^"\\]|\\.)*"/y;
+  const str2 = /"(?:[^"\\]|\\.)*"/y;
   const colon = /\s*:/y;
   for (let i = 0; i < text.length; ) {
     const ch = text[i];
     if (ch === '"') {
-      str.lastIndex = i;
-      const m = str.exec(text)[0];
+      str2.lastIndex = i;
+      const m = str2.exec(text)[0];
       i += m.length;
       colon.lastIndex = i;
       if (scopes.length && colon.test(text)) {
@@ -2966,7 +2966,7 @@ var package_default = {
     lint: "tsc --noEmit",
     typecheck: "tsc --noEmit",
     test: "vitest run --fsModuleCachePath node_modules/.vitest-cache-sdk-ts --testTimeout=60000 --hookTimeout=60000",
-    "gen:vectors": "node scripts/gen-vectors.ts && node scripts/gen-owner-vectors.ts && node scripts/gen-commerce-vectors.ts"
+    "gen:vectors": "node scripts/gen-vectors.ts && node scripts/gen-owner-vectors.ts && node scripts/gen-commerce-vectors.ts && node scripts/gen-wag-vectors.ts"
   },
   dependencies: {
     "@cfworker/json-schema": "^4.1.1",
@@ -3523,6 +3523,98 @@ async function verifyAgentForCheckout(i) {
   return { decision: "step_up", reasons: [why], evidence };
 }
 
+// src/wag.ts
+import { p256 as p2562 } from "@noble/curves/nist.js";
+var finite = (v) => typeof v === "number" && Number.isFinite(v);
+var str = (v) => typeof v === "string" && v.length > 0;
+function decode(part, what) {
+  const b = b64u(part);
+  if (!b) fail2("malformed", `${what} is not strict base64url`);
+  let v;
+  try {
+    v = parseJson(new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(b));
+  } catch {
+    fail2("malformed", `${what} is not JSON`);
+  }
+  if (!isObj(v)) fail2("malformed", `${what} must be a JSON object`);
+  return v;
+}
+function point(k) {
+  if (k.kty !== "EC" || k.crv !== "P-256" || k.use !== void 0 && k.use !== "sig" || k.alg !== void 0 && k.alg !== "ES256") return null;
+  const x = b64u(k.x), y = b64u(k.y);
+  if (x?.length !== 32 || y?.length !== 32) return null;
+  try {
+    const pub = concat(Uint8Array.of(4), x, y);
+    p2562.Point.fromBytes(pub).assertValidity();
+    return pub;
+  } catch {
+    return null;
+  }
+}
+function verifyWag(grant, o) {
+  try {
+    if (typeof grant !== "string") fail2("malformed", "grant must be a compact JWS string");
+    const parts = grant.split(".");
+    if (parts.length !== 3) fail2("malformed", "a compact JWS has three parts");
+    const header = decode(parts[0], "header"), claims = decode(parts[1], "payload");
+    if (header.typ !== "oauth-wag+jwt") fail2("bad_type", `typ ${String(header.typ)} is not oauth-wag+jwt`);
+    if (header.alg !== "ES256") fail2("bad_alg", `alg ${String(header.alg)} is not ES256`);
+    if (header.crit !== void 0) fail2("malformed", "crit extensions are not supported");
+    const keys = Array.isArray(o.keys) ? o.keys : [];
+    const hit = typeof header.kid === "string" ? keys.filter((k) => isObj(k) && k.kid === header.kid) : [];
+    if (keys.some((k) => isObj(k) && "d" in k)) fail2("unknown_key", "the key set contains a private key");
+    const pub = hit.length === 1 ? point(hit[0]) : null;
+    if (!pub) fail2("unknown_key", "kid does not select exactly one ES256 P-256 public key");
+    const sig = b64u(parts[2]);
+    const msg = new TextEncoder().encode(`${parts[0]}.${parts[1]}`);
+    let good = false;
+    try {
+      good = sig?.length === 64 && p2562.verify(sig, msg, pub, { prehash: true, lowS: false, format: "compact" });
+    } catch {
+    }
+    if (!good) fail2("bad_signature", "the ES256 signature does not verify");
+    const c = claims;
+    const aud = c.aud;
+    for (const k of ["iss", "sub", "jti"]) if (!str(c[k])) fail2("missing_claim", `${k} must be a non-empty string`);
+    if (!(str(aud) || Array.isArray(aud) && aud.length > 0)) fail2("missing_claim", "aud must be a string or a non-empty array");
+    for (const k of ["exp", "iat"]) if (!finite(c[k])) fail2("missing_claim", `${k} must be a finite number`);
+    if (c.nbf !== void 0 && !finite(c.nbf)) fail2("missing_claim", "nbf must be a finite number when present");
+    const now = o.now ?? Math.floor(Date.now() / 1e3), skew = o.clockSkew ?? 60, maxLife = o.maxLifetime ?? 600;
+    if (c.iss !== o.issuer) fail2("wrong_issuer", `iss ${c.iss} is not ${o.issuer}`);
+    const accepted = [o.audience, ...o.audiences ?? []];
+    if (![aud].flat().every((a) => accepted.includes(a))) fail2("wrong_audience", "aud names a server other than this one");
+    if (now >= c.exp + skew) fail2("expired", "the grant expired");
+    if (c.iat > now + skew) fail2("not_yet_valid", "the grant is issued in the future");
+    if (c.nbf !== void 0 && c.nbf > now + skew) fail2("not_yet_valid", "the grant is not valid yet (nbf)");
+    if (c.exp - c.iat > maxLife) fail2("too_long", `the grant lives longer than ${maxLife} seconds`);
+    return { ok: true, claims: c, header };
+  } catch (x) {
+    if (x instanceof Fail) return { ok: false, error: x.code, message: x.message };
+    throw x;
+  }
+}
+var codepoints = (s) => [...s].length;
+function wagIdentities(ext) {
+  if (!isObj(ext) || Object.keys(ext).length !== 2 || ext.version !== 1 || !Array.isArray(ext.identities)) return null;
+  const ids = ext.identities;
+  if (ids.length < 1 || ids.length > 16) return null;
+  for (const i of ids) {
+    if (!isObj(i) || Object.keys(i).length !== 2 || typeof i.iss !== "string" || typeof i.sub !== "string") return null;
+    if (!/^https:\/\/[\x21-\x7e]+$/.test(i.iss) || /[?#]/.test(i.iss) || i.iss.length > 512) return null;
+    if (codepoints(i.sub) < 1 || codepoints(i.sub) > 512) return null;
+  }
+  return ids;
+}
+async function wagEntity(claims, document, resolver) {
+  if (claims.entity === void 0) return { result: "none" };
+  if (typeof claims.entity !== "string" || typeof claims.iss !== "string" || typeof claims.sub !== "string") return { result: "unconfirmed" };
+  if (!isObj(document) || document.eid !== claims.entity) return { result: "mismatch" };
+  const v = await verifyObject(document, resolver);
+  if (!v.ok || v.signer !== document.eid) return { result: "mismatch" };
+  const ids = wagIdentities(isObj(document.extensions) ? document.extensions["openentity:wag"] : void 0);
+  return ids?.some((i) => i.iss === claims.iss && i.sub === claims.sub) ? { result: "confirmed", eid: claims.entity } : { result: "unconfirmed" };
+}
+
 export {
   OpenEntityError,
   HttpSigError,
@@ -3619,5 +3711,7 @@ export {
   addReceiptEip712Proof,
   verifyReceipt,
   verifyReceiptChain,
-  verifyAgentForCheckout
+  verifyAgentForCheckout,
+  verifyWag,
+  wagEntity
 };

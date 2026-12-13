@@ -19,6 +19,7 @@ from .owner import approval_digest, payload_digest, verify_approval, verify_quor
 from .pair import pair_sas
 from .report import TrustReport, clear_trust_cache, did_web_resolver, trust
 from .schema import validate
+from .wag import verify_wag, wag_entity
 
 __version__ = "1.1.0"
 
@@ -30,4 +31,5 @@ __all__ = sorted([
     "cart_digest", "cart_error", "mandate_covers", "mandate_digest", "receipt_error", "receipt_eip712_digest", "add_receipt_eip712_proof", "sign_receipt", "verify_agent_for_checkout",
     "verify_mandate", "verify_receipt", "verify_receipt_chain", "RAILS",
     "validate", "approval_digest", "payload_digest", "verify_approval", "verify_quorum", "verify_key_log", "pair_sas", "Owner", "pair",
+    "verify_wag", "wag_entity",
 ])
