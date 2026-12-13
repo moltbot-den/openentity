@@ -26,6 +26,7 @@ import { COOKIE, accessToken, me, openSession, revoke, rotate, sessionOf } from 
 import * as signin from "./signin.ts";
 import * as stepup from "./stepup.ts";
 import * as store from "./store.ts";
+import * as wag from "./wag.ts";
 import type { WebConfig } from "./web/config.ts";
 import type { WsClient } from "./ws.ts";
 import type { Blobs } from "./blobs.ts";
@@ -168,7 +169,7 @@ export function createApp(d: Deps) {
     return c.body(null, 204);
   });
 
-  for (const m of [signin, methods, deletion, notify, store, approve, keylog, stepup, pairing, agents, mandates, orgs, events]) m.routes(app, d);
+  for (const m of [signin, methods, deletion, notify, store, approve, keylog, stepup, pairing, agents, mandates, orgs, events, wag]) m.routes(app, d);
   return app;
 }
 

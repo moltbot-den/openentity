@@ -340,6 +340,57 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/DidDocument'
+  /wag/.well-known/openid-configuration:
+    get:
+      operationId: getWagIssuerMetadata
+      tags: [Well-known]
+      summary: Metadata of the Workload Authorization Grant issuer
+      description: |
+        The issuer identifier is `https://<host>/wag` and the `issuer` member equals it exactly. A relying authorization
+        server registers that issuer once and fetches `jwks_uri` from here. Cache-Control public, max-age=600.
+      x-available: day-3
+      security: []
+      responses:
+        '200':
+          description: The metadata.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WagIssuerMetadata'
+  /.well-known/oauth-authorization-server/wag:
+    get:
+      operationId: getWagIssuerMetadataRfc8414
+      tags: [Well-known]
+      summary: Metadata of the Workload Authorization Grant issuer (RFC 8414 path form)
+      description: The same document as `/wag/.well-known/openid-configuration`.
+      x-available: day-3
+      security: []
+      responses:
+        '200':
+          description: The metadata.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WagIssuerMetadata'
+  /wag/jwks.json:
+    get:
+      operationId: getWagJwks
+      tags: [Well-known]
+      summary: Public keys that verify grants
+      description: |
+        The same ES256 key as `/.well-known/jwks.json`, at a URL of its own so a grant issuer registration never depends on
+        the access-token path. Grants carry `typ` `oauth-wag+jwt` and `iss` `https://<host>/wag`; access tokens carry `typ`
+        `at+jwt` and `iss` `https://<host>`, and this service accepts an access token only with its own `typ` and `iss`, so
+        sharing the key cannot turn one into the other. Cache-Control public, max-age=600.
+      x-available: day-3
+      security: []
+      responses:
+        '200':
+          description: The key set.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Jwks'
   /v1/health:
     get:
       operationId: getHealth
@@ -2678,6 +2729,57 @@ paths:
           description: 'error: agent_paused'
         '429':
           $ref: '#/components/responses/RateLimited'
+  /wag/token:
+    post:
+      operationId: issueWorkloadGrant
+      tags: [Agent API]
+      summary: Get a Workload Authorization Grant for the agent's own EID
+      description: |
+        Workload Authorization Grant (WAG) is an IETF Internet-Draft, draft-carleton-workload-authz-grant, by Paul Carleton
+        (Anthropic), Nick Steele (OpenAI), Aaron Parecki (Okta), Arndt Schwenkschuster (Defakto Security) and Brian Campbell
+        (Ping Identity). This endpoint is an issuer that follows it and the Open Entity WAG profile (spec/wag-profile.md).
+
+        The caller proves it controls an EID by signing the request with the EID's did:key (RFC 9421, as for every agent
+        route). No account, pairing, email, CAPTCHA or payment is involved, and an agent this service has never seen is
+        served. The grant names the EID as both `sub` and `entity`: header `typ` `oauth-wag+jwt`, `alg` ES256, `kid`
+        from `/wag/jwks.json`; claims `iss` (`https://<host>/wag`), `sub`, `entity`, `aud` (the request's audience, as given),
+        `iat`, `nbf`, `exp` (300 seconds after `iat`), `jti` (192 random bits), and `scope` and `aud_tenant` when sent.
+        The grant has no `nickname`: this service holds no verified name. The agent posts it to the relying server's token
+        endpoint with `grant_type` `urn:ietf:params:oauth:grant-type:jwt-bearer`.
+
+        The audience must be an https URL with no query or fragment and at most 512 characters, and never this service's
+        own origin. A grant is refused for an agent its owner paused (423 agent_paused). At most 120 grants an hour per
+        agent and 60 requests a minute per address (429 rate_limited with Retry-After).
+      x-available: day-3
+      security:
+        - agentSignature: []
+      parameters:
+        - $ref: '#/components/parameters/SignatureInputHeader'
+        - $ref: '#/components/parameters/ContentDigestHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WagRequest'
+      responses:
+        '200':
+          description: The grant.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WagGrant'
+        '400':
+          $ref: '#/components/responses/Error'
+          description: 'error: invalid_audience, bad_request'
+        '401':
+          $ref: '#/components/responses/Error'
+          description: 'error: signature_invalid, signature_replayed'
+        '423':
+          $ref: '#/components/responses/Error'
+          description: 'error: agent_paused'
+        '429':
+          $ref: '#/components/responses/RateLimited'
   /v1/notify:
     post:
       operationId: notify
@@ -4255,6 +4357,29 @@ components:
           type: array
           minItems: 1
           items: { $ref: '#/components/schemas/Jwk' }
+    WagIssuerMetadata:
+      type: object
+      required: [issuer, jwks_uri]
+      properties:
+        issuer: { type: string, format: uri, description: 'https://<host>/wag, equal to the `iss` of every grant.' }
+        jwks_uri: { type: string, format: uri, description: 'https://<host>/wag/jwks.json' }
+    WagRequest:
+      type: object
+      required: [audience]
+      properties:
+        audience: { type: string, maxLength: 512, pattern: '^https://', description: The relying authorization server's issuer identifier. No query or fragment; never this service's origin. }
+        scope: { type: string, maxLength: 512, description: 'Space-separated printable ASCII, passed into the grant as given.' }
+        aud_tenant: { type: string, maxLength: 512, description: Printable ASCII without spaces, passed into the grant as given. }
+    WagGrant:
+      type: object
+      required: [grant, issued_token_type, expires_in, issuer, subject, audience]
+      properties:
+        grant: { type: string, description: The signed grant, a compact JWS. }
+        issued_token_type: { type: string, const: 'urn:ietf:params:oauth:token-type:wag' }
+        expires_in: { type: integer, const: 300 }
+        issuer: { type: string, format: uri, description: 'The grant `iss`.' }
+        subject: { type: string, pattern: '^did:key:z6Mk[1-9A-HJ-NP-Za-km-z]+$', description: 'The grant `sub` and `entity`: the caller''s EID.' }
+        audience: { type: string, format: uri, description: 'The grant `aud`.' }
     IssuerMetadata:
       type: object
       required: [issuer, jwks_uri, token_endpoint, revocation_endpoint, grant_types_supported, response_types_supported, token_endpoint_auth_methods_supported]
