@@ -96,6 +96,8 @@ Input: the verified claims of a grant and the current Entity Document of the EID
 
 Only `confirmed` lets a server treat the entity's attestations, level and record as belonging to the caller. `unconfirmed` and `mismatch` are handled as `none`: the grant is still a valid grant, and the server's WAG policy for (`iss`, `sub`) applies. A server MUST NOT refuse a grant only because the link is not confirmed, unless its own policy requires a confirmed entity.
 
+A grant without an `entity` claim can still be looked up: a registry MAY answer `GET /v1/resolve/wag?iss=<iss>&sub=<sub>` with the entities whose current document lists exactly that (`iss`, `sub`) in `openentity:wag`. Every result is the entity's own statement and unconfirmed in the sense of the table above; only an `entity` claim in a verified grant, checked with `wagEntity`, confirms it. The registry's endpoint takes no credentials and shares the limit of `GET /v1/resolve/{did}`.
+
 What a server may then do is its own policy. Examples: require a registry level, read `custom:securemyagent:security_posture` before granting a sensitive scope, key its records on the EID so the agent keeps one history across platforms, or show the entity's name to an administrator.
 
 ## 6. Security considerations
@@ -108,4 +110,4 @@ What a server may then do is its own policy. Examples: require a registry level,
 
 ## 7. What this profile does not define
 
-How a grant is requested from a platform, access on behalf of a user (delegation stays with the Commerce Profile's mandates and with approval/2.0), any new grant type, token type or metadata field, and any registry endpoint. Those belong to the draft, or to a later version of this profile.
+How a grant is requested from a platform, access on behalf of a user (delegation stays with the Commerce Profile's mandates and with approval/2.0), any new grant type, token type or metadata field, and any registry endpoint beyond the lookup in section 5. Those belong to the draft, or to a later version of this profile.

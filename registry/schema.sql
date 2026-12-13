@@ -134,6 +134,15 @@ CREATE TABLE IF NOT EXISTS entity_capabilities (
 );
 CREATE INDEX IF NOT EXISTS entity_capabilities_by_capability ON entity_capabilities (capability);
 
+-- The (iss, sub) pairs listed in openentity:wag of each entity's latest Entity Document (spec/wag-profile.md section 3), for GET /resolve/wag.
+CREATE TABLE IF NOT EXISTS entity_wag (
+  eid TEXT NOT NULL,
+  iss TEXT NOT NULL,
+  sub TEXT NOT NULL,
+  PRIMARY KEY (eid, iss, sub)
+);
+CREATE INDEX IF NOT EXISTS entity_wag_by_identity ON entity_wag (iss, sub);
+
 -- Signed disputes (spec 10.5): against an entity, or one of its objects by SHA-256. Answered within 14 days.
 CREATE TABLE IF NOT EXISTS disputes (
   sha256 TEXT PRIMARY KEY,
