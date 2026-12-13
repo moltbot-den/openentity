@@ -8,8 +8,8 @@ Workload Authorization Grants, one call from every Open Entity client: both SDKs
 
 | Package | Registry | Directory | Live before | This batch |
 | --- | --- | --- | --- | --- |
-| `@openentity/sdk` | npm | `sdk/ts` | 1.1.0 (staged 2026-11-15, see below) | 1.2.0 |
-| `openentity` (CLI) | npm | `cli` | 0.7.0 (staged 2026-11-15, see below) | 0.8.0 |
+| `@openentity/sdk` | npm | `sdk/ts` | 1.1.0 | 1.2.0 |
+| `openentity` (CLI) | npm | `cli` | 0.7.0 | 0.8.0 |
 | `@openentity/mcp` | npm | `mcp` | never published | 0.4.0 |
 | `openentity` | PyPI | `sdk/python` | 1.1.0 | 1.2.0 |
 
@@ -45,10 +45,7 @@ sdk/ts cli sdk/python
 
 `mcp` is left out for the reason given in the 2026-11-15 batch below: npm adds a trusted publisher only to a package that exists, so its first version goes out from a signed-in npm CLI (the steps there, with `openentity-mcp-0.4.0.tgz` in place of 0.3.0).
 
-1. The 2026-11-15 batch is not live on npm: on 2026-12-12 the registry still serves `@openentity/sdk` 1.0.0 and `openentity` 0.6.0 as latest (PyPI `openentity` 1.1.0 is live), so those npm versions are most likely staged and waiting for approval. Open https://www.npmjs.com/settings/willcybertron/staged-packages first. Approve `@openentity/sdk` 1.1.0 and `openentity` 0.7.0 (and their bridges) before staging this batch: npm refuses a version that is already staged, and 1.2.0 and 0.8.0 are different versions, so they do not collide, but approving in order keeps the version history readable.
-2. Run `publish.yml` on `main` with the input above. The PyPI version goes live in this run; the npm versions are staged.
-3. Approve every staged version at the same staged-packages page (one 2FA session).
-4. First publish of `@openentity/mcp` 0.4.0 from a signed-in npm CLI, as the 2026-11-15 batch step 3 describes, then approve it with the others.
+Released 2026-12-13. The 2026-11-15 npm versions were approved first (`@openentity/sdk` 1.1.0, `openentity` 0.7.0 and the bridges), then `publish.yml` ran with the input above: PyPI `openentity` 1.2.0 went live in the run, and `@openentity/sdk` 1.2.0 and `openentity` 0.8.0 were staged and approved. `@openentity/mcp` 0.4.0 and `@openentity/commerce-check` 0.1.0 had their first publish staged from a signed-in npm CLI and were approved the same day. Check before the next batch whether those two packages have a trusted publisher; without one the workflow cannot stage them.
 
 ## 2026-11-15 batch
 
