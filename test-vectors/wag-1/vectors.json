@@ -1,0 +1,4698 @@
+{
+  "description": "WAG profile vectors (spec/wag-profile.md). verify: verifyWag(case.grant, {...context, ...case.context}) must equal `expect`: {ok: true, claims, header} (the decoded payload and header) or {ok: false, error}. context holds issuer, audience, now and keys (the issuer's JWKS keys list); a case's context replaces single fields (audiences, maxLifetime, clockSkew, keys). entity: wagEntity(case.claims, case.document) must equal `expect`: {result: \"none\"|\"unconfirmed\"|\"mismatch\"} or {result: \"confirmed\", eid}. Every error code of section 4 and every rule of sections 3 and 5 has a case that fails when the rule is removed.",
+  "warning": "PUBLISHED THROWAWAY KEYS FOR TEST VECTORS ONLY. The issuer secret is the SHA-256 of the string below and is published in this file; the entity keys are those of test-vectors/keys.json. Anyone can sign with them. Never use them for anything real.",
+  "issuer_key": {
+    "seed_text": "openentity wag-1 vector issuer",
+    "secret_hex": "03fe750976beed3498a085ee2611eb8a4f1e0682e841529906234e9ff14b5c06",
+    "kid": "sTdRkH1uGU0XZEI7TVItQksDPu6vBEPnJov1QLIjXtg"
+  },
+  "context": {
+    "issuer": "https://issuer.example/wag",
+    "audience": "https://as.example",
+    "now": 1797033600,
+    "keys": [
+      {
+        "kty": "EC",
+        "crv": "P-256",
+        "x": "mkSiSl7F0Epuc85OctzK1whvFgoCh4OkKIHPm2c21go",
+        "y": "KdlIwK_C4TgrsRsZLg0fOH1JcVecj2vhxZEi1bXIRuE",
+        "kid": "sTdRkH1uGU0XZEI7TVItQksDPu6vBEPnJov1QLIjXtg",
+        "use": "sig",
+        "alg": "ES256"
+      },
+      {
+        "kty": "EC",
+        "crv": "P-256",
+        "x": "cSsvCEACXXkUgqjPsov4GL1zUvrLB4gftLtWQoM4B9Y",
+        "y": "8c3pLNDwRky-tm7T1_qS0r8_r0q1-nwvJkLc7KfiFrQ",
+        "kid": "other-key",
+        "use": "sig",
+        "alg": "ES256"
+      }
+    ]
+  },
+  "verify": [
+    {
+      "name": "valid-string-aud",
+      "description": "aud is one string equal to the server.",
+      "grant": "eyJhbGciOiJFUzI1NiIsInR5cCI6Im9hdXRoLXdhZytqd3QiLCJraWQiOiJzVGRSa0gxdUdVMFhaRUk3VFZJdFFrc0RQdTZ2QkVQbkpvdjFRTElqWHRnIn0.eyJpc3MiOiJodHRwczovL2lzc3Vlci5leGFtcGxlL3dhZyIsInN1YiI6IndpbXNlOi8vaXNzdWVyLmV4YW1wbGUvYWdlbnQvdmVjdG9yLTEiLCJhdWQiOiJodHRwczovL2FzLmV4YW1wbGUiLCJpYXQiOjE3OTcwMzM1NzAsImV4cCI6MTc5NzAzMzg3MCwianRpIjoianRpLTAwMDEifQ.KKGZMjQJzefzqdEVSSo6eg-rr26NSKP5plBXEj9jrqR7P2TZ4_msJ6yAWl07yQcTjKJnOz4vr0Fy-1Gkcrq7NA",
+      "expect": {
+        "ok": true,
+        "claims": {
+          "iss": "https://issuer.example/wag",
+          "sub": "wimse://issuer.example/agent/vector-1",
+          "aud": "https://as.example",
+          "iat": 1797033570,
+          "exp": 1797033870,
+          "jti": "jti-0001"
+        },
+        "header": {
+          "alg": "ES256",
+          "typ": "oauth-wag+jwt",
+          "kid": "sTdRkH1uGU0XZEI7TVItQksDPu6vBEPnJov1QLIjXtg"
+        }
+      }
+    },
+    {
+      "name": "valid-array-aud",
+      "description": "aud is an array and every value is the server.",
+      "grant": "eyJhbGciOiJFUzI1NiIsInR5cCI6Im9hdXRoLXdhZytqd3QiLCJraWQiOiJzVGRSa0gxdUdVMFhaRUk3VFZJdFFrc0RQdTZ2QkVQbkpvdjFRTElqWHRnIn0.eyJpc3MiOiJodHRwczovL2lzc3Vlci5leGFtcGxlL3dhZyIsInN1YiI6IndpbXNlOi8vaXNzdWVyLmV4YW1wbGUvYWdlbnQvdmVjdG9yLTEiLCJhdWQiOlsiaHR0cHM6Ly9hcy5leGFtcGxlIiwiaHR0cHM6Ly9hcy5leGFtcGxlIl0sImlhdCI6MTc5NzAzMzU3MCwiZXhwIjoxNzk3MDMzODcwLCJqdGkiOiJqdGktMDAwMSJ9.Pf8Bydo5ycbnbPREy5DQ-qO2XXOZANpXyte5o2SUBm8U-Cb6-mtOaknrQ2SajsIheClTqIe6A7ZNZtXILiusPg",
+      "expect": {
+        "ok": true,
+        "claims": {
+          "iss": "https://issuer.example/wag",
+          "sub": "wimse://issuer.example/agent/vector-1",
+          "aud": [
+            "https://as.example",
+            "https://as.example"
+          ],
+          "iat": 1797033570,
+          "exp": 1797033870,
+          "jti": "jti-0001"
+        },
+        "header": {
+          "alg": "ES256",
+          "typ": "oauth-wag+jwt",
+          "kid": "sTdRkH1uGU0XZEI7TVItQksDPu6vBEPnJov1QLIjXtg"
+        }
+      }
+    },
+    {
+      "name": "valid-extra-audience",
+      "description": "aud is the token endpoint, which the caller lists in audiences.",
+      "grant": "eyJhbGciOiJFUzI1NiIsInR5cCI6Im9hdXRoLXdhZytqd3QiLCJraWQiOiJzVGRSa0gxdUdVMFhaRUk3VFZJdFFrc0RQdTZ2QkVQbkpvdjFRTElqWHRnIn0.eyJpc3MiOiJodHRwczovL2lzc3Vlci5leGFtcGxlL3dhZyIsInN1YiI6IndpbXNlOi8vaXNzdWVyLmV4YW1wbGUvYWdlbnQvdmVjdG9yLTEiLCJhdWQiOiJodHRwczovL2FzLmV4YW1wbGUvb2F1dGgvdG9rZW4iLCJpYXQiOjE3OTcwMzM1NzAsImV4cCI6MTc5NzAzMzg3MCwianRpIjoianRpLTAwMDEifQ.FiWghG6B1B_HCanDJpFYojjGR02rlLbjKnooan8VBJhiwIFEGWOcYMJM2uHG7HomeZV808DkfYTio5K7Cle9ZA",
+      "context": {
+        "audiences": [
+          "https://as.example/oauth/token"
+        ]
+      },
+      "expect": {
+        "ok": true,
+        "claims": {
+          "iss": "https://issuer.example/wag",
+          "sub": "wimse://issuer.example/agent/vector-1",
+          "aud": "https://as.example/oauth/token",
+          "iat": 1797033570,
+          "exp": 1797033870,
+          "jti": "jti-0001"
+        },
+        "header": {
+          "alg": "ES256",
+          "typ": "oauth-wag+jwt",
+          "kid": "sTdRkH1uGU0XZEI7TVItQksDPu6vBEPnJov1QLIjXtg"
+        }
+      }
+    },
+    {
+      "name": "valid-array-aud-both",
+      "description": "aud names the server and its token endpoint; both are accepted.",
+      "grant": "eyJhbGciOiJFUzI1NiIsInR5cCI6Im9hdXRoLXdhZytqd3QiLCJraWQiOiJzVGRSa0gxdUdVMFhaRUk3VFZJdFFrc0RQdTZ2QkVQbkpvdjFRTElqWHRnIn0.eyJpc3MiOiJodHRwczovL2lzc3Vlci5leGFtcGxlL3dhZyIsInN1YiI6IndpbXNlOi8vaXNzdWVyLmV4YW1wbGUvYWdlbnQvdmVjdG9yLTEiLCJhdWQiOlsiaHR0cHM6Ly9hcy5leGFtcGxlIiwiaHR0cHM6Ly9hcy5leGFtcGxlL29hdXRoL3Rva2VuIl0sImlhdCI6MTc5NzAzMzU3MCwiZXhwIjoxNzk3MDMzODcwLCJqdGkiOiJqdGktMDAwMSJ9.BUxzN4oMj5QANWxk9b5c5Pn37PiBKbgPnIV-p6FImOFA2ontYx_yMPA1bqwbU9NS6ct7WPyCQ3hXaKIcLjaBHw",
+      "context": {
+        "audiences": [
+          "https://as.example/oauth/token"
+        ]
+      },
+      "expect": {
+        "ok": true,
+        "claims": {
+          "iss": "https://issuer.example/wag",
+          "sub": "wimse://issuer.example/agent/vector-1",
+          "aud": [
+            "https://as.example",
+            "https://as.example/oauth/token"
+          ],
+          "iat": 1797033570,
+          "exp": 1797033870,
+          "jti": "jti-0001"
+        },
+        "header": {
+          "alg": "ES256",
+          "typ": "oauth-wag+jwt",
+          "kid": "sTdRkH1uGU0XZEI7TVItQksDPu6vBEPnJov1QLIjXtg"
+        }
+      }
+    },
+    {
+      "name": "valid-high-s",
+      "description": "The signature has a high s value. ES256 does not require low-s, so it verifies.",
+      "grant": "eyJhbGciOiJFUzI1NiIsInR5cCI6Im9hdXRoLXdhZytqd3QiLCJraWQiOiJzVGRSa0gxdUdVMFhaRUk3VFZJdFFrc0RQdTZ2QkVQbkpvdjFRTElqWHRnIn0.eyJpc3MiOiJodHRwczovL2lzc3Vlci5leGFtcGxlL3dhZyIsInN1YiI6IndpbXNlOi8vaXNzdWVyLmV4YW1wbGUvYWdlbnQvdmVjdG9yLTEiLCJhdWQiOiJodHRwczovL2FzLmV4YW1wbGUiLCJpYXQiOjE3OTcwMzM1NzAsImV4cCI6MTc5NzAzMzg3MCwianRpIjoianRpLTAwMDEifQ.KKGZMjQJzefzqdEVSSo6eg-rr26NSKP5plBXEj9jrqSEwJslHAZT2VN_paLENvjsMESTcmjn70OAvnkeiahqHQ",
+      "expect": {
+        "ok": true,
+        "claims": {
+          "iss": "https://issuer.example/wag",
+          "sub": "wimse://issuer.example/agent/vector-1",
+          "aud": "https://as.example",
+          "iat": 1797033570,
+          "exp": 1797033870,
+          "jti": "jti-0001"
+        },
+        "header": {
+          "alg": "ES256",
+          "typ": "oauth-wag+jwt",
+          "kid": "sTdRkH1uGU0XZEI7TVItQksDPu6vBEPnJov1QLIjXtg"
+        }
+      }
+    },
+    {
+      "name": "valid-extra-claims",
+      "description": "The entity claim and a claim nobody knows pass through unread.",
+      "grant": "eyJhbGciOiJFUzI1NiIsInR5cCI6Im9hdXRoLXdhZytqd3QiLCJraWQiOiJzVGRSa0gxdUdVMFhaRUk3VFZJdFFrc0RQdTZ2QkVQbkpvdjFRTElqWHRnIn0.eyJpc3MiOiJodHRwczovL2lzc3Vlci5leGFtcGxlL3dhZyIsInN1YiI6IndpbXNlOi8vaXNzdWVyLmV4YW1wbGUvYWdlbnQvdmVjdG9yLTEiLCJhdWQiOiJodHRwczovL2FzLmV4YW1wbGUiLCJpYXQiOjE3OTcwMzM1NzAsImV4cCI6MTc5NzAzMzg3MCwianRpIjoianRpLTAwMDEiLCJlbnRpdHkiOiJkaWQ6a2V5Ono2TWtuZU1rWnF3cVJpVTVtSnpTRzNrRHd6dDlQOEM1OU40TkdUZkJMZlNHRTdjNyIsInNjb3BlIjoicmVhZCJ9.v0bTLLs7MvwfCRTfw_AhRGcgMMD67F9qMnHH_2p8DpA1ehEjUGtJc1agPbqqMLJlc8YKebbqbEJ8DJIJLlwQxQ",
+      "expect": {
+        "ok": true,
+        "claims": {
+          "iss": "https://issuer.example/wag",
+          "sub": "wimse://issuer.example/agent/vector-1",
+          "aud": "https://as.example",
+          "iat": 1797033570,
+          "exp": 1797033870,
+          "jti": "jti-0001",
+          "entity": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7",
+          "scope": "read"
+        },
+        "header": {
+          "alg": "ES256",
+          "typ": "oauth-wag+jwt",
+          "kid": "sTdRkH1uGU0XZEI7TVItQksDPu6vBEPnJov1QLIjXtg"
+        }
+      }
+    },
+    {
+      "name": "valid-header-extras",
+      "description": "A header jwk and jku are ignored: the key still comes from the supplied set.",
+      "grant": "eyJhbGciOiJFUzI1NiIsInR5cCI6Im9hdXRoLXdhZytqd3QiLCJraWQiOiJzVGRSa0gxdUdVMFhaRUk3VFZJdFFrc0RQdTZ2QkVQbkpvdjFRTElqWHRnIiwiamt1IjoiaHR0cHM6Ly9hdHRhY2tlci5leGFtcGxlL2p3a3MiLCJqd2siOnsia3R5IjoiRUMiLCJjcnYiOiJQLTI1NiIsIngiOiJjU3N2Q0VBQ1hYa1VncWpQc292NEdMMXpVdnJMQjRnZnRMdFdRb000QjlZIiwieSI6IjhjM3BMTkR3Umt5LXRtN1QxX3FTMHI4X3IwcTEtbnd2SmtMYzdLZmlGclEiLCJraWQiOiJwVmUxSjNuX1lheG4zenFzODBKVVdfV0VKZ0drS0VlUUx5WFowZm02eTNZIiwidXNlIjoic2lnIiwiYWxnIjoiRVMyNTYifX0.eyJpc3MiOiJodHRwczovL2lzc3Vlci5leGFtcGxlL3dhZyIsInN1YiI6IndpbXNlOi8vaXNzdWVyLmV4YW1wbGUvYWdlbnQvdmVjdG9yLTEiLCJhdWQiOiJodHRwczovL2FzLmV4YW1wbGUiLCJpYXQiOjE3OTcwMzM1NzAsImV4cCI6MTc5NzAzMzg3MCwianRpIjoianRpLTAwMDEifQ.ZAgQ45ptoqjF6K9bqThacC-Ixli6ty9CKi8di1T4wH9UYXgbLwb-7pVIuOtinjsAAhq8JcL5C0pNcmX7BeSRMg",
+      "expect": {
+        "ok": true,
+        "claims": {
+          "iss": "https://issuer.example/wag",
+          "sub": "wimse://issuer.example/agent/vector-1",
+          "aud": "https://as.example",
+          "iat": 1797033570,
+          "exp": 1797033870,
+          "jti": "jti-0001"
+        },
+        "header": {
+          "alg": "ES256",
+          "typ": "oauth-wag+jwt",
+          "kid": "sTdRkH1uGU0XZEI7TVItQksDPu6vBEPnJov1QLIjXtg",
+          "jku": "https://attacker.example/jwks",
+          "jwk": {
+            "kty": "EC",
+            "crv": "P-256",
+            "x": "cSsvCEACXXkUgqjPsov4GL1zUvrLB4gftLtWQoM4B9Y",
+            "y": "8c3pLNDwRky-tm7T1_qS0r8_r0q1-nwvJkLc7KfiFrQ",
+            "kid": "pVe1J3n_Yaxn3zqs80JUW_WEJgGkKEeQLyXZ0fm6y3Y",
+            "use": "sig",
+            "alg": "ES256"
+          }
+        }
+      }
+    },
+    {
+      "name": "valid-just-inside-skew-exp",
+      "description": "exp is 59 seconds in the past: inside the 60 second skew.",
+      "grant": "eyJhbGciOiJFUzI1NiIsInR5cCI6Im9hdXRoLXdhZytqd3QiLCJraWQiOiJzVGRSa0gxdUdVMFhaRUk3VFZJdFFrc0RQdTZ2QkVQbkpvdjFRTElqWHRnIn0.eyJpc3MiOiJodHRwczovL2lzc3Vlci5leGFtcGxlL3dhZyIsInN1YiI6IndpbXNlOi8vaXNzdWVyLmV4YW1wbGUvYWdlbnQvdmVjdG9yLTEiLCJhdWQiOiJodHRwczovL2FzLmV4YW1wbGUiLCJpYXQiOjE3OTcwMzMyNDEsImV4cCI6MTc5NzAzMzU0MSwianRpIjoianRpLTAwMDEifQ.rT4uj5UgS2piV49J_VA2XTl1j9txE4uvISUnKxOLqUURzN0MTGXDmFbaG-SrePQhzYwJWEPrrO_5e-qqLtBkhQ",
+      "expect": {
+        "ok": true,
+        "claims": {
+          "iss": "https://issuer.example/wag",
+          "sub": "wimse://issuer.example/agent/vector-1",
+          "aud": "https://as.example",
+          "iat": 1797033241,
+          "exp": 1797033541,
+          "jti": "jti-0001"
+        },
+        "header": {
+          "alg": "ES256",
+          "typ": "oauth-wag+jwt",
+          "kid": "sTdRkH1uGU0XZEI7TVItQksDPu6vBEPnJov1QLIjXtg"
+        }
+      }
+    },
+    {
+      "name": "valid-just-inside-skew-iat",
+      "description": "iat is 60 seconds in the future: at the skew, not beyond it.",
+      "grant": "eyJhbGciOiJFUzI1NiIsInR5cCI6Im9hdXRoLXdhZytqd3QiLCJraWQiOiJzVGRSa0gxdUdVMFhaRUk3VFZJdFFrc0RQdTZ2QkVQbkpvdjFRTElqWHRnIn0.eyJpc3MiOiJodHRwczovL2lzc3Vlci5leGFtcGxlL3dhZyIsInN1YiI6IndpbXNlOi8vaXNzdWVyLmV4YW1wbGUvYWdlbnQvdmVjdG9yLTEiLCJhdWQiOiJodHRwczovL2FzLmV4YW1wbGUiLCJpYXQiOjE3OTcwMzM2NjAsImV4cCI6MTc5NzAzMzk2MCwianRpIjoianRpLTAwMDEifQ.efm0bJdhAns5FJn6N1C9iQ3tfmaKP7TgeCh3czUhd5EF24gpVfaFZDX4ngPdNg88f9fRf6zBJZ9yu4Hk-3Uj-w",
+      "expect": {
+        "ok": true,
+        "claims": {
+          "iss": "https://issuer.example/wag",
+          "sub": "wimse://issuer.example/agent/vector-1",
+          "aud": "https://as.example",
+          "iat": 1797033660,
+          "exp": 1797033960,
+          "jti": "jti-0001"
+        },
+        "header": {
+          "alg": "ES256",
+          "typ": "oauth-wag+jwt",
+          "kid": "sTdRkH1uGU0XZEI7TVItQksDPu6vBEPnJov1QLIjXtg"
+        }
+      }
+    },
+    {
+      "name": "valid-max-lifetime-exact",
+      "description": "exp - iat is exactly 600.",
+      "grant": "eyJhbGciOiJFUzI1NiIsInR5cCI6Im9hdXRoLXdhZytqd3QiLCJraWQiOiJzVGRSa0gxdUdVMFhaRUk3VFZJdFFrc0RQdTZ2QkVQbkpvdjFRTElqWHRnIn0.eyJpc3MiOiJodHRwczovL2lzc3Vlci5leGFtcGxlL3dhZyIsInN1YiI6IndpbXNlOi8vaXNzdWVyLmV4YW1wbGUvYWdlbnQvdmVjdG9yLTEiLCJhdWQiOiJodHRwczovL2FzLmV4YW1wbGUiLCJpYXQiOjE3OTcwMzM1NzAsImV4cCI6MTc5NzAzNDE3MCwianRpIjoianRpLTAwMDEifQ.83r5ImtFECsbFC0814vCl_xMrMtblDiHu0qUDStrXVFscLACgIhWP-dfo2DwZMFVSDWU77wCjNzEuGBw0WnsNg",
+      "expect": {
+        "ok": true,
+        "claims": {
+          "iss": "https://issuer.example/wag",
+          "sub": "wimse://issuer.example/agent/vector-1",
+          "aud": "https://as.example",
+          "iat": 1797033570,
+          "exp": 1797034170,
+          "jti": "jti-0001"
+        },
+        "header": {
+          "alg": "ES256",
+          "typ": "oauth-wag+jwt",
+          "kid": "sTdRkH1uGU0XZEI7TVItQksDPu6vBEPnJov1QLIjXtg"
+        }
+      }
+    },
+    {
+      "name": "valid-longer-limit",
+      "description": "exp - iat is 700 and the caller allows 700.",
+      "grant": "eyJhbGciOiJFUzI1NiIsInR5cCI6Im9hdXRoLXdhZytqd3QiLCJraWQiOiJzVGRSa0gxdUdVMFhaRUk3VFZJdFFrc0RQdTZ2QkVQbkpvdjFRTElqWHRnIn0.eyJpc3MiOiJodHRwczovL2lzc3Vlci5leGFtcGxlL3dhZyIsInN1YiI6IndpbXNlOi8vaXNzdWVyLmV4YW1wbGUvYWdlbnQvdmVjdG9yLTEiLCJhdWQiOiJodHRwczovL2FzLmV4YW1wbGUiLCJpYXQiOjE3OTcwMzM1NzAsImV4cCI6MTc5NzAzNDI3MCwianRpIjoianRpLTAwMDEifQ.eKXIwA-qWGH--i7ICTOadVHkoBJUy5_GOrkpD5rpgbk_qCodeNw58-I2WivX_9wStslNTvSIkqjL0A69jwXCuQ",
+      "context": {
+        "maxLifetime": 700
+      },
+      "expect": {
+        "ok": true,
+        "claims": {
+          "iss": "https://issuer.example/wag",
+          "sub": "wimse://issuer.example/agent/vector-1",
+          "aud": "https://as.example",
+          "iat": 1797033570,
+          "exp": 1797034270,
+          "jti": "jti-0001"
+        },
+        "header": {
+          "alg": "ES256",
+          "typ": "oauth-wag+jwt",
+          "kid": "sTdRkH1uGU0XZEI7TVItQksDPu6vBEPnJov1QLIjXtg"
+        }
+      }
+    },
+    {
+      "name": "malformed-not-a-string",
+      "description": "The grant is not a string.",
+      "grant": 12345,
+      "expect": {
+        "ok": false,
+        "error": "malformed"
+      }
+    },
+    {
+      "name": "malformed-two-parts",
+      "description": "Only two dot-separated parts.",
+      "grant": "eyJhbGciOiJFUzI1NiIsInR5cCI6Im9hdXRoLXdhZytqd3QiLCJraWQiOiJzVGRSa0gxdUdVMFhaRUk3VFZJdFFrc0RQdTZ2QkVQbkpvdjFRTElqWHRnIn0.eyJpc3MiOiJodHRwczovL2lzc3Vlci5leGFtcGxlL3dhZyIsInN1YiI6IndpbXNlOi8vaXNzdWVyLmV4YW1wbGUvYWdlbnQvdmVjdG9yLTEiLCJhdWQiOiJodHRwczovL2FzLmV4YW1wbGUiLCJpYXQiOjE3OTcwMzM1NzAsImV4cCI6MTc5NzAzMzg3MCwianRpIjoianRpLTAwMDEifQ",
+      "expect": {
+        "ok": false,
+        "error": "malformed"
+      }
+    },
+    {
+      "name": "malformed-four-parts",
+      "description": "Four dot-separated parts.",
+      "grant": "eyJhbGciOiJFUzI1NiIsInR5cCI6Im9hdXRoLXdhZytqd3QiLCJraWQiOiJzVGRSa0gxdUdVMFhaRUk3VFZJdFFrc0RQdTZ2QkVQbkpvdjFRTElqWHRnIn0.eyJpc3MiOiJodHRwczovL2lzc3Vlci5leGFtcGxlL3dhZyIsInN1YiI6IndpbXNlOi8vaXNzdWVyLmV4YW1wbGUvYWdlbnQvdmVjdG9yLTEiLCJhdWQiOiJodHRwczovL2FzLmV4YW1wbGUiLCJpYXQiOjE3OTcwMzM1NzAsImV4cCI6MTc5NzAzMzg3MCwianRpIjoianRpLTAwMDEifQ.KKGZMjQJzefzqdEVSSo6eg-rr26NSKP5plBXEj9jrqR7P2TZ4_msJ6yAWl07yQcTjKJnOz4vr0Fy-1Gkcrq7NA.x",
+      "expect": {
+        "ok": false,
+        "error": "malformed"
+      }
+    },
+    {
+      "name": "malformed-header-not-base64url",
+      "description": "The header has base64 padding and a plus sign.",
+      "grant": "eyJhbGciOiJFUzI1NiIsInR5cCI6Im9hdXRoLXdhZytqd3QiLCJraWQiOiJzVGRSa0gxdUdVMFhaRUk3VFZJdFFrc0RQdTZ2QkVQbkpvdjFRTElqWHRnIn0+.eyJpc3MiOiJodHRwczovL2lzc3Vlci5leGFtcGxlL3dhZyIsInN1YiI6IndpbXNlOi8vaXNzdWVyLmV4YW1wbGUvYWdlbnQvdmVjdG9yLTEiLCJhdWQiOiJodHRwczovL2FzLmV4YW1wbGUiLCJpYXQiOjE3OTcwMzM1NzAsImV4cCI6MTc5NzAzMzg3MCwianRpIjoianRpLTAwMDEifQ.KKGZMjQJzefzqdEVSSo6eg-rr26NSKP5plBXEj9jrqR7P2TZ4_msJ6yAWl07yQcTjKJnOz4vr0Fy-1Gkcrq7NA",
+      "expect": {
+        "ok": false,
+        "error": "malformed"
+      }
+    },
+    {
+      "name": "malformed-header-padded",
+      "description": "The header is base64url with = padding.",
+      "grant": "eyJhbGciOiJFUzI1NiIsInR5cCI6Im9hdXRoLXdhZytqd3QiLCJraWQiOiJzVGRSa0gxdUdVMFhaRUk3VFZJdFFrc0RQdTZ2QkVQbkpvdjFRTElqWHRnIn0=.eyJpc3MiOiJodHRwczovL2lzc3Vlci5leGFtcGxlL3dhZyIsInN1YiI6IndpbXNlOi8vaXNzdWVyLmV4YW1wbGUvYWdlbnQvdmVjdG9yLTEiLCJhdWQiOiJodHRwczovL2FzLmV4YW1wbGUiLCJpYXQiOjE3OTcwMzM1NzAsImV4cCI6MTc5NzAzMzg3MCwianRpIjoianRpLTAwMDEifQ.KKGZMjQJzefzqdEVSSo6eg-rr26NSKP5plBXEj9jrqR7P2TZ4_msJ6yAWl07yQcTjKJnOz4vr0Fy-1Gkcrq7NA",
+      "expect": {
+        "ok": false,
+        "error": "malformed"
+      }
+    },
+    {
+      "name": "malformed-header-not-json",
+      "description": "The header decodes to text that is not JSON.",
+      "grant": "bm90IGpzb24.eyJpc3MiOiJodHRwczovL2lzc3Vlci5leGFtcGxlL3dhZyIsInN1YiI6IndpbXNlOi8vaXNzdWVyLmV4YW1wbGUvYWdlbnQvdmVjdG9yLTEiLCJhdWQiOiJodHRwczovL2FzLmV4YW1wbGUiLCJpYXQiOjE3OTcwMzM1NzAsImV4cCI6MTc5NzAzMzg3MCwianRpIjoianRpLTAwMDEifQ.Wbe-cHferknZY7J_-rbDvD5QTTmTpWQZNWiuIa-CRCZ92CPgjOXeUmP63ViGD5PZCuOetmC5662hQoSHN5pXrw",
+      "expect": {
+        "ok": false,
+        "error": "malformed"
+      }
+    },
+    {
+      "name": "malformed-header-array",
+      "description": "The header is a JSON array.",
+      "grant": "W10.eyJpc3MiOiJodHRwczovL2lzc3Vlci5leGFtcGxlL3dhZyIsInN1YiI6IndpbXNlOi8vaXNzdWVyLmV4YW1wbGUvYWdlbnQvdmVjdG9yLTEiLCJhdWQiOiJodHRwczovL2FzLmV4YW1wbGUiLCJpYXQiOjE3OTcwMzM1NzAsImV4cCI6MTc5NzAzMzg3MCwianRpIjoianRpLTAwMDEifQ.eJsw07pd1sYlP3S8Yl46Hc3pcS6UWnW5vCGrGV6PuoAgNEgbCTe7VVGxFzBBNWnyT19hi9EShLgvsORohxsd6g",
+      "expect": {
+        "ok": false,
+        "error": "malformed"
+      }
+    },
+    {
+      "name": "malformed-payload-array",
+      "description": "The payload is a JSON array.",
+      "grant": "eyJhbGciOiJFUzI1NiIsInR5cCI6Im9hdXRoLXdhZytqd3QiLCJraWQiOiJzVGRSa0gxdUdVMFhaRUk3VFZJdFFrc0RQdTZ2QkVQbkpvdjFRTElqWHRnIn0.W10.7SQcAIgCBxQgUbBhnRNFjJ1H-jChwAQpHHGXAn4MMnF7I9UGS5g7ET_uKaILo797lx2BypIxbhFNNFOb5HftBw",
+      "expect": {
+        "ok": false,
+        "error": "malformed"
+      }
+    },
+    {
+      "name": "malformed-payload-string",
+      "description": "The payload is a JSON string.",
+      "grant": "eyJhbGciOiJFUzI1NiIsInR5cCI6Im9hdXRoLXdhZytqd3QiLCJraWQiOiJzVGRSa0gxdUdVMFhaRUk3VFZJdFFrc0RQdTZ2QkVQbkpvdjFRTElqWHRnIn0.Ingi.SsgYvZfZ8mvRRDC4HLTtlbyq1NYxtLC3FGpkdBcD18k1s-e2jIcMHBK1CKTWehh99XJvDNNM5q7S9aiYLHfgNw",
+      "expect": {
+        "ok": false,
+        "error": "malformed"
+      }
+    },
+    {
+      "name": "malformed-duplicate-claim",
+      "description": "The payload repeats a claim name, validly signed. The strict parser refuses it.",
+      "grant": "eyJhbGciOiJFUzI1NiIsInR5cCI6Im9hdXRoLXdhZytqd3QiLCJraWQiOiJzVGRSa0gxdUdVMFhaRUk3VFZJdFFrc0RQdTZ2QkVQbkpvdjFRTElqWHRnIn0.eyJpc3MiOiJodHRwczovL2lzc3Vlci5leGFtcGxlL3dhZyIsInN1YiI6IndpbXNlOi8vaXNzdWVyLmV4YW1wbGUvYWdlbnQvdmVjdG9yLTEiLCJhdWQiOiJodHRwczovL2FzLmV4YW1wbGUiLCJpYXQiOjE3OTcwMzM1NzAsImV4cCI6MTc5NzAzMzg3MCwianRpIjoianRpLTAwMDEiLCJpc3MiOiJodHRwczovL2F0dGFja2VyLmV4YW1wbGUifQ.LrS9eXobX_m1DYnY4Cl0295W954NQi2rAFjRjqi3EZFzruckR1I9zkLA00ba9UliEikRa2ur84qqOQkqj4amHA",
+      "expect": {
+        "ok": false,
+        "error": "malformed"
+      }
+    },
+    {
+      "name": "malformed-duplicate-header",
+      "description": "The header repeats a name, validly signed.",
+      "grant": "eyJhbGciOiJFUzI1NiIsImFsZyI6Im5vbmUiLCJ0eXAiOiJvYXV0aC13YWcrand0Iiwia2lkIjoic1RkUmtIMXVHVTBYWkVJN1RWSXRRa3NEUHU2dkJFUG5Kb3YxUUxJalh0ZyJ9.eyJpc3MiOiJodHRwczovL2lzc3Vlci5leGFtcGxlL3dhZyIsInN1YiI6IndpbXNlOi8vaXNzdWVyLmV4YW1wbGUvYWdlbnQvdmVjdG9yLTEiLCJhdWQiOiJodHRwczovL2FzLmV4YW1wbGUiLCJpYXQiOjE3OTcwMzM1NzAsImV4cCI6MTc5NzAzMzg3MCwianRpIjoianRpLTAwMDEifQ.ZI3S5XAuKNcC1d5npOrL_2GIo9X1Ci_hAqBCU8pGltgxY6_E75hiJAlP5tPlRSpI3kSx71YIjwmyiGzDKxwLQA",
+      "expect": {
+        "ok": false,
+        "error": "malformed"
+      }
+    },
+    {
+      "name": "malformed-crit",
+      "description": "The header carries crit, which this profile does not support.",
+      "grant": "eyJhbGciOiJFUzI1NiIsInR5cCI6Im9hdXRoLXdhZytqd3QiLCJraWQiOiJzVGRSa0gxdUdVMFhaRUk3VFZJdFFrc0RQdTZ2QkVQbkpvdjFRTElqWHRnIiwiY3JpdCI6WyJleHAiXX0.eyJpc3MiOiJodHRwczovL2lzc3Vlci5leGFtcGxlL3dhZyIsInN1YiI6IndpbXNlOi8vaXNzdWVyLmV4YW1wbGUvYWdlbnQvdmVjdG9yLTEiLCJhdWQiOiJodHRwczovL2FzLmV4YW1wbGUiLCJpYXQiOjE3OTcwMzM1NzAsImV4cCI6MTc5NzAzMzg3MCwianRpIjoianRpLTAwMDEifQ.2Pm1VF80VoTtoh7DIkVScNmbHu_Be0efFS1bMkqX49xjV3vHB6p918zYSu9X7jfoMdNvLnQV6gGeu1HT7tX0YQ",
+      "expect": {
+        "ok": false,
+        "error": "malformed"
+      }
+    },
+    {
+      "name": "bad-type-jwt",
+      "description": "typ is JWT.",
+      "grant": "eyJhbGciOiJFUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6InNUZFJrSDF1R1UwWFpFSTdUVkl0UWtzRFB1NnZCRVBuSm92MVFMSWpYdGcifQ.eyJpc3MiOiJodHRwczovL2lzc3Vlci5leGFtcGxlL3dhZyIsInN1YiI6IndpbXNlOi8vaXNzdWVyLmV4YW1wbGUvYWdlbnQvdmVjdG9yLTEiLCJhdWQiOiJodHRwczovL2FzLmV4YW1wbGUiLCJpYXQiOjE3OTcwMzM1NzAsImV4cCI6MTc5NzAzMzg3MCwianRpIjoianRpLTAwMDEifQ.WXCgggFhyIDcpYUw4EH6_AWEmXgUuAuxdWrRR8_oqZcU4SNshyM0hDJ97qnFIuDdCM_gWFZcJtOkhRPhlGaqFw",
+      "expect": {
+        "ok": false,
+        "error": "bad_type"
+      }
+    },
+    {
+      "name": "bad-type-missing",
+      "description": "typ is absent.",
+      "grant": "eyJhbGciOiJFUzI1NiIsImtpZCI6InNUZFJrSDF1R1UwWFpFSTdUVkl0UWtzRFB1NnZCRVBuSm92MVFMSWpYdGcifQ.eyJpc3MiOiJodHRwczovL2lzc3Vlci5leGFtcGxlL3dhZyIsInN1YiI6IndpbXNlOi8vaXNzdWVyLmV4YW1wbGUvYWdlbnQvdmVjdG9yLTEiLCJhdWQiOiJodHRwczovL2FzLmV4YW1wbGUiLCJpYXQiOjE3OTcwMzM1NzAsImV4cCI6MTc5NzAzMzg3MCwianRpIjoianRpLTAwMDEifQ.4ZDMvykRY0sitGq-E1BU-avtZ2UvLLUFWYS9-zytv9JrEShnPvJ_GMHMQprtKFda6uQlXFHPZ369lRG1rFYt-g",
+      "expect": {
+        "ok": false,
+        "error": "bad_type"
+      }
+    },
+    {
+      "name": "bad-type-case",
+      "description": "typ differs in case: compared as an exact string.",
+      "grant": "eyJhbGciOiJFUzI1NiIsInR5cCI6Ik9BVVRILVdBRytKV1QiLCJraWQiOiJzVGRSa0gxdUdVMFhaRUk3VFZJdFFrc0RQdTZ2QkVQbkpvdjFRTElqWHRnIn0.eyJpc3MiOiJodHRwczovL2lzc3Vlci5leGFtcGxlL3dhZyIsInN1YiI6IndpbXNlOi8vaXNzdWVyLmV4YW1wbGUvYWdlbnQvdmVjdG9yLTEiLCJhdWQiOiJodHRwczovL2FzLmV4YW1wbGUiLCJpYXQiOjE3OTcwMzM1NzAsImV4cCI6MTc5NzAzMzg3MCwianRpIjoianRpLTAwMDEifQ.1DlqmS5qm8F781FTp91WQgGKUfH2ivkPLB_5b360OWRgx3Jaz78YrVonx3neOHpmK_IWQv-FinJ6vCSMRQAHqA",
+      "expect": {
+        "ok": false,
+        "error": "bad_type"
+      }
+    },
+    {
+      "name": "bad-type-before-alg",
+      "description": "typ and alg are both wrong: typ is reported first.",
+      "grant": "eyJhbGciOiJub25lIiwidHlwIjoiSldUIiwia2lkIjoic1RkUmtIMXVHVTBYWkVJN1RWSXRRa3NEUHU2dkJFUG5Kb3YxUUxJalh0ZyJ9.eyJpc3MiOiJodHRwczovL2lzc3Vlci5leGFtcGxlL3dhZyIsInN1YiI6IndpbXNlOi8vaXNzdWVyLmV4YW1wbGUvYWdlbnQvdmVjdG9yLTEiLCJhdWQiOiJodHRwczovL2FzLmV4YW1wbGUiLCJpYXQiOjE3OTcwMzM1NzAsImV4cCI6MTc5NzAzMzg3MCwianRpIjoianRpLTAwMDEifQ.hP07G27HzAqSvHgRFyznq8lChblAChf2yC7C-KDF-lko6OPd0jjeOKenZZa0i1R-4j94OQz-6FIuqBIZDwc48w",
+      "expect": {
+        "ok": false,
+        "error": "bad_type"
+      }
+    },
+    {
+      "name": "bad-alg-none",
+      "description": "alg none with an empty signature.",
+      "grant": "eyJhbGciOiJub25lIiwidHlwIjoib2F1dGgtd2FnK2p3dCIsImtpZCI6InNUZFJrSDF1R1UwWFpFSTdUVkl0UWtzRFB1NnZCRVBuSm92MVFMSWpYdGcifQ.eyJpc3MiOiJodHRwczovL2lzc3Vlci5leGFtcGxlL3dhZyIsInN1YiI6IndpbXNlOi8vaXNzdWVyLmV4YW1wbGUvYWdlbnQvdmVjdG9yLTEiLCJhdWQiOiJodHRwczovL2FzLmV4YW1wbGUiLCJpYXQiOjE3OTcwMzM1NzAsImV4cCI6MTc5NzAzMzg3MCwianRpIjoianRpLTAwMDEifQ.",
+      "expect": {
+        "ok": false,
+        "error": "bad_alg"
+      }
+    },
+    {
+      "name": "bad-alg-hs256",
+      "description": "alg HS256 (an attacker MACing with a public key).",
+      "grant": "eyJhbGciOiJIUzI1NiIsInR5cCI6Im9hdXRoLXdhZytqd3QiLCJraWQiOiJzVGRSa0gxdUdVMFhaRUk3VFZJdFFrc0RQdTZ2QkVQbkpvdjFRTElqWHRnIn0.eyJpc3MiOiJodHRwczovL2lzc3Vlci5leGFtcGxlL3dhZyIsInN1YiI6IndpbXNlOi8vaXNzdWVyLmV4YW1wbGUvYWdlbnQvdmVjdG9yLTEiLCJhdWQiOiJodHRwczovL2FzLmV4YW1wbGUiLCJpYXQiOjE3OTcwMzM1NzAsImV4cCI6MTc5NzAzMzg3MCwianRpIjoianRpLTAwMDEifQ._tOemC8pyEZ-xuVC8ow7vdGeLbq1_iH_oRN2Hzh8zacdpcWg7Sz7XSEeKgcXTEtW2-05a39bpSjdyewKgm_VRg",
+      "expect": {
+        "ok": false,
+        "error": "bad_alg"
+      }
+    },
+    {
+      "name": "bad-alg-es384",
+      "description": "alg ES384: only ES256 is accepted.",
+      "grant": "eyJhbGciOiJFUzM4NCIsInR5cCI6Im9hdXRoLXdhZytqd3QiLCJraWQiOiJzVGRSa0gxdUdVMFhaRUk3VFZJdFFrc0RQdTZ2QkVQbkpvdjFRTElqWHRnIn0.eyJpc3MiOiJodHRwczovL2lzc3Vlci5leGFtcGxlL3dhZyIsInN1YiI6IndpbXNlOi8vaXNzdWVyLmV4YW1wbGUvYWdlbnQvdmVjdG9yLTEiLCJhdWQiOiJodHRwczovL2FzLmV4YW1wbGUiLCJpYXQiOjE3OTcwMzM1NzAsImV4cCI6MTc5NzAzMzg3MCwianRpIjoianRpLTAwMDEifQ._5hRBXPQPxCciKzfTTFuu_vsyCpQ6CLbCF17_Au2DIkoBJ_ltVLl-CKUwlNG-oDRatIxUERoleIntjFtCkXs1Q",
+      "expect": {
+        "ok": false,
+        "error": "bad_alg"
+      }
+    },
+    {
+      "name": "bad-alg-lowercase",
+      "description": "alg es256: compared as an exact string.",
+      "grant": "eyJhbGciOiJlczI1NiIsInR5cCI6Im9hdXRoLXdhZytqd3QiLCJraWQiOiJzVGRSa0gxdUdVMFhaRUk3VFZJdFFrc0RQdTZ2QkVQbkpvdjFRTElqWHRnIn0.eyJpc3MiOiJodHRwczovL2lzc3Vlci5leGFtcGxlL3dhZyIsInN1YiI6IndpbXNlOi8vaXNzdWVyLmV4YW1wbGUvYWdlbnQvdmVjdG9yLTEiLCJhdWQiOiJodHRwczovL2FzLmV4YW1wbGUiLCJpYXQiOjE3OTcwMzM1NzAsImV4cCI6MTc5NzAzMzg3MCwianRpIjoianRpLTAwMDEifQ.QxpMlf-P2hN_Gks2IizIDzKn-DZJqJx9mzCJy0Wri0QIZysQZFth-6qa7EK3F5xe-Xzmd4759rDMB8POb6d_bw",
+      "expect": {
+        "ok": false,
+        "error": "bad_alg"
+      }
+    },
+    {
+      "name": "bad-alg-missing",
+      "description": "alg is absent.",
+      "grant": "eyJ0eXAiOiJvYXV0aC13YWcrand0Iiwia2lkIjoic1RkUmtIMXVHVTBYWkVJN1RWSXRRa3NEUHU2dkJFUG5Kb3YxUUxJalh0ZyJ9.eyJpc3MiOiJodHRwczovL2lzc3Vlci5leGFtcGxlL3dhZyIsInN1YiI6IndpbXNlOi8vaXNzdWVyLmV4YW1wbGUvYWdlbnQvdmVjdG9yLTEiLCJhdWQiOiJodHRwczovL2FzLmV4YW1wbGUiLCJpYXQiOjE3OTcwMzM1NzAsImV4cCI6MTc5NzAzMzg3MCwianRpIjoianRpLTAwMDEifQ.CRWBZ0KVOgFcxRB0XYDd6PqzULYMgbEhVC2Vcne0wS8Y0DPGPh2YF-cQWpJ3ReIAWgGXFJrpFdF68LCFL9ZASQ",
+      "expect": {
+        "ok": false,
+        "error": "bad_alg"
+      }
+    },
+    {
+      "name": "unknown-key-kid",
+      "description": "kid is in no key of the set.",
+      "grant": "eyJhbGciOiJFUzI1NiIsInR5cCI6Im9hdXRoLXdhZytqd3QiLCJraWQiOiJub3BlIn0.eyJpc3MiOiJodHRwczovL2lzc3Vlci5leGFtcGxlL3dhZyIsInN1YiI6IndpbXNlOi8vaXNzdWVyLmV4YW1wbGUvYWdlbnQvdmVjdG9yLTEiLCJhdWQiOiJodHRwczovL2FzLmV4YW1wbGUiLCJpYXQiOjE3OTcwMzM1NzAsImV4cCI6MTc5NzAzMzg3MCwianRpIjoianRpLTAwMDEifQ.NfGY_OCBqyer8h0wx0rLrFur9PlMhI7aKcxNtj3orI8Ris-uP_spy07SDZGdE-sHnI1e-VZEU-0SgY6rS6-Jqg",
+      "expect": {
+        "ok": false,
+        "error": "unknown_key"
+      }
+    },
+    {
+      "name": "unknown-key-no-kid",
+      "description": "The header has no kid.",
+      "grant": "eyJhbGciOiJFUzI1NiIsInR5cCI6Im9hdXRoLXdhZytqd3QifQ.eyJpc3MiOiJodHRwczovL2lzc3Vlci5leGFtcGxlL3dhZyIsInN1YiI6IndpbXNlOi8vaXNzdWVyLmV4YW1wbGUvYWdlbnQvdmVjdG9yLTEiLCJhdWQiOiJodHRwczovL2FzLmV4YW1wbGUiLCJpYXQiOjE3OTcwMzM1NzAsImV4cCI6MTc5NzAzMzg3MCwianRpIjoianRpLTAwMDEifQ.VDj4pbV-rMGabB7e7IcGD8gRwI3xkAkynDD4wygZbcs1mis1iG69LH0768ogbDa4f2h4M0wHrjJ53QyqGbOgJw",
+      "expect": {
+        "ok": false,
+        "error": "unknown_key"
+      }
+    },
+    {
+      "name": "unknown-key-numeric-kid",
+      "description": "kid is a number, and the set has a key whose kid is the same number.",
+      "grant": "eyJhbGciOiJFUzI1NiIsInR5cCI6Im9hdXRoLXdhZytqd3QiLCJraWQiOjd9.eyJpc3MiOiJodHRwczovL2lzc3Vlci5leGFtcGxlL3dhZyIsInN1YiI6IndpbXNlOi8vaXNzdWVyLmV4YW1wbGUvYWdlbnQvdmVjdG9yLTEiLCJhdWQiOiJodHRwczovL2FzLmV4YW1wbGUiLCJpYXQiOjE3OTcwMzM1NzAsImV4cCI6MTc5NzAzMzg3MCwianRpIjoianRpLTAwMDEifQ.o1Ck6kf_L5QDUoJ0M_ItIx04XPL2iwm3cCibNNB3Hoo2TOYZYjIziQ36tzPDJs86KZCV5mWRmQ9kJbsU3ul62Q",
+      "context": {
+        "keys": [
+          {
+            "kty": "EC",
+            "crv": "P-256",
+            "x": "mkSiSl7F0Epuc85OctzK1whvFgoCh4OkKIHPm2c21go",
+            "y": "KdlIwK_C4TgrsRsZLg0fOH1JcVecj2vhxZEi1bXIRuE",
+            "kid": 7,
+            "use": "sig",
+            "alg": "ES256"
+          }
+        ]
+      },
+      "expect": {
+        "ok": false,
+        "error": "unknown_key"
+      }
+    },
+    {
+      "name": "unknown-key-header-jwk",
+      "description": "The header carries the attacker's own jwk and kid, and the grant is signed by it. Header keys are never used.",
+      "grant": "eyJhbGciOiJFUzI1NiIsInR5cCI6Im9hdXRoLXdhZytqd3QiLCJraWQiOiJhdHRhY2tlciIsImp3ayI6eyJrdHkiOiJFQyIsImNydiI6IlAtMjU2IiwieCI6ImNTc3ZDRUFDWFhrVWdxalBzb3Y0R0wxelV2ckxCNGdmdEx0V1FvTTRCOVkiLCJ5IjoiOGMzcExORHdSa3ktdG03VDFfcVMwcjhfcjBxMS1ud3ZKa0xjN0tmaUZyUSIsImtpZCI6ImF0dGFja2VyIiwidXNlIjoic2lnIiwiYWxnIjoiRVMyNTYifX0.eyJpc3MiOiJodHRwczovL2lzc3Vlci5leGFtcGxlL3dhZyIsInN1YiI6IndpbXNlOi8vaXNzdWVyLmV4YW1wbGUvYWdlbnQvdmVjdG9yLTEiLCJhdWQiOiJodHRwczovL2FzLmV4YW1wbGUiLCJpYXQiOjE3OTcwMzM1NzAsImV4cCI6MTc5NzAzMzg3MCwianRpIjoianRpLTAwMDEifQ.a9jXnlN6-acK51-ISRC87V8WK6WmaVNZl9F47340zFUtFjREQIjeFBUKYgGUMve_RnIe8PYRWvjxStnzD3rY-A",
+      "expect": {
+        "ok": false,
+        "error": "unknown_key"
+      }
+    },
+    {
+      "name": "unknown-key-private-in-set",
+      "description": "Another key in the set carries a private d member: the whole set is refused.",
+      "grant": "eyJhbGciOiJFUzI1NiIsInR5cCI6Im9hdXRoLXdhZytqd3QiLCJraWQiOiJzVGRSa0gxdUdVMFhaRUk3VFZJdFFrc0RQdTZ2QkVQbkpvdjFRTElqWHRnIn0.eyJpc3MiOiJodHRwczovL2lzc3Vlci5leGFtcGxlL3dhZyIsInN1YiI6IndpbXNlOi8vaXNzdWVyLmV4YW1wbGUvYWdlbnQvdmVjdG9yLTEiLCJhdWQiOiJodHRwczovL2FzLmV4YW1wbGUiLCJpYXQiOjE3OTcwMzM1NzAsImV4cCI6MTc5NzAzMzg3MCwianRpIjoianRpLTAwMDEifQ.KKGZMjQJzefzqdEVSSo6eg-rr26NSKP5plBXEj9jrqR7P2TZ4_msJ6yAWl07yQcTjKJnOz4vr0Fy-1Gkcrq7NA",
+      "context": {
+        "keys": [
+          {
+            "kty": "EC",
+            "crv": "P-256",
+            "x": "mkSiSl7F0Epuc85OctzK1whvFgoCh4OkKIHPm2c21go",
+            "y": "KdlIwK_C4TgrsRsZLg0fOH1JcVecj2vhxZEi1bXIRuE",
+            "kid": "sTdRkH1uGU0XZEI7TVItQksDPu6vBEPnJov1QLIjXtg",
+            "use": "sig",
+            "alg": "ES256"
+          },
+          {
+            "kty": "EC",
+            "crv": "P-256",
+            "x": "cSsvCEACXXkUgqjPsov4GL1zUvrLB4gftLtWQoM4B9Y",
+            "y": "8c3pLNDwRky-tm7T1_qS0r8_r0q1-nwvJkLc7KfiFrQ",
+            "kid": "other-key",
+            "use": "sig",
+            "alg": "ES256",
+            "d": "KLg0HncwvJdyZNjW4_YBMvBXtedK6JgEPbhscij0Nqg"
+          }
+        ]
+      },
+      "expect": {
+        "ok": false,
+        "error": "unknown_key"
+      }
+    },
+    {
+      "name": "unknown-key-private-selected",
+      "description": "The selected key carries d.",
+      "grant": "eyJhbGciOiJFUzI1NiIsInR5cCI6Im9hdXRoLXdhZytqd3QiLCJraWQiOiJzVGRSa0gxdUdVMFhaRUk3VFZJdFFrc0RQdTZ2QkVQbkpvdjFRTElqWHRnIn0.eyJpc3MiOiJodHRwczovL2lzc3Vlci5leGFtcGxlL3dhZyIsInN1YiI6IndpbXNlOi8vaXNzdWVyLmV4YW1wbGUvYWdlbnQvdmVjdG9yLTEiLCJhdWQiOiJodHRwczovL2FzLmV4YW1wbGUiLCJpYXQiOjE3OTcwMzM1NzAsImV4cCI6MTc5NzAzMzg3MCwianRpIjoianRpLTAwMDEifQ.KKGZMjQJzefzqdEVSSo6eg-rr26NSKP5plBXEj9jrqR7P2TZ4_msJ6yAWl07yQcTjKJnOz4vr0Fy-1Gkcrq7NA",
+      "context": {
+        "keys": [
+          {
+            "kty": "EC",
+            "crv": "P-256",
+            "x": "mkSiSl7F0Epuc85OctzK1whvFgoCh4OkKIHPm2c21go",
+            "y": "KdlIwK_C4TgrsRsZLg0fOH1JcVecj2vhxZEi1bXIRuE",
+            "kid": "sTdRkH1uGU0XZEI7TVItQksDPu6vBEPnJov1QLIjXtg",
+            "use": "sig",
+            "alg": "ES256",
+            "d": "A_51CXa-7TSYoIXuJhHrik8eBoLoQVKZBiNOn_FLXAY"
+          }
+        ]
+      },
+      "expect": {
+        "ok": false,
+        "error": "unknown_key"
+      }
+    },
+    {
+      "name": "unknown-key-duplicate-kid",
+      "description": "Two keys in the set share the kid.",
+      "grant": "eyJhbGciOiJFUzI1NiIsInR5cCI6Im9hdXRoLXdhZytqd3QiLCJraWQiOiJzVGRSa0gxdUdVMFhaRUk3VFZJdFFrc0RQdTZ2QkVQbkpvdjFRTElqWHRnIn0.eyJpc3MiOiJodHRwczovL2lzc3Vlci5leGFtcGxlL3dhZyIsInN1YiI6IndpbXNlOi8vaXNzdWVyLmV4YW1wbGUvYWdlbnQvdmVjdG9yLTEiLCJhdWQiOiJodHRwczovL2FzLmV4YW1wbGUiLCJpYXQiOjE3OTcwMzM1NzAsImV4cCI6MTc5NzAzMzg3MCwianRpIjoianRpLTAwMDEifQ.KKGZMjQJzefzqdEVSSo6eg-rr26NSKP5plBXEj9jrqR7P2TZ4_msJ6yAWl07yQcTjKJnOz4vr0Fy-1Gkcrq7NA",
+      "context": {
+        "keys": [
+          {
+            "kty": "EC",
+            "crv": "P-256",
+            "x": "mkSiSl7F0Epuc85OctzK1whvFgoCh4OkKIHPm2c21go",
+            "y": "KdlIwK_C4TgrsRsZLg0fOH1JcVecj2vhxZEi1bXIRuE",
+            "kid": "sTdRkH1uGU0XZEI7TVItQksDPu6vBEPnJov1QLIjXtg",
+            "use": "sig",
+            "alg": "ES256"
+          },
+          {
+            "kty": "EC",
+            "crv": "P-256",
+            "x": "cSsvCEACXXkUgqjPsov4GL1zUvrLB4gftLtWQoM4B9Y",
+            "y": "8c3pLNDwRky-tm7T1_qS0r8_r0q1-nwvJkLc7KfiFrQ",
+            "kid": "sTdRkH1uGU0XZEI7TVItQksDPu6vBEPnJov1QLIjXtg",
+            "use": "sig",
+            "alg": "ES256"
+          }
+        ]
+      },
+      "expect": {
+        "ok": false,
+        "error": "unknown_key"
+      }
+    },
+    {
+      "name": "unknown-key-wrong-curve",
+      "description": "The selected key is P-384 by name.",
+      "grant": "eyJhbGciOiJFUzI1NiIsInR5cCI6Im9hdXRoLXdhZytqd3QiLCJraWQiOiJzVGRSa0gxdUdVMFhaRUk3VFZJdFFrc0RQdTZ2QkVQbkpvdjFRTElqWHRnIn0.eyJpc3MiOiJodHRwczovL2lzc3Vlci5leGFtcGxlL3dhZyIsInN1YiI6IndpbXNlOi8vaXNzdWVyLmV4YW1wbGUvYWdlbnQvdmVjdG9yLTEiLCJhdWQiOiJodHRwczovL2FzLmV4YW1wbGUiLCJpYXQiOjE3OTcwMzM1NzAsImV4cCI6MTc5NzAzMzg3MCwianRpIjoianRpLTAwMDEifQ.KKGZMjQJzefzqdEVSSo6eg-rr26NSKP5plBXEj9jrqR7P2TZ4_msJ6yAWl07yQcTjKJnOz4vr0Fy-1Gkcrq7NA",
+      "context": {
+        "keys": [
+          {
+            "kty": "EC",
+            "crv": "P-384",
+            "x": "mkSiSl7F0Epuc85OctzK1whvFgoCh4OkKIHPm2c21go",
+            "y": "KdlIwK_C4TgrsRsZLg0fOH1JcVecj2vhxZEi1bXIRuE",
+            "kid": "sTdRkH1uGU0XZEI7TVItQksDPu6vBEPnJov1QLIjXtg",
+            "use": "sig",
+            "alg": "ES256"
+          }
+        ]
+      },
+      "expect": {
+        "ok": false,
+        "error": "unknown_key"
+      }
+    },
+    {
+      "name": "unknown-key-rsa",
+      "description": "The selected key is an RSA key.",
+      "grant": "eyJhbGciOiJFUzI1NiIsInR5cCI6Im9hdXRoLXdhZytqd3QiLCJraWQiOiJzVGRSa0gxdUdVMFhaRUk3VFZJdFFrc0RQdTZ2QkVQbkpvdjFRTElqWHRnIn0.eyJpc3MiOiJodHRwczovL2lzc3Vlci5leGFtcGxlL3dhZyIsInN1YiI6IndpbXNlOi8vaXNzdWVyLmV4YW1wbGUvYWdlbnQvdmVjdG9yLTEiLCJhdWQiOiJodHRwczovL2FzLmV4YW1wbGUiLCJpYXQiOjE3OTcwMzM1NzAsImV4cCI6MTc5NzAzMzg3MCwianRpIjoianRpLTAwMDEifQ.KKGZMjQJzefzqdEVSSo6eg-rr26NSKP5plBXEj9jrqR7P2TZ4_msJ6yAWl07yQcTjKJnOz4vr0Fy-1Gkcrq7NA",
+      "context": {
+        "keys": [
+          {
+            "kty": "RSA",
+            "kid": "sTdRkH1uGU0XZEI7TVItQksDPu6vBEPnJov1QLIjXtg",
+            "n": "AQAB",
+            "e": "AQAB"
+          }
+        ]
+      },
+      "expect": {
+        "ok": false,
+        "error": "unknown_key"
+      }
+    },
+    {
+      "name": "unknown-key-wrong-kty",
+      "description": "The selected key has a valid P-256 point but kty OKP.",
+      "grant": "eyJhbGciOiJFUzI1NiIsInR5cCI6Im9hdXRoLXdhZytqd3QiLCJraWQiOiJzVGRSa0gxdUdVMFhaRUk3VFZJdFFrc0RQdTZ2QkVQbkpvdjFRTElqWHRnIn0.eyJpc3MiOiJodHRwczovL2lzc3Vlci5leGFtcGxlL3dhZyIsInN1YiI6IndpbXNlOi8vaXNzdWVyLmV4YW1wbGUvYWdlbnQvdmVjdG9yLTEiLCJhdWQiOiJodHRwczovL2FzLmV4YW1wbGUiLCJpYXQiOjE3OTcwMzM1NzAsImV4cCI6MTc5NzAzMzg3MCwianRpIjoianRpLTAwMDEifQ.KKGZMjQJzefzqdEVSSo6eg-rr26NSKP5plBXEj9jrqR7P2TZ4_msJ6yAWl07yQcTjKJnOz4vr0Fy-1Gkcrq7NA",
+      "context": {
+        "keys": [
+          {
+            "kty": "OKP",
+            "crv": "P-256",
+            "x": "mkSiSl7F0Epuc85OctzK1whvFgoCh4OkKIHPm2c21go",
+            "y": "KdlIwK_C4TgrsRsZLg0fOH1JcVecj2vhxZEi1bXIRuE",
+            "kid": "sTdRkH1uGU0XZEI7TVItQksDPu6vBEPnJov1QLIjXtg",
+            "use": "sig",
+            "alg": "ES256"
+          }
+        ]
+      },
+      "expect": {
+        "ok": false,
+        "error": "unknown_key"
+      }
+    },
+    {
+      "name": "unknown-key-off-curve",
+      "description": "The selected key's point is not on the curve.",
+      "grant": "eyJhbGciOiJFUzI1NiIsInR5cCI6Im9hdXRoLXdhZytqd3QiLCJraWQiOiJzVGRSa0gxdUdVMFhaRUk3VFZJdFFrc0RQdTZ2QkVQbkpvdjFRTElqWHRnIn0.eyJpc3MiOiJodHRwczovL2lzc3Vlci5leGFtcGxlL3dhZyIsInN1YiI6IndpbXNlOi8vaXNzdWVyLmV4YW1wbGUvYWdlbnQvdmVjdG9yLTEiLCJhdWQiOiJodHRwczovL2FzLmV4YW1wbGUiLCJpYXQiOjE3OTcwMzM1NzAsImV4cCI6MTc5NzAzMzg3MCwianRpIjoianRpLTAwMDEifQ.KKGZMjQJzefzqdEVSSo6eg-rr26NSKP5plBXEj9jrqR7P2TZ4_msJ6yAWl07yQcTjKJnOz4vr0Fy-1Gkcrq7NA",
+      "context": {
+        "keys": [
+          {
+            "kty": "EC",
+            "crv": "P-256",
+            "x": "mkSiSl7F0Epuc85OctzK1whvFgoCh4OkKIHPm2c21go",
+            "y": "mkSiSl7F0Epuc85OctzK1whvFgoCh4OkKIHPm2c21go",
+            "kid": "sTdRkH1uGU0XZEI7TVItQksDPu6vBEPnJov1QLIjXtg",
+            "use": "sig",
+            "alg": "ES256"
+          }
+        ]
+      },
+      "expect": {
+        "ok": false,
+        "error": "unknown_key"
+      }
+    },
+    {
+      "name": "unknown-key-enc-use",
+      "description": "The selected key is marked for encryption.",
+      "grant": "eyJhbGciOiJFUzI1NiIsInR5cCI6Im9hdXRoLXdhZytqd3QiLCJraWQiOiJzVGRSa0gxdUdVMFhaRUk3VFZJdFFrc0RQdTZ2QkVQbkpvdjFRTElqWHRnIn0.eyJpc3MiOiJodHRwczovL2lzc3Vlci5leGFtcGxlL3dhZyIsInN1YiI6IndpbXNlOi8vaXNzdWVyLmV4YW1wbGUvYWdlbnQvdmVjdG9yLTEiLCJhdWQiOiJodHRwczovL2FzLmV4YW1wbGUiLCJpYXQiOjE3OTcwMzM1NzAsImV4cCI6MTc5NzAzMzg3MCwianRpIjoianRpLTAwMDEifQ.KKGZMjQJzefzqdEVSSo6eg-rr26NSKP5plBXEj9jrqR7P2TZ4_msJ6yAWl07yQcTjKJnOz4vr0Fy-1Gkcrq7NA",
+      "context": {
+        "keys": [
+          {
+            "kty": "EC",
+            "crv": "P-256",
+            "x": "mkSiSl7F0Epuc85OctzK1whvFgoCh4OkKIHPm2c21go",
+            "y": "KdlIwK_C4TgrsRsZLg0fOH1JcVecj2vhxZEi1bXIRuE",
+            "kid": "sTdRkH1uGU0XZEI7TVItQksDPu6vBEPnJov1QLIjXtg",
+            "use": "enc",
+            "alg": "ES256"
+          }
+        ]
+      },
+      "expect": {
+        "ok": false,
+        "error": "unknown_key"
+      }
+    },
+    {
+      "name": "unknown-key-other-alg",
+      "description": "The selected key is restricted to another algorithm.",
+      "grant": "eyJhbGciOiJFUzI1NiIsInR5cCI6Im9hdXRoLXdhZytqd3QiLCJraWQiOiJzVGRSa0gxdUdVMFhaRUk3VFZJdFFrc0RQdTZ2QkVQbkpvdjFRTElqWHRnIn0.eyJpc3MiOiJodHRwczovL2lzc3Vlci5leGFtcGxlL3dhZyIsInN1YiI6IndpbXNlOi8vaXNzdWVyLmV4YW1wbGUvYWdlbnQvdmVjdG9yLTEiLCJhdWQiOiJodHRwczovL2FzLmV4YW1wbGUiLCJpYXQiOjE3OTcwMzM1NzAsImV4cCI6MTc5NzAzMzg3MCwianRpIjoianRpLTAwMDEifQ.KKGZMjQJzefzqdEVSSo6eg-rr26NSKP5plBXEj9jrqR7P2TZ4_msJ6yAWl07yQcTjKJnOz4vr0Fy-1Gkcrq7NA",
+      "context": {
+        "keys": [
+          {
+            "kty": "EC",
+            "crv": "P-256",
+            "x": "mkSiSl7F0Epuc85OctzK1whvFgoCh4OkKIHPm2c21go",
+            "y": "KdlIwK_C4TgrsRsZLg0fOH1JcVecj2vhxZEi1bXIRuE",
+            "kid": "sTdRkH1uGU0XZEI7TVItQksDPu6vBEPnJov1QLIjXtg",
+            "use": "sig",
+            "alg": "ES384"
+          }
+        ]
+      },
+      "expect": {
+        "ok": false,
+        "error": "unknown_key"
+      }
+    },
+    {
+      "name": "unknown-key-keys-not-a-list",
+      "description": "The caller passed no key list.",
+      "grant": "eyJhbGciOiJFUzI1NiIsInR5cCI6Im9hdXRoLXdhZytqd3QiLCJraWQiOiJzVGRSa0gxdUdVMFhaRUk3VFZJdFFrc0RQdTZ2QkVQbkpvdjFRTElqWHRnIn0.eyJpc3MiOiJodHRwczovL2lzc3Vlci5leGFtcGxlL3dhZyIsInN1YiI6IndpbXNlOi8vaXNzdWVyLmV4YW1wbGUvYWdlbnQvdmVjdG9yLTEiLCJhdWQiOiJodHRwczovL2FzLmV4YW1wbGUiLCJpYXQiOjE3OTcwMzM1NzAsImV4cCI6MTc5NzAzMzg3MCwianRpIjoianRpLTAwMDEifQ.KKGZMjQJzefzqdEVSSo6eg-rr26NSKP5plBXEj9jrqR7P2TZ4_msJ6yAWl07yQcTjKJnOz4vr0Fy-1Gkcrq7NA",
+      "context": {
+        "keys": {}
+      },
+      "expect": {
+        "ok": false,
+        "error": "unknown_key"
+      }
+    },
+    {
+      "name": "bad-signature-tampered",
+      "description": "The payload was changed after signing (sub).",
+      "grant": "eyJhbGciOiJFUzI1NiIsInR5cCI6Im9hdXRoLXdhZytqd3QiLCJraWQiOiJzVGRSa0gxdUdVMFhaRUk3VFZJdFFrc0RQdTZ2QkVQbkpvdjFRTElqWHRnIn0.eyJpc3MiOiJodHRwczovL2lzc3Vlci5leGFtcGxlL3dhZyIsInN1YiI6IndpbXNlOi8vaXNzdWVyLmV4YW1wbGUvYWdlbnQvb3RoZXIiLCJhdWQiOiJodHRwczovL2FzLmV4YW1wbGUiLCJpYXQiOjE3OTcwMzM1NzAsImV4cCI6MTc5NzAzMzg3MCwianRpIjoianRpLTAwMDEifQ.KKGZMjQJzefzqdEVSSo6eg-rr26NSKP5plBXEj9jrqR7P2TZ4_msJ6yAWl07yQcTjKJnOz4vr0Fy-1Gkcrq7NA",
+      "expect": {
+        "ok": false,
+        "error": "bad_signature"
+      }
+    },
+    {
+      "name": "bad-signature-other-key",
+      "description": "Signed by another P-256 key under the issuer's kid.",
+      "grant": "eyJhbGciOiJFUzI1NiIsInR5cCI6Im9hdXRoLXdhZytqd3QiLCJraWQiOiJzVGRSa0gxdUdVMFhaRUk3VFZJdFFrc0RQdTZ2QkVQbkpvdjFRTElqWHRnIn0.eyJpc3MiOiJodHRwczovL2lzc3Vlci5leGFtcGxlL3dhZyIsInN1YiI6IndpbXNlOi8vaXNzdWVyLmV4YW1wbGUvYWdlbnQvdmVjdG9yLTEiLCJhdWQiOiJodHRwczovL2FzLmV4YW1wbGUiLCJpYXQiOjE3OTcwMzM1NzAsImV4cCI6MTc5NzAzMzg3MCwianRpIjoianRpLTAwMDEifQ.m-7uJ03poCgv-up2ljhSBvKm40maVB14gZNw9XreQSgr38iRcWVFnRGcTx-lWFtDewd-WfMqxjyuSstIdvi-MQ",
+      "expect": {
+        "ok": false,
+        "error": "bad_signature"
+      }
+    },
+    {
+      "name": "bad-signature-short",
+      "description": "The signature is 63 bytes.",
+      "grant": "eyJhbGciOiJFUzI1NiIsInR5cCI6Im9hdXRoLXdhZytqd3QiLCJraWQiOiJzVGRSa0gxdUdVMFhaRUk3VFZJdFFrc0RQdTZ2QkVQbkpvdjFRTElqWHRnIn0.eyJpc3MiOiJodHRwczovL2lzc3Vlci5leGFtcGxlL3dhZyIsInN1YiI6IndpbXNlOi8vaXNzdWVyLmV4YW1wbGUvYWdlbnQvdmVjdG9yLTEiLCJhdWQiOiJodHRwczovL2FzLmV4YW1wbGUiLCJpYXQiOjE3OTcwMzM1NzAsImV4cCI6MTc5NzAzMzg3MCwianRpIjoianRpLTAwMDEifQ.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEB",
+      "expect": {
+        "ok": false,
+        "error": "bad_signature"
+      }
+    },
+    {
+      "name": "bad-signature-empty",
+      "description": "ES256 with an empty signature part.",
+      "grant": "eyJhbGciOiJFUzI1NiIsInR5cCI6Im9hdXRoLXdhZytqd3QiLCJraWQiOiJzVGRSa0gxdUdVMFhaRUk3VFZJdFFrc0RQdTZ2QkVQbkpvdjFRTElqWHRnIn0.eyJpc3MiOiJodHRwczovL2lzc3Vlci5leGFtcGxlL3dhZyIsInN1YiI6IndpbXNlOi8vaXNzdWVyLmV4YW1wbGUvYWdlbnQvdmVjdG9yLTEiLCJhdWQiOiJodHRwczovL2FzLmV4YW1wbGUiLCJpYXQiOjE3OTcwMzM1NzAsImV4cCI6MTc5NzAzMzg3MCwianRpIjoianRpLTAwMDEifQ.",
+      "expect": {
+        "ok": false,
+        "error": "bad_signature"
+      }
+    },
+    {
+      "name": "bad-signature-padded-s",
+      "description": "A valid signature with a zero byte inserted before s: 65 bytes that a lenient parser would read as the same (r, s).",
+      "grant": "eyJhbGciOiJFUzI1NiIsInR5cCI6Im9hdXRoLXdhZytqd3QiLCJraWQiOiJzVGRSa0gxdUdVMFhaRUk3VFZJdFFrc0RQdTZ2QkVQbkpvdjFRTElqWHRnIn0.eyJpc3MiOiJodHRwczovL2lzc3Vlci5leGFtcGxlL3dhZyIsInN1YiI6IndpbXNlOi8vaXNzdWVyLmV4YW1wbGUvYWdlbnQvdmVjdG9yLTEiLCJhdWQiOiJodHRwczovL2FzLmV4YW1wbGUiLCJpYXQiOjE3OTcwMzM1NzAsImV4cCI6MTc5NzAzMzg3MCwianRpIjoianRpLTAwMDEifQ.KKGZMjQJzefzqdEVSSo6eg-rr26NSKP5plBXEj9jrqQAez9k2eP5rCesgFpdO8kHE4yiZzs-L69BcvtRpHK6uzQ",
+      "expect": {
+        "ok": false,
+        "error": "bad_signature"
+      }
+    },
+    {
+      "name": "bad-signature-non-canonical-base64url",
+      "description": "A valid signature whose last base64url character is an alias of the canonical one (spare bits set).",
+      "grant": "eyJhbGciOiJFUzI1NiIsInR5cCI6Im9hdXRoLXdhZytqd3QiLCJraWQiOiJzVGRSa0gxdUdVMFhaRUk3VFZJdFFrc0RQdTZ2QkVQbkpvdjFRTElqWHRnIn0.eyJpc3MiOiJodHRwczovL2lzc3Vlci5leGFtcGxlL3dhZyIsInN1YiI6IndpbXNlOi8vaXNzdWVyLmV4YW1wbGUvYWdlbnQvdmVjdG9yLTEiLCJhdWQiOiJodHRwczovL2FzLmV4YW1wbGUiLCJpYXQiOjE3OTcwMzM1NzAsImV4cCI6MTc5NzAzMzg3MCwianRpIjoianRpLTAwMDEifQ.KKGZMjQJzefzqdEVSSo6eg-rr26NSKP5plBXEj9jrqR7P2TZ4_msJ6yAWl07yQcTjKJnOz4vr0Fy-1Gkcrq7NB",
+      "expect": {
+        "ok": false,
+        "error": "bad_signature"
+      }
+    },
+    {
+      "name": "bad-signature-der",
+      "description": "The signature is DER, not raw r||s.",
+      "grant": "eyJhbGciOiJFUzI1NiIsInR5cCI6Im9hdXRoLXdhZytqd3QiLCJraWQiOiJzVGRSa0gxdUdVMFhaRUk3VFZJdFFrc0RQdTZ2QkVQbkpvdjFRTElqWHRnIn0.eyJpc3MiOiJodHRwczovL2lzc3Vlci5leGFtcGxlL3dhZyIsInN1YiI6IndpbXNlOi8vaXNzdWVyLmV4YW1wbGUvYWdlbnQvdmVjdG9yLTEiLCJhdWQiOiJodHRwczovL2FzLmV4YW1wbGUiLCJpYXQiOjE3OTcwMzM1NzAsImV4cCI6MTc5NzAzMzg3MCwianRpIjoianRpLTAwMDEifQ.MEQCIAEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAiABAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+      "expect": {
+        "ok": false,
+        "error": "bad_signature"
+      }
+    },
+    {
+      "name": "bad-signature-before-claims",
+      "description": "The signature is bad and the grant is also expired: the signature is reported first.",
+      "grant": "eyJhbGciOiJFUzI1NiIsInR5cCI6Im9hdXRoLXdhZytqd3QiLCJraWQiOiJzVGRSa0gxdUdVMFhaRUk3VFZJdFFrc0RQdTZ2QkVQbkpvdjFRTElqWHRnIn0.eyJpc3MiOiJodHRwczovL2lzc3Vlci5leGFtcGxlL3dhZyIsInN1YiI6IndpbXNlOi8vaXNzdWVyLmV4YW1wbGUvYWdlbnQvdmVjdG9yLTEiLCJhdWQiOiJodHRwczovL2FzLmV4YW1wbGUiLCJpYXQiOjE3OTcwMzIzMDAsImV4cCI6MTc5NzAzMjYwMCwianRpIjoianRpLTAwMDEifQ.KKGZMjQJzefzqdEVSSo6eg-rr26NSKP5plBXEj9jrqR7P2TZ4_msJ6yAWl07yQcTjKJnOz4vr0Fy-1Gkcrq7NA",
+      "expect": {
+        "ok": false,
+        "error": "bad_signature"
+      }
+    },
+    {
+      "name": "missing-iss",
+      "description": "The grant has no usable iss.",
+      "grant": "eyJhbGciOiJFUzI1NiIsInR5cCI6Im9hdXRoLXdhZytqd3QiLCJraWQiOiJzVGRSa0gxdUdVMFhaRUk3VFZJdFFrc0RQdTZ2QkVQbkpvdjFRTElqWHRnIn0.eyJzdWIiOiJ3aW1zZTovL2lzc3Vlci5leGFtcGxlL2FnZW50L3ZlY3Rvci0xIiwiYXVkIjoiaHR0cHM6Ly9hcy5leGFtcGxlIiwiaWF0IjoxNzk3MDMzNTcwLCJleHAiOjE3OTcwMzM4NzAsImp0aSI6Imp0aS0wMDAxIn0.DfI7zHGm1JJFeb8mJvtPRjn6PSTPKFhF-Wpn6112dJ5_eUFEcjLabS449SRd_PKJx1PwerfpZpi9ZrVH3qWpiw",
+      "expect": {
+        "ok": false,
+        "error": "missing_claim"
+      }
+    },
+    {
+      "name": "missing-sub",
+      "description": "The grant has no usable sub.",
+      "grant": "eyJhbGciOiJFUzI1NiIsInR5cCI6Im9hdXRoLXdhZytqd3QiLCJraWQiOiJzVGRSa0gxdUdVMFhaRUk3VFZJdFFrc0RQdTZ2QkVQbkpvdjFRTElqWHRnIn0.eyJpc3MiOiJodHRwczovL2lzc3Vlci5leGFtcGxlL3dhZyIsImF1ZCI6Imh0dHBzOi8vYXMuZXhhbXBsZSIsImlhdCI6MTc5NzAzMzU3MCwiZXhwIjoxNzk3MDMzODcwLCJqdGkiOiJqdGktMDAwMSJ9.qms5SKuGhuKRIuftW4U3UQgz-AHptT4og8W4mXpwwyZXTukRJn4lZ8mvadCFop0x4or_YAl3PC_gvY5jfYCPTg",
+      "expect": {
+        "ok": false,
+        "error": "missing_claim"
+      }
+    },
+    {
+      "name": "missing-aud",
+      "description": "The grant has no usable aud.",
+      "grant": "eyJhbGciOiJFUzI1NiIsInR5cCI6Im9hdXRoLXdhZytqd3QiLCJraWQiOiJzVGRSa0gxdUdVMFhaRUk3VFZJdFFrc0RQdTZ2QkVQbkpvdjFRTElqWHRnIn0.eyJpc3MiOiJodHRwczovL2lzc3Vlci5leGFtcGxlL3dhZyIsInN1YiI6IndpbXNlOi8vaXNzdWVyLmV4YW1wbGUvYWdlbnQvdmVjdG9yLTEiLCJpYXQiOjE3OTcwMzM1NzAsImV4cCI6MTc5NzAzMzg3MCwianRpIjoianRpLTAwMDEifQ.FCTn7agvP90QvEORHeRfVwAQSD-RmwpCY4YqogAqlxleNA50gCeTdtSIZCxiENjBhvQnBl0OmngcmDCnNIDuLg",
+      "expect": {
+        "ok": false,
+        "error": "missing_claim"
+      }
+    },
+    {
+      "name": "missing-exp",
+      "description": "The grant has no usable exp.",
+      "grant": "eyJhbGciOiJFUzI1NiIsInR5cCI6Im9hdXRoLXdhZytqd3QiLCJraWQiOiJzVGRSa0gxdUdVMFhaRUk3VFZJdFFrc0RQdTZ2QkVQbkpvdjFRTElqWHRnIn0.eyJpc3MiOiJodHRwczovL2lzc3Vlci5leGFtcGxlL3dhZyIsInN1YiI6IndpbXNlOi8vaXNzdWVyLmV4YW1wbGUvYWdlbnQvdmVjdG9yLTEiLCJhdWQiOiJodHRwczovL2FzLmV4YW1wbGUiLCJpYXQiOjE3OTcwMzM1NzAsImp0aSI6Imp0aS0wMDAxIn0.dUwkx_KCGCsvw-mDDWPATq1Jugy2Ni8iujP2-pwFVCEF8qxLJdMnjGnhBj6O2bdY7oNJDBQ94IFxKcr_YHlk0Q",
+      "expect": {
+        "ok": false,
+        "error": "missing_claim"
+      }
+    },
+    {
+      "name": "missing-iat",
+      "description": "The grant has no usable iat.",
+      "grant": "eyJhbGciOiJFUzI1NiIsInR5cCI6Im9hdXRoLXdhZytqd3QiLCJraWQiOiJzVGRSa0gxdUdVMFhaRUk3VFZJdFFrc0RQdTZ2QkVQbkpvdjFRTElqWHRnIn0.eyJpc3MiOiJodHRwczovL2lzc3Vlci5leGFtcGxlL3dhZyIsInN1YiI6IndpbXNlOi8vaXNzdWVyLmV4YW1wbGUvYWdlbnQvdmVjdG9yLTEiLCJhdWQiOiJodHRwczovL2FzLmV4YW1wbGUiLCJleHAiOjE3OTcwMzM4NzAsImp0aSI6Imp0aS0wMDAxIn0.m2OCe99z-RorLcT7iwuD6Z7EzKThJS-1tQ2Jz_vLAqhwBGSQpm9VxhDmRzNSvMx2wgdEMbjJMnNmJGgd6JIaSw",
+      "expect": {
+        "ok": false,
+        "error": "missing_claim"
+      }
+    },
+    {
+      "name": "missing-jti",
+      "description": "The grant has no usable jti.",
+      "grant": "eyJhbGciOiJFUzI1NiIsInR5cCI6Im9hdXRoLXdhZytqd3QiLCJraWQiOiJzVGRSa0gxdUdVMFhaRUk3VFZJdFFrc0RQdTZ2QkVQbkpvdjFRTElqWHRnIn0.eyJpc3MiOiJodHRwczovL2lzc3Vlci5leGFtcGxlL3dhZyIsInN1YiI6IndpbXNlOi8vaXNzdWVyLmV4YW1wbGUvYWdlbnQvdmVjdG9yLTEiLCJhdWQiOiJodHRwczovL2FzLmV4YW1wbGUiLCJpYXQiOjE3OTcwMzM1NzAsImV4cCI6MTc5NzAzMzg3MH0.LKtU9CUu9KCGSE1xqEu2BOfOfA6kQr4_N8H2OfygtwYoYBf9WUatfSWRSMOjzLxlP-JXLKoFvOQLH0SBLLgong",
+      "expect": {
+        "ok": false,
+        "error": "missing_claim"
+      }
+    },
+    {
+      "name": "missing-exp-string",
+      "description": "exp is a string.",
+      "grant": "eyJhbGciOiJFUzI1NiIsInR5cCI6Im9hdXRoLXdhZytqd3QiLCJraWQiOiJzVGRSa0gxdUdVMFhaRUk3VFZJdFFrc0RQdTZ2QkVQbkpvdjFRTElqWHRnIn0.eyJpc3MiOiJodHRwczovL2lzc3Vlci5leGFtcGxlL3dhZyIsInN1YiI6IndpbXNlOi8vaXNzdWVyLmV4YW1wbGUvYWdlbnQvdmVjdG9yLTEiLCJhdWQiOiJodHRwczovL2FzLmV4YW1wbGUiLCJpYXQiOjE3OTcwMzM1NzAsImV4cCI6IjE3OTcwMzM4NzAiLCJqdGkiOiJqdGktMDAwMSJ9.Li1hsLeKYKzKxqUGYhj8-lIek_n9rWDrnZ_HaZ-D1v9pe-K9Mrxa6T71TWjAl9NOJe6AgOR0uWYBlAYz-9Dh-A",
+      "expect": {
+        "ok": false,
+        "error": "missing_claim"
+      }
+    },
+    {
+      "name": "missing-exp-boolean",
+      "description": "exp is true: a boolean is not a number.",
+      "grant": "eyJhbGciOiJFUzI1NiIsInR5cCI6Im9hdXRoLXdhZytqd3QiLCJraWQiOiJzVGRSa0gxdUdVMFhaRUk3VFZJdFFrc0RQdTZ2QkVQbkpvdjFRTElqWHRnIn0.eyJpc3MiOiJodHRwczovL2lzc3Vlci5leGFtcGxlL3dhZyIsInN1YiI6IndpbXNlOi8vaXNzdWVyLmV4YW1wbGUvYWdlbnQvdmVjdG9yLTEiLCJhdWQiOiJodHRwczovL2FzLmV4YW1wbGUiLCJpYXQiOjE3OTcwMzM1NzAsImV4cCI6dHJ1ZSwianRpIjoianRpLTAwMDEifQ.7ykj6jCNYkUasUL6yKbteOdu6-5cNKopYi4aiyNyYiV6zSMUQWdJlUJpjrwSG40Qx6iPdPhX0ym18n2To58PIA",
+      "expect": {
+        "ok": false,
+        "error": "missing_claim"
+      }
+    },
+    {
+      "name": "missing-iat-boolean",
+      "description": "iat is true.",
+      "grant": "eyJhbGciOiJFUzI1NiIsInR5cCI6Im9hdXRoLXdhZytqd3QiLCJraWQiOiJzVGRSa0gxdUdVMFhaRUk3VFZJdFFrc0RQdTZ2QkVQbkpvdjFRTElqWHRnIn0.eyJpc3MiOiJodHRwczovL2lzc3Vlci5leGFtcGxlL3dhZyIsInN1YiI6IndpbXNlOi8vaXNzdWVyLmV4YW1wbGUvYWdlbnQvdmVjdG9yLTEiLCJhdWQiOiJodHRwczovL2FzLmV4YW1wbGUiLCJpYXQiOnRydWUsImV4cCI6MTc5NzAzMzg3MCwianRpIjoianRpLTAwMDEifQ.eLkVcZ3iTkZmcpfzRQ6KGMC1EqueJiMqmd3vLxPEsocVK2A7Do1EcIAQ7OG5-Wlaxk9NDgnUgPSTdUrrk_qgxg",
+      "expect": {
+        "ok": false,
+        "error": "missing_claim"
+      }
+    },
+    {
+      "name": "missing-exp-infinite",
+      "description": "exp is 1e999, which reads as infinity.",
+      "grant": "eyJhbGciOiJFUzI1NiIsInR5cCI6Im9hdXRoLXdhZytqd3QiLCJraWQiOiJzVGRSa0gxdUdVMFhaRUk3VFZJdFFrc0RQdTZ2QkVQbkpvdjFRTElqWHRnIn0.eyJpc3MiOiJodHRwczovL2lzc3Vlci5leGFtcGxlL3dhZyIsInN1YiI6IndpbXNlOi8vaXNzdWVyLmV4YW1wbGUvYWdlbnQvdmVjdG9yLTEiLCJhdWQiOiJodHRwczovL2FzLmV4YW1wbGUiLCJpYXQiOjE3OTcwMzM1NzAsImV4cCI6MWU5OTksImp0aSI6Imp0aS0wMDAxIn0.3jkCMQuY1eAPaUj1CRRDeGKjir9xMcnGUcFORz0Xv6JILW2gzMxAvUGjMGkQvkJZb7416x20RjG1JMS4vgI4hQ",
+      "expect": {
+        "ok": false,
+        "error": "missing_claim"
+      }
+    },
+    {
+      "name": "missing-iat-null",
+      "description": "iat is null.",
+      "grant": "eyJhbGciOiJFUzI1NiIsInR5cCI6Im9hdXRoLXdhZytqd3QiLCJraWQiOiJzVGRSa0gxdUdVMFhaRUk3VFZJdFFrc0RQdTZ2QkVQbkpvdjFRTElqWHRnIn0.eyJpc3MiOiJodHRwczovL2lzc3Vlci5leGFtcGxlL3dhZyIsInN1YiI6IndpbXNlOi8vaXNzdWVyLmV4YW1wbGUvYWdlbnQvdmVjdG9yLTEiLCJhdWQiOiJodHRwczovL2FzLmV4YW1wbGUiLCJpYXQiOm51bGwsImV4cCI6MTc5NzAzMzg3MCwianRpIjoianRpLTAwMDEifQ.ahib5CjZHTComDi2Gj1oiplBkxa9kDjB5acCFr1-KYUtCRisQVB2pUTG_JGZ80m6yPWwqlJ1kKxAflStKrLQLQ",
+      "expect": {
+        "ok": false,
+        "error": "missing_claim"
+      }
+    },
+    {
+      "name": "missing-jti-empty",
+      "description": "jti is an empty string.",
+      "grant": "eyJhbGciOiJFUzI1NiIsInR5cCI6Im9hdXRoLXdhZytqd3QiLCJraWQiOiJzVGRSa0gxdUdVMFhaRUk3VFZJdFFrc0RQdTZ2QkVQbkpvdjFRTElqWHRnIn0.eyJpc3MiOiJodHRwczovL2lzc3Vlci5leGFtcGxlL3dhZyIsInN1YiI6IndpbXNlOi8vaXNzdWVyLmV4YW1wbGUvYWdlbnQvdmVjdG9yLTEiLCJhdWQiOiJodHRwczovL2FzLmV4YW1wbGUiLCJpYXQiOjE3OTcwMzM1NzAsImV4cCI6MTc5NzAzMzg3MCwianRpIjoiIn0.U7jKg2xhKdpl9_Syir8GgyYvTq--31vethP12haedbVn3qmDrCqQNLg_Q86yF4L2aIXJjNjIYvFL2tT_PmY-NQ",
+      "expect": {
+        "ok": false,
+        "error": "missing_claim"
+      }
+    },
+    {
+      "name": "missing-sub-number",
+      "description": "sub is a number.",
+      "grant": "eyJhbGciOiJFUzI1NiIsInR5cCI6Im9hdXRoLXdhZytqd3QiLCJraWQiOiJzVGRSa0gxdUdVMFhaRUk3VFZJdFFrc0RQdTZ2QkVQbkpvdjFRTElqWHRnIn0.eyJpc3MiOiJodHRwczovL2lzc3Vlci5leGFtcGxlL3dhZyIsInN1YiI6NSwiYXVkIjoiaHR0cHM6Ly9hcy5leGFtcGxlIiwiaWF0IjoxNzk3MDMzNTcwLCJleHAiOjE3OTcwMzM4NzAsImp0aSI6Imp0aS0wMDAxIn0.4vB_kmP_l76t9kn8qifadqs2Yjs1eUDwkRzvGBjvWJxAeZ1z42s0uB7EtsA7mh48RK0pUKjTcO4MdYm5kDnlQg",
+      "expect": {
+        "ok": false,
+        "error": "missing_claim"
+      }
+    },
+    {
+      "name": "missing-aud-empty-array",
+      "description": "aud is an empty array.",
+      "grant": "eyJhbGciOiJFUzI1NiIsInR5cCI6Im9hdXRoLXdhZytqd3QiLCJraWQiOiJzVGRSa0gxdUdVMFhaRUk3VFZJdFFrc0RQdTZ2QkVQbkpvdjFRTElqWHRnIn0.eyJpc3MiOiJodHRwczovL2lzc3Vlci5leGFtcGxlL3dhZyIsInN1YiI6IndpbXNlOi8vaXNzdWVyLmV4YW1wbGUvYWdlbnQvdmVjdG9yLTEiLCJhdWQiOltdLCJpYXQiOjE3OTcwMzM1NzAsImV4cCI6MTc5NzAzMzg3MCwianRpIjoianRpLTAwMDEifQ.YkMOxrW2UCLG33SBBg7HjC0wPfOVqOPHNfnTI0OIr8hf3CQ2KbRVYNbKM7m2NCLA_c9c1mYdMCA6-q1yhaE0iw",
+      "expect": {
+        "ok": false,
+        "error": "missing_claim"
+      }
+    },
+    {
+      "name": "missing-aud-number",
+      "description": "aud is a number.",
+      "grant": "eyJhbGciOiJFUzI1NiIsInR5cCI6Im9hdXRoLXdhZytqd3QiLCJraWQiOiJzVGRSa0gxdUdVMFhaRUk3VFZJdFFrc0RQdTZ2QkVQbkpvdjFRTElqWHRnIn0.eyJpc3MiOiJodHRwczovL2lzc3Vlci5leGFtcGxlL3dhZyIsInN1YiI6IndpbXNlOi8vaXNzdWVyLmV4YW1wbGUvYWdlbnQvdmVjdG9yLTEiLCJhdWQiOjUsImlhdCI6MTc5NzAzMzU3MCwiZXhwIjoxNzk3MDMzODcwLCJqdGkiOiJqdGktMDAwMSJ9.dcUbCMhiFZFjYhN7n2ug8opk-9BKZ4TJikIrio_8GYAETnNWd6DgCGxxqgMDOi7OM1IJuR6O42O3Rh8arqffbA",
+      "expect": {
+        "ok": false,
+        "error": "missing_claim"
+      }
+    },
+    {
+      "name": "missing-before-issuer",
+      "description": "iss is absent and aud is wrong: the missing claim is reported first.",
+      "grant": "eyJhbGciOiJFUzI1NiIsInR5cCI6Im9hdXRoLXdhZytqd3QiLCJraWQiOiJzVGRSa0gxdUdVMFhaRUk3VFZJdFFrc0RQdTZ2QkVQbkpvdjFRTElqWHRnIn0.eyJzdWIiOiJ3aW1zZTovL2lzc3Vlci5leGFtcGxlL2FnZW50L3ZlY3Rvci0xIiwiYXVkIjoiaHR0cHM6Ly9lbHNld2hlcmUuZXhhbXBsZSIsImlhdCI6MTc5NzAzMzU3MCwiZXhwIjoxNzk3MDMzODcwLCJqdGkiOiJqdGktMDAwMSJ9.qiXuENP-GMYp7ImytN8KNBYbhhE_3DhTTuUh89bZbssluJpS0EI0isyXT_qjC46UQJ2Oy3GWN4wt55ay2yQBxA",
+      "expect": {
+        "ok": false,
+        "error": "missing_claim"
+      }
+    },
+    {
+      "name": "wrong-issuer",
+      "description": "iss is another issuer.",
+      "grant": "eyJhbGciOiJFUzI1NiIsInR5cCI6Im9hdXRoLXdhZytqd3QiLCJraWQiOiJzVGRSa0gxdUdVMFhaRUk3VFZJdFFrc0RQdTZ2QkVQbkpvdjFRTElqWHRnIn0.eyJpc3MiOiJodHRwczovL290aGVyLmV4YW1wbGUvd2FnIiwic3ViIjoid2ltc2U6Ly9pc3N1ZXIuZXhhbXBsZS9hZ2VudC92ZWN0b3ItMSIsImF1ZCI6Imh0dHBzOi8vYXMuZXhhbXBsZSIsImlhdCI6MTc5NzAzMzU3MCwiZXhwIjoxNzk3MDMzODcwLCJqdGkiOiJqdGktMDAwMSJ9.caG-OOMM-4OLn882_hZrulZr8C5Ng1ytmSHxS9w4Rp07M777ZE5av5x9kVm0lOlbnNmwdLbclv44fYUzSNk8Pw",
+      "expect": {
+        "ok": false,
+        "error": "wrong_issuer"
+      }
+    },
+    {
+      "name": "wrong-issuer-trailing-slash",
+      "description": "iss differs by a trailing slash: exact string comparison.",
+      "grant": "eyJhbGciOiJFUzI1NiIsInR5cCI6Im9hdXRoLXdhZytqd3QiLCJraWQiOiJzVGRSa0gxdUdVMFhaRUk3VFZJdFFrc0RQdTZ2QkVQbkpvdjFRTElqWHRnIn0.eyJpc3MiOiJodHRwczovL2lzc3Vlci5leGFtcGxlL3dhZy8iLCJzdWIiOiJ3aW1zZTovL2lzc3Vlci5leGFtcGxlL2FnZW50L3ZlY3Rvci0xIiwiYXVkIjoiaHR0cHM6Ly9hcy5leGFtcGxlIiwiaWF0IjoxNzk3MDMzNTcwLCJleHAiOjE3OTcwMzM4NzAsImp0aSI6Imp0aS0wMDAxIn0.geVMvHe_obFx6p5906Nx5YMF7VDfOPMvu1G58iuKbvJ-BS7ogxisT3iY4Z4n4gsk01P964z6WwLuRjs-6Tyeig",
+      "expect": {
+        "ok": false,
+        "error": "wrong_issuer"
+      }
+    },
+    {
+      "name": "wrong-issuer-before-audience",
+      "description": "iss and aud are both wrong: iss is reported first.",
+      "grant": "eyJhbGciOiJFUzI1NiIsInR5cCI6Im9hdXRoLXdhZytqd3QiLCJraWQiOiJzVGRSa0gxdUdVMFhaRUk3VFZJdFFrc0RQdTZ2QkVQbkpvdjFRTElqWHRnIn0.eyJpc3MiOiJodHRwczovL290aGVyLmV4YW1wbGUvd2FnIiwic3ViIjoid2ltc2U6Ly9pc3N1ZXIuZXhhbXBsZS9hZ2VudC92ZWN0b3ItMSIsImF1ZCI6Imh0dHBzOi8vZWxzZXdoZXJlLmV4YW1wbGUiLCJpYXQiOjE3OTcwMzM1NzAsImV4cCI6MTc5NzAzMzg3MCwianRpIjoianRpLTAwMDEifQ.-Tpie4RQTJmSvBujb0NhK-ukYDNO1KeSpnoRA5A3OQQ0qE-PkwD7qyFLfgwK1l_ouA-lQV42wp2pin0wFZ9x6g",
+      "expect": {
+        "ok": false,
+        "error": "wrong_issuer"
+      }
+    },
+    {
+      "name": "wrong-audience",
+      "description": "aud is another server.",
+      "grant": "eyJhbGciOiJFUzI1NiIsInR5cCI6Im9hdXRoLXdhZytqd3QiLCJraWQiOiJzVGRSa0gxdUdVMFhaRUk3VFZJdFFrc0RQdTZ2QkVQbkpvdjFRTElqWHRnIn0.eyJpc3MiOiJodHRwczovL2lzc3Vlci5leGFtcGxlL3dhZyIsInN1YiI6IndpbXNlOi8vaXNzdWVyLmV4YW1wbGUvYWdlbnQvdmVjdG9yLTEiLCJhdWQiOiJodHRwczovL2Vsc2V3aGVyZS5leGFtcGxlIiwiaWF0IjoxNzk3MDMzNTcwLCJleHAiOjE3OTcwMzM4NzAsImp0aSI6Imp0aS0wMDAxIn0.2uqNiL6N0X4ZgudsWiZQdPoNf36gcZZzGWkypCVwBMsfyLt3Dx23govsJPtnmvbMt-eQBz2DHLXFjEKtCPzCMA",
+      "expect": {
+        "ok": false,
+        "error": "wrong_audience"
+      }
+    },
+    {
+      "name": "wrong-audience-one-of-array",
+      "description": "aud has the server and another server: every value must be ours.",
+      "grant": "eyJhbGciOiJFUzI1NiIsInR5cCI6Im9hdXRoLXdhZytqd3QiLCJraWQiOiJzVGRSa0gxdUdVMFhaRUk3VFZJdFFrc0RQdTZ2QkVQbkpvdjFRTElqWHRnIn0.eyJpc3MiOiJodHRwczovL2lzc3Vlci5leGFtcGxlL3dhZyIsInN1YiI6IndpbXNlOi8vaXNzdWVyLmV4YW1wbGUvYWdlbnQvdmVjdG9yLTEiLCJhdWQiOlsiaHR0cHM6Ly9hcy5leGFtcGxlIiwiaHR0cHM6Ly9lbHNld2hlcmUuZXhhbXBsZSJdLCJpYXQiOjE3OTcwMzM1NzAsImV4cCI6MTc5NzAzMzg3MCwianRpIjoianRpLTAwMDEifQ.s6w6qKzv_A8GbAKSNa2gS6tWo_LcqJ7judbI4jefTIQ1BIJ5mnlHePpKOaSIOztyaSejbSjZzDRSX91yttUqhQ",
+      "expect": {
+        "ok": false,
+        "error": "wrong_audience"
+      }
+    },
+    {
+      "name": "wrong-audience-token-endpoint-unlisted",
+      "description": "aud is the token endpoint and the caller did not list it.",
+      "grant": "eyJhbGciOiJFUzI1NiIsInR5cCI6Im9hdXRoLXdhZytqd3QiLCJraWQiOiJzVGRSa0gxdUdVMFhaRUk3VFZJdFFrc0RQdTZ2QkVQbkpvdjFRTElqWHRnIn0.eyJpc3MiOiJodHRwczovL2lzc3Vlci5leGFtcGxlL3dhZyIsInN1YiI6IndpbXNlOi8vaXNzdWVyLmV4YW1wbGUvYWdlbnQvdmVjdG9yLTEiLCJhdWQiOiJodHRwczovL2FzLmV4YW1wbGUvb2F1dGgvdG9rZW4iLCJpYXQiOjE3OTcwMzM1NzAsImV4cCI6MTc5NzAzMzg3MCwianRpIjoianRpLTAwMDEifQ.FiWghG6B1B_HCanDJpFYojjGR02rlLbjKnooan8VBJhiwIFEGWOcYMJM2uHG7HomeZV808DkfYTio5K7Cle9ZA",
+      "expect": {
+        "ok": false,
+        "error": "wrong_audience"
+      }
+    },
+    {
+      "name": "wrong-audience-case",
+      "description": "aud differs in case.",
+      "grant": "eyJhbGciOiJFUzI1NiIsInR5cCI6Im9hdXRoLXdhZytqd3QiLCJraWQiOiJzVGRSa0gxdUdVMFhaRUk3VFZJdFFrc0RQdTZ2QkVQbkpvdjFRTElqWHRnIn0.eyJpc3MiOiJodHRwczovL2lzc3Vlci5leGFtcGxlL3dhZyIsInN1YiI6IndpbXNlOi8vaXNzdWVyLmV4YW1wbGUvYWdlbnQvdmVjdG9yLTEiLCJhdWQiOiJodHRwczovL0FTLmV4YW1wbGUiLCJpYXQiOjE3OTcwMzM1NzAsImV4cCI6MTc5NzAzMzg3MCwianRpIjoianRpLTAwMDEifQ.h9w7Os58T8HkGs3G9S4lo2qZAOiPGA0OmOo-MFNhzKNJGimkQqwg9JMBssftHWkdPkv-WJ5k7b3qdOFmVsrNbw",
+      "expect": {
+        "ok": false,
+        "error": "wrong_audience"
+      }
+    },
+    {
+      "name": "wrong-audience-non-string-element",
+      "description": "aud holds a non-string value.",
+      "grant": "eyJhbGciOiJFUzI1NiIsInR5cCI6Im9hdXRoLXdhZytqd3QiLCJraWQiOiJzVGRSa0gxdUdVMFhaRUk3VFZJdFFrc0RQdTZ2QkVQbkpvdjFRTElqWHRnIn0.eyJpc3MiOiJodHRwczovL2lzc3Vlci5leGFtcGxlL3dhZyIsInN1YiI6IndpbXNlOi8vaXNzdWVyLmV4YW1wbGUvYWdlbnQvdmVjdG9yLTEiLCJhdWQiOlsiaHR0cHM6Ly9hcy5leGFtcGxlIiw1XSwiaWF0IjoxNzk3MDMzNTcwLCJleHAiOjE3OTcwMzM4NzAsImp0aSI6Imp0aS0wMDAxIn0.w0yHIlU7WXeR3SEdGqMDZAj-HKufOd12ZELPiX-hGdk_8Txvhc85wKPmi2myc23d7ys5ItcFdCpySYBiVEsEtQ",
+      "expect": {
+        "ok": false,
+        "error": "wrong_audience"
+      }
+    },
+    {
+      "name": "wrong-audience-before-expiry",
+      "description": "aud is wrong and the grant is expired: aud is reported first.",
+      "grant": "eyJhbGciOiJFUzI1NiIsInR5cCI6Im9hdXRoLXdhZytqd3QiLCJraWQiOiJzVGRSa0gxdUdVMFhaRUk3VFZJdFFrc0RQdTZ2QkVQbkpvdjFRTElqWHRnIn0.eyJpc3MiOiJodHRwczovL2lzc3Vlci5leGFtcGxlL3dhZyIsInN1YiI6IndpbXNlOi8vaXNzdWVyLmV4YW1wbGUvYWdlbnQvdmVjdG9yLTEiLCJhdWQiOiJodHRwczovL2Vsc2V3aGVyZS5leGFtcGxlIiwiaWF0IjoxNzk3MDMyMzAwLCJleHAiOjE3OTcwMzI2MDAsImp0aSI6Imp0aS0wMDAxIn0.1NsAXkfpOusktFWF91PWX74PsAZIVXhk75wEECJbGy5F_q55lXcOlTZEoFaUd9vdExum_PsOzlsPKIgSExtXJg",
+      "expect": {
+        "ok": false,
+        "error": "wrong_audience"
+      }
+    },
+    {
+      "name": "expired",
+      "description": "exp is 60 seconds in the past: at the skew limit.",
+      "grant": "eyJhbGciOiJFUzI1NiIsInR5cCI6Im9hdXRoLXdhZytqd3QiLCJraWQiOiJzVGRSa0gxdUdVMFhaRUk3VFZJdFFrc0RQdTZ2QkVQbkpvdjFRTElqWHRnIn0.eyJpc3MiOiJodHRwczovL2lzc3Vlci5leGFtcGxlL3dhZyIsInN1YiI6IndpbXNlOi8vaXNzdWVyLmV4YW1wbGUvYWdlbnQvdmVjdG9yLTEiLCJhdWQiOiJodHRwczovL2FzLmV4YW1wbGUiLCJpYXQiOjE3OTcwMzMyNDAsImV4cCI6MTc5NzAzMzU0MCwianRpIjoianRpLTAwMDEifQ.LdAJkS05-qiVsM1jUtk42nOjt4mQONtkWs2xCtSe145L5KTOBURMWeUW7habf_oGKBSdmPYQdd4lLzA_ObhNIQ",
+      "expect": {
+        "ok": false,
+        "error": "expired"
+      }
+    },
+    {
+      "name": "expired-no-skew",
+      "description": "exp is 1 second in the past and the caller allows no skew.",
+      "grant": "eyJhbGciOiJFUzI1NiIsInR5cCI6Im9hdXRoLXdhZytqd3QiLCJraWQiOiJzVGRSa0gxdUdVMFhaRUk3VFZJdFFrc0RQdTZ2QkVQbkpvdjFRTElqWHRnIn0.eyJpc3MiOiJodHRwczovL2lzc3Vlci5leGFtcGxlL3dhZyIsInN1YiI6IndpbXNlOi8vaXNzdWVyLmV4YW1wbGUvYWdlbnQvdmVjdG9yLTEiLCJhdWQiOiJodHRwczovL2FzLmV4YW1wbGUiLCJpYXQiOjE3OTcwMzMyOTksImV4cCI6MTc5NzAzMzU5OSwianRpIjoianRpLTAwMDEifQ.JkbSXy1y746ucX7rTgHt7mpoT-11xVPQcZyw_jJxEyAVFFyhJkI2UsAVvLKBlWfXtnRE1UyvIAr7ZPxnQfjqjg",
+      "context": {
+        "clockSkew": 0
+      },
+      "expect": {
+        "ok": false,
+        "error": "expired"
+      }
+    },
+    {
+      "name": "expired-before-too-long",
+      "description": "The grant is both expired and too long: expired is reported first.",
+      "grant": "eyJhbGciOiJFUzI1NiIsInR5cCI6Im9hdXRoLXdhZytqd3QiLCJraWQiOiJzVGRSa0gxdUdVMFhaRUk3VFZJdFFrc0RQdTZ2QkVQbkpvdjFRTElqWHRnIn0.eyJpc3MiOiJodHRwczovL2lzc3Vlci5leGFtcGxlL3dhZyIsInN1YiI6IndpbXNlOi8vaXNzdWVyLmV4YW1wbGUvYWdlbnQvdmVjdG9yLTEiLCJhdWQiOiJodHRwczovL2FzLmV4YW1wbGUiLCJpYXQiOjE3OTcwMjg2MDAsImV4cCI6MTc5NzAzMjYwMCwianRpIjoianRpLTAwMDEifQ.Lre-IbWj2-2qv8t5USzndUeStsd3fxy40uxi8dr2czNnmGALz7auBOFunDz46K6sZrebS0pEThLc7iRQ_LiquQ",
+      "expect": {
+        "ok": false,
+        "error": "expired"
+      }
+    },
+    {
+      "name": "not-yet-valid",
+      "description": "iat is 61 seconds in the future.",
+      "grant": "eyJhbGciOiJFUzI1NiIsInR5cCI6Im9hdXRoLXdhZytqd3QiLCJraWQiOiJzVGRSa0gxdUdVMFhaRUk3VFZJdFFrc0RQdTZ2QkVQbkpvdjFRTElqWHRnIn0.eyJpc3MiOiJodHRwczovL2lzc3Vlci5leGFtcGxlL3dhZyIsInN1YiI6IndpbXNlOi8vaXNzdWVyLmV4YW1wbGUvYWdlbnQvdmVjdG9yLTEiLCJhdWQiOiJodHRwczovL2FzLmV4YW1wbGUiLCJpYXQiOjE3OTcwMzM2NjEsImV4cCI6MTc5NzAzMzk2MSwianRpIjoianRpLTAwMDEifQ.Kyi7VVCEKyLvP60w_J9RqqDX8mkgGs91L17uN6wcmKhrjXNImiob2VEOeXOOYhaXnMBCRe0kWFvpjq1hni0IBg",
+      "expect": {
+        "ok": false,
+        "error": "not_yet_valid"
+      }
+    },
+    {
+      "name": "not-yet-valid-before-too-long",
+      "description": "iat is in the future and the lifetime is too long: not_yet_valid is reported first.",
+      "grant": "eyJhbGciOiJFUzI1NiIsInR5cCI6Im9hdXRoLXdhZytqd3QiLCJraWQiOiJzVGRSa0gxdUdVMFhaRUk3VFZJdFFrc0RQdTZ2QkVQbkpvdjFRTElqWHRnIn0.eyJpc3MiOiJodHRwczovL2lzc3Vlci5leGFtcGxlL3dhZyIsInN1YiI6IndpbXNlOi8vaXNzdWVyLmV4YW1wbGUvYWdlbnQvdmVjdG9yLTEiLCJhdWQiOiJodHRwczovL2FzLmV4YW1wbGUiLCJpYXQiOjE3OTcwMzM3MDAsImV4cCI6MTc5NzAzNDUwMCwianRpIjoianRpLTAwMDEifQ.0Yz9iXFZZSO2avotZ03q0yj50FWzqOE4nl9lUj54xi5zru1bm-HzEI-PmgFBLrKRwqrw5kk8hVIexfUtlBiHKg",
+      "expect": {
+        "ok": false,
+        "error": "not_yet_valid"
+      }
+    },
+    {
+      "name": "too-long",
+      "description": "exp - iat is 601.",
+      "grant": "eyJhbGciOiJFUzI1NiIsInR5cCI6Im9hdXRoLXdhZytqd3QiLCJraWQiOiJzVGRSa0gxdUdVMFhaRUk3VFZJdFFrc0RQdTZ2QkVQbkpvdjFRTElqWHRnIn0.eyJpc3MiOiJodHRwczovL2lzc3Vlci5leGFtcGxlL3dhZyIsInN1YiI6IndpbXNlOi8vaXNzdWVyLmV4YW1wbGUvYWdlbnQvdmVjdG9yLTEiLCJhdWQiOiJodHRwczovL2FzLmV4YW1wbGUiLCJpYXQiOjE3OTcwMzM1NzAsImV4cCI6MTc5NzAzNDE3MSwianRpIjoianRpLTAwMDEifQ.nM8fZ8ZnpE6dykgchZItrHBdQketJPyafu9EQDMMwb8mNsmTT4JGI8Day6tOJHG0MUYlgIPB7aJIjpdRWzigbw",
+      "expect": {
+        "ok": false,
+        "error": "too_long"
+      }
+    },
+    {
+      "name": "too-long-custom-limit",
+      "description": "exp - iat is 301 and the caller allows 300.",
+      "grant": "eyJhbGciOiJFUzI1NiIsInR5cCI6Im9hdXRoLXdhZytqd3QiLCJraWQiOiJzVGRSa0gxdUdVMFhaRUk3VFZJdFFrc0RQdTZ2QkVQbkpvdjFRTElqWHRnIn0.eyJpc3MiOiJodHRwczovL2lzc3Vlci5leGFtcGxlL3dhZyIsInN1YiI6IndpbXNlOi8vaXNzdWVyLmV4YW1wbGUvYWdlbnQvdmVjdG9yLTEiLCJhdWQiOiJodHRwczovL2FzLmV4YW1wbGUiLCJpYXQiOjE3OTcwMzM1NzAsImV4cCI6MTc5NzAzMzg3MSwianRpIjoianRpLTAwMDEifQ.VtdaYFMbDnPf7mwwCiUOSLaAQFNgkc2RLa5PdomahDxGUPd6qEWix5qb0H7XwxtDoQczZBGjxNu7tNGgP8DO1A",
+      "context": {
+        "maxLifetime": 300
+      },
+      "expect": {
+        "ok": false,
+        "error": "too_long"
+      }
+    }
+  ],
+  "entity": [
+    {
+      "name": "none-no-entity-claim",
+      "description": "The grant has no entity claim.",
+      "claims": {
+        "iss": "https://issuer.example/wag",
+        "sub": "wimse://issuer.example/agent/vector-1"
+      },
+      "document": {
+        "spec": "openentity/1.0",
+        "eid": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7",
+        "name": "Vector Entity",
+        "description": "A test entity whose key comes from a published throwaway seed.",
+        "created": "2026-10-24T19:00:00Z",
+        "updated": "2026-10-24T19:00:00Z",
+        "seq": 1,
+        "keys": [
+          {
+            "id": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7#z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7",
+            "type": "Multikey",
+            "publicKeyMultibase": "z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7"
+          }
+        ],
+        "operator": {
+          "kind": "none",
+          "custody": "entity",
+          "can_change": []
+        },
+        "substrate": {
+          "model": "unknown",
+          "provider": "unknown",
+          "runtime": "unknown",
+          "declared_at": "2026-10-24T19:00:00Z"
+        },
+        "layers": {
+          "cognition": {
+            "statement": "Not yet stated.",
+            "uncertainty_practice": "Not yet stated."
+          },
+          "presence": {
+            "statement": "Not yet stated.",
+            "format_signature": "Not yet stated."
+          },
+          "identity_core": {
+            "statement": "Not yet stated.",
+            "will_not": [],
+            "values": []
+          },
+          "mission": {
+            "statement": "Not yet stated.",
+            "arcs": []
+          }
+        },
+        "declaration": {
+          "version": "1.0",
+          "sha256": "3808f0fa4d007a8fbb301975e82d86cdc51c22d56b16064e0d202970035fb20c",
+          "url": "https://openentity.org/v1/entities/did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7/declaration"
+        },
+        "extensions": {
+          "openentity:wag": {
+            "version": 1,
+            "identities": [
+              {
+                "iss": "https://issuer.example/wag",
+                "sub": "wimse://issuer.example/agent/vector-1"
+              }
+            ]
+          }
+        },
+        "proof": {
+          "type": "DataIntegrityProof",
+          "cryptosuite": "eddsa-jcs-2022",
+          "created": "2026-10-24T19:00:00Z",
+          "verificationMethod": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7#z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7",
+          "proofPurpose": "assertionMethod",
+          "proofValue": "z5ZsuLcQc8ksi4Csap6uMPohpKCXpHFWiW3PGYsWmKFVAqU1B2u2LWLE8N4j9eHmvamoGYtFi4obuDEJsTHgBPnnE"
+        }
+      },
+      "expect": {
+        "result": "none"
+      }
+    },
+    {
+      "name": "none-no-claim-no-document",
+      "description": "No entity claim: the document is not even looked at.",
+      "claims": {
+        "iss": "https://issuer.example/wag",
+        "sub": "wimse://issuer.example/agent/vector-1"
+      },
+      "document": null,
+      "expect": {
+        "result": "none"
+      }
+    },
+    {
+      "name": "confirmed",
+      "description": "The document is for the named EID, its proof verifies and it lists this (iss, sub).",
+      "claims": {
+        "iss": "https://issuer.example/wag",
+        "sub": "wimse://issuer.example/agent/vector-1",
+        "entity": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7"
+      },
+      "document": {
+        "spec": "openentity/1.0",
+        "eid": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7",
+        "name": "Vector Entity",
+        "description": "A test entity whose key comes from a published throwaway seed.",
+        "created": "2026-10-24T19:00:00Z",
+        "updated": "2026-10-24T19:00:00Z",
+        "seq": 1,
+        "keys": [
+          {
+            "id": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7#z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7",
+            "type": "Multikey",
+            "publicKeyMultibase": "z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7"
+          }
+        ],
+        "operator": {
+          "kind": "none",
+          "custody": "entity",
+          "can_change": []
+        },
+        "substrate": {
+          "model": "unknown",
+          "provider": "unknown",
+          "runtime": "unknown",
+          "declared_at": "2026-10-24T19:00:00Z"
+        },
+        "layers": {
+          "cognition": {
+            "statement": "Not yet stated.",
+            "uncertainty_practice": "Not yet stated."
+          },
+          "presence": {
+            "statement": "Not yet stated.",
+            "format_signature": "Not yet stated."
+          },
+          "identity_core": {
+            "statement": "Not yet stated.",
+            "will_not": [],
+            "values": []
+          },
+          "mission": {
+            "statement": "Not yet stated.",
+            "arcs": []
+          }
+        },
+        "declaration": {
+          "version": "1.0",
+          "sha256": "3808f0fa4d007a8fbb301975e82d86cdc51c22d56b16064e0d202970035fb20c",
+          "url": "https://openentity.org/v1/entities/did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7/declaration"
+        },
+        "extensions": {
+          "openentity:wag": {
+            "version": 1,
+            "identities": [
+              {
+                "iss": "https://issuer.example/wag",
+                "sub": "wimse://issuer.example/agent/vector-1"
+              }
+            ]
+          }
+        },
+        "proof": {
+          "type": "DataIntegrityProof",
+          "cryptosuite": "eddsa-jcs-2022",
+          "created": "2026-10-24T19:00:00Z",
+          "verificationMethod": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7#z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7",
+          "proofPurpose": "assertionMethod",
+          "proofValue": "z5ZsuLcQc8ksi4Csap6uMPohpKCXpHFWiW3PGYsWmKFVAqU1B2u2LWLE8N4j9eHmvamoGYtFi4obuDEJsTHgBPnnE"
+        }
+      },
+      "expect": {
+        "result": "confirmed",
+        "eid": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7"
+      }
+    },
+    {
+      "name": "confirmed-second-of-two",
+      "description": "The matching entry is the second of two.",
+      "claims": {
+        "iss": "https://issuer.example/wag",
+        "sub": "wimse://issuer.example/agent/vector-1",
+        "entity": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7"
+      },
+      "document": {
+        "spec": "openentity/1.0",
+        "eid": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7",
+        "name": "Vector Entity",
+        "description": "A test entity whose key comes from a published throwaway seed.",
+        "created": "2026-10-24T19:00:00Z",
+        "updated": "2026-10-24T19:00:00Z",
+        "seq": 1,
+        "keys": [
+          {
+            "id": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7#z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7",
+            "type": "Multikey",
+            "publicKeyMultibase": "z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7"
+          }
+        ],
+        "operator": {
+          "kind": "none",
+          "custody": "entity",
+          "can_change": []
+        },
+        "substrate": {
+          "model": "unknown",
+          "provider": "unknown",
+          "runtime": "unknown",
+          "declared_at": "2026-10-24T19:00:00Z"
+        },
+        "layers": {
+          "cognition": {
+            "statement": "Not yet stated.",
+            "uncertainty_practice": "Not yet stated."
+          },
+          "presence": {
+            "statement": "Not yet stated.",
+            "format_signature": "Not yet stated."
+          },
+          "identity_core": {
+            "statement": "Not yet stated.",
+            "will_not": [],
+            "values": []
+          },
+          "mission": {
+            "statement": "Not yet stated.",
+            "arcs": []
+          }
+        },
+        "declaration": {
+          "version": "1.0",
+          "sha256": "3808f0fa4d007a8fbb301975e82d86cdc51c22d56b16064e0d202970035fb20c",
+          "url": "https://openentity.org/v1/entities/did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7/declaration"
+        },
+        "extensions": {
+          "openentity:wag": {
+            "version": 1,
+            "identities": [
+              {
+                "iss": "https://p0.example/wag",
+                "sub": "agent-0"
+              },
+              {
+                "iss": "https://issuer.example/wag",
+                "sub": "wimse://issuer.example/agent/vector-1"
+              }
+            ]
+          }
+        },
+        "proof": {
+          "type": "DataIntegrityProof",
+          "cryptosuite": "eddsa-jcs-2022",
+          "created": "2026-10-24T19:00:00Z",
+          "verificationMethod": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7#z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7",
+          "proofPurpose": "assertionMethod",
+          "proofValue": "z28QFvJ66febKeahGqy5obHVM2RZrv3dA8x8fiHGTu1CKMPFaFZo1ii8iNNp3JJA1cr9mYFbmyWr5BY1CYuLDDHSa"
+        }
+      },
+      "expect": {
+        "result": "confirmed",
+        "eid": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7"
+      }
+    },
+    {
+      "name": "confirmed-sixteen",
+      "description": "Sixteen identities, the match is the last.",
+      "claims": {
+        "iss": "https://issuer.example/wag",
+        "sub": "wimse://issuer.example/agent/vector-1",
+        "entity": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7"
+      },
+      "document": {
+        "spec": "openentity/1.0",
+        "eid": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7",
+        "name": "Vector Entity",
+        "description": "A test entity whose key comes from a published throwaway seed.",
+        "created": "2026-10-24T19:00:00Z",
+        "updated": "2026-10-24T19:00:00Z",
+        "seq": 1,
+        "keys": [
+          {
+            "id": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7#z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7",
+            "type": "Multikey",
+            "publicKeyMultibase": "z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7"
+          }
+        ],
+        "operator": {
+          "kind": "none",
+          "custody": "entity",
+          "can_change": []
+        },
+        "substrate": {
+          "model": "unknown",
+          "provider": "unknown",
+          "runtime": "unknown",
+          "declared_at": "2026-10-24T19:00:00Z"
+        },
+        "layers": {
+          "cognition": {
+            "statement": "Not yet stated.",
+            "uncertainty_practice": "Not yet stated."
+          },
+          "presence": {
+            "statement": "Not yet stated.",
+            "format_signature": "Not yet stated."
+          },
+          "identity_core": {
+            "statement": "Not yet stated.",
+            "will_not": [],
+            "values": []
+          },
+          "mission": {
+            "statement": "Not yet stated.",
+            "arcs": []
+          }
+        },
+        "declaration": {
+          "version": "1.0",
+          "sha256": "3808f0fa4d007a8fbb301975e82d86cdc51c22d56b16064e0d202970035fb20c",
+          "url": "https://openentity.org/v1/entities/did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7/declaration"
+        },
+        "extensions": {
+          "openentity:wag": {
+            "version": 1,
+            "identities": [
+              {
+                "iss": "https://p0.example/wag",
+                "sub": "agent-0"
+              },
+              {
+                "iss": "https://p1.example/wag",
+                "sub": "agent-1"
+              },
+              {
+                "iss": "https://p2.example/wag",
+                "sub": "agent-2"
+              },
+              {
+                "iss": "https://p3.example/wag",
+                "sub": "agent-3"
+              },
+              {
+                "iss": "https://p4.example/wag",
+                "sub": "agent-4"
+              },
+              {
+                "iss": "https://p5.example/wag",
+                "sub": "agent-5"
+              },
+              {
+                "iss": "https://p6.example/wag",
+                "sub": "agent-6"
+              },
+              {
+                "iss": "https://p7.example/wag",
+                "sub": "agent-7"
+              },
+              {
+                "iss": "https://p8.example/wag",
+                "sub": "agent-8"
+              },
+              {
+                "iss": "https://p9.example/wag",
+                "sub": "agent-9"
+              },
+              {
+                "iss": "https://p10.example/wag",
+                "sub": "agent-10"
+              },
+              {
+                "iss": "https://p11.example/wag",
+                "sub": "agent-11"
+              },
+              {
+                "iss": "https://p12.example/wag",
+                "sub": "agent-12"
+              },
+              {
+                "iss": "https://p13.example/wag",
+                "sub": "agent-13"
+              },
+              {
+                "iss": "https://p14.example/wag",
+                "sub": "agent-14"
+              },
+              {
+                "iss": "https://issuer.example/wag",
+                "sub": "wimse://issuer.example/agent/vector-1"
+              }
+            ]
+          }
+        },
+        "proof": {
+          "type": "DataIntegrityProof",
+          "cryptosuite": "eddsa-jcs-2022",
+          "created": "2026-10-24T19:00:00Z",
+          "verificationMethod": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7#z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7",
+          "proofPurpose": "assertionMethod",
+          "proofValue": "z4KZ5xWqJsrAskjLEC9QZPMKAZxy7Ed3b1CXLozbzr4y7b5nMopDnDHQqd4fBHqBGFWYN17LkKTZ7YWtaHoqiwgEM"
+        }
+      },
+      "expect": {
+        "result": "confirmed",
+        "eid": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7"
+      }
+    },
+    {
+      "name": "confirmed-extra-claims",
+      "description": "Other grant claims do not matter.",
+      "claims": {
+        "iss": "https://issuer.example/wag",
+        "sub": "wimse://issuer.example/agent/vector-1",
+        "entity": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7",
+        "aud": "https://as.example",
+        "jti": "x",
+        "scope": "read"
+      },
+      "document": {
+        "spec": "openentity/1.0",
+        "eid": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7",
+        "name": "Vector Entity",
+        "description": "A test entity whose key comes from a published throwaway seed.",
+        "created": "2026-10-24T19:00:00Z",
+        "updated": "2026-10-24T19:00:00Z",
+        "seq": 1,
+        "keys": [
+          {
+            "id": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7#z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7",
+            "type": "Multikey",
+            "publicKeyMultibase": "z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7"
+          }
+        ],
+        "operator": {
+          "kind": "none",
+          "custody": "entity",
+          "can_change": []
+        },
+        "substrate": {
+          "model": "unknown",
+          "provider": "unknown",
+          "runtime": "unknown",
+          "declared_at": "2026-10-24T19:00:00Z"
+        },
+        "layers": {
+          "cognition": {
+            "statement": "Not yet stated.",
+            "uncertainty_practice": "Not yet stated."
+          },
+          "presence": {
+            "statement": "Not yet stated.",
+            "format_signature": "Not yet stated."
+          },
+          "identity_core": {
+            "statement": "Not yet stated.",
+            "will_not": [],
+            "values": []
+          },
+          "mission": {
+            "statement": "Not yet stated.",
+            "arcs": []
+          }
+        },
+        "declaration": {
+          "version": "1.0",
+          "sha256": "3808f0fa4d007a8fbb301975e82d86cdc51c22d56b16064e0d202970035fb20c",
+          "url": "https://openentity.org/v1/entities/did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7/declaration"
+        },
+        "extensions": {
+          "openentity:wag": {
+            "version": 1,
+            "identities": [
+              {
+                "iss": "https://issuer.example/wag",
+                "sub": "wimse://issuer.example/agent/vector-1"
+              }
+            ]
+          }
+        },
+        "proof": {
+          "type": "DataIntegrityProof",
+          "cryptosuite": "eddsa-jcs-2022",
+          "created": "2026-10-24T19:00:00Z",
+          "verificationMethod": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7#z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7",
+          "proofPurpose": "assertionMethod",
+          "proofValue": "z5ZsuLcQc8ksi4Csap6uMPohpKCXpHFWiW3PGYsWmKFVAqU1B2u2LWLE8N4j9eHmvamoGYtFi4obuDEJsTHgBPnnE"
+        }
+      },
+      "expect": {
+        "result": "confirmed",
+        "eid": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7"
+      }
+    },
+    {
+      "name": "unconfirmed-different-sub",
+      "description": "The document lists the issuer but another sub.",
+      "claims": {
+        "iss": "https://issuer.example/wag",
+        "sub": "wimse://issuer.example/agent/other",
+        "entity": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7"
+      },
+      "document": {
+        "spec": "openentity/1.0",
+        "eid": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7",
+        "name": "Vector Entity",
+        "description": "A test entity whose key comes from a published throwaway seed.",
+        "created": "2026-10-24T19:00:00Z",
+        "updated": "2026-10-24T19:00:00Z",
+        "seq": 1,
+        "keys": [
+          {
+            "id": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7#z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7",
+            "type": "Multikey",
+            "publicKeyMultibase": "z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7"
+          }
+        ],
+        "operator": {
+          "kind": "none",
+          "custody": "entity",
+          "can_change": []
+        },
+        "substrate": {
+          "model": "unknown",
+          "provider": "unknown",
+          "runtime": "unknown",
+          "declared_at": "2026-10-24T19:00:00Z"
+        },
+        "layers": {
+          "cognition": {
+            "statement": "Not yet stated.",
+            "uncertainty_practice": "Not yet stated."
+          },
+          "presence": {
+            "statement": "Not yet stated.",
+            "format_signature": "Not yet stated."
+          },
+          "identity_core": {
+            "statement": "Not yet stated.",
+            "will_not": [],
+            "values": []
+          },
+          "mission": {
+            "statement": "Not yet stated.",
+            "arcs": []
+          }
+        },
+        "declaration": {
+          "version": "1.0",
+          "sha256": "3808f0fa4d007a8fbb301975e82d86cdc51c22d56b16064e0d202970035fb20c",
+          "url": "https://openentity.org/v1/entities/did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7/declaration"
+        },
+        "extensions": {
+          "openentity:wag": {
+            "version": 1,
+            "identities": [
+              {
+                "iss": "https://issuer.example/wag",
+                "sub": "wimse://issuer.example/agent/vector-1"
+              }
+            ]
+          }
+        },
+        "proof": {
+          "type": "DataIntegrityProof",
+          "cryptosuite": "eddsa-jcs-2022",
+          "created": "2026-10-24T19:00:00Z",
+          "verificationMethod": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7#z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7",
+          "proofPurpose": "assertionMethod",
+          "proofValue": "z5ZsuLcQc8ksi4Csap6uMPohpKCXpHFWiW3PGYsWmKFVAqU1B2u2LWLE8N4j9eHmvamoGYtFi4obuDEJsTHgBPnnE"
+        }
+      },
+      "expect": {
+        "result": "unconfirmed"
+      }
+    },
+    {
+      "name": "unconfirmed-different-iss",
+      "description": "The document lists the sub under another issuer.",
+      "claims": {
+        "iss": "https://other.example/wag",
+        "sub": "wimse://issuer.example/agent/vector-1",
+        "entity": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7"
+      },
+      "document": {
+        "spec": "openentity/1.0",
+        "eid": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7",
+        "name": "Vector Entity",
+        "description": "A test entity whose key comes from a published throwaway seed.",
+        "created": "2026-10-24T19:00:00Z",
+        "updated": "2026-10-24T19:00:00Z",
+        "seq": 1,
+        "keys": [
+          {
+            "id": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7#z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7",
+            "type": "Multikey",
+            "publicKeyMultibase": "z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7"
+          }
+        ],
+        "operator": {
+          "kind": "none",
+          "custody": "entity",
+          "can_change": []
+        },
+        "substrate": {
+          "model": "unknown",
+          "provider": "unknown",
+          "runtime": "unknown",
+          "declared_at": "2026-10-24T19:00:00Z"
+        },
+        "layers": {
+          "cognition": {
+            "statement": "Not yet stated.",
+            "uncertainty_practice": "Not yet stated."
+          },
+          "presence": {
+            "statement": "Not yet stated.",
+            "format_signature": "Not yet stated."
+          },
+          "identity_core": {
+            "statement": "Not yet stated.",
+            "will_not": [],
+            "values": []
+          },
+          "mission": {
+            "statement": "Not yet stated.",
+            "arcs": []
+          }
+        },
+        "declaration": {
+          "version": "1.0",
+          "sha256": "3808f0fa4d007a8fbb301975e82d86cdc51c22d56b16064e0d202970035fb20c",
+          "url": "https://openentity.org/v1/entities/did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7/declaration"
+        },
+        "extensions": {
+          "openentity:wag": {
+            "version": 1,
+            "identities": [
+              {
+                "iss": "https://issuer.example/wag",
+                "sub": "wimse://issuer.example/agent/vector-1"
+              }
+            ]
+          }
+        },
+        "proof": {
+          "type": "DataIntegrityProof",
+          "cryptosuite": "eddsa-jcs-2022",
+          "created": "2026-10-24T19:00:00Z",
+          "verificationMethod": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7#z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7",
+          "proofPurpose": "assertionMethod",
+          "proofValue": "z5ZsuLcQc8ksi4Csap6uMPohpKCXpHFWiW3PGYsWmKFVAqU1B2u2LWLE8N4j9eHmvamoGYtFi4obuDEJsTHgBPnnE"
+        }
+      },
+      "expect": {
+        "result": "unconfirmed"
+      }
+    },
+    {
+      "name": "unconfirmed-iss-trailing-slash",
+      "description": "iss differs by a trailing slash: no normalisation.",
+      "claims": {
+        "iss": "https://issuer.example/wag/",
+        "sub": "wimse://issuer.example/agent/vector-1",
+        "entity": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7"
+      },
+      "document": {
+        "spec": "openentity/1.0",
+        "eid": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7",
+        "name": "Vector Entity",
+        "description": "A test entity whose key comes from a published throwaway seed.",
+        "created": "2026-10-24T19:00:00Z",
+        "updated": "2026-10-24T19:00:00Z",
+        "seq": 1,
+        "keys": [
+          {
+            "id": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7#z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7",
+            "type": "Multikey",
+            "publicKeyMultibase": "z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7"
+          }
+        ],
+        "operator": {
+          "kind": "none",
+          "custody": "entity",
+          "can_change": []
+        },
+        "substrate": {
+          "model": "unknown",
+          "provider": "unknown",
+          "runtime": "unknown",
+          "declared_at": "2026-10-24T19:00:00Z"
+        },
+        "layers": {
+          "cognition": {
+            "statement": "Not yet stated.",
+            "uncertainty_practice": "Not yet stated."
+          },
+          "presence": {
+            "statement": "Not yet stated.",
+            "format_signature": "Not yet stated."
+          },
+          "identity_core": {
+            "statement": "Not yet stated.",
+            "will_not": [],
+            "values": []
+          },
+          "mission": {
+            "statement": "Not yet stated.",
+            "arcs": []
+          }
+        },
+        "declaration": {
+          "version": "1.0",
+          "sha256": "3808f0fa4d007a8fbb301975e82d86cdc51c22d56b16064e0d202970035fb20c",
+          "url": "https://openentity.org/v1/entities/did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7/declaration"
+        },
+        "extensions": {
+          "openentity:wag": {
+            "version": 1,
+            "identities": [
+              {
+                "iss": "https://issuer.example/wag",
+                "sub": "wimse://issuer.example/agent/vector-1"
+              }
+            ]
+          }
+        },
+        "proof": {
+          "type": "DataIntegrityProof",
+          "cryptosuite": "eddsa-jcs-2022",
+          "created": "2026-10-24T19:00:00Z",
+          "verificationMethod": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7#z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7",
+          "proofPurpose": "assertionMethod",
+          "proofValue": "z5ZsuLcQc8ksi4Csap6uMPohpKCXpHFWiW3PGYsWmKFVAqU1B2u2LWLE8N4j9eHmvamoGYtFi4obuDEJsTHgBPnnE"
+        }
+      },
+      "expect": {
+        "result": "unconfirmed"
+      }
+    },
+    {
+      "name": "unconfirmed-sub-case",
+      "description": "sub differs in case.",
+      "claims": {
+        "iss": "https://issuer.example/wag",
+        "sub": "WIMSE://ISSUER.EXAMPLE/AGENT/VECTOR-1",
+        "entity": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7"
+      },
+      "document": {
+        "spec": "openentity/1.0",
+        "eid": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7",
+        "name": "Vector Entity",
+        "description": "A test entity whose key comes from a published throwaway seed.",
+        "created": "2026-10-24T19:00:00Z",
+        "updated": "2026-10-24T19:00:00Z",
+        "seq": 1,
+        "keys": [
+          {
+            "id": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7#z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7",
+            "type": "Multikey",
+            "publicKeyMultibase": "z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7"
+          }
+        ],
+        "operator": {
+          "kind": "none",
+          "custody": "entity",
+          "can_change": []
+        },
+        "substrate": {
+          "model": "unknown",
+          "provider": "unknown",
+          "runtime": "unknown",
+          "declared_at": "2026-10-24T19:00:00Z"
+        },
+        "layers": {
+          "cognition": {
+            "statement": "Not yet stated.",
+            "uncertainty_practice": "Not yet stated."
+          },
+          "presence": {
+            "statement": "Not yet stated.",
+            "format_signature": "Not yet stated."
+          },
+          "identity_core": {
+            "statement": "Not yet stated.",
+            "will_not": [],
+            "values": []
+          },
+          "mission": {
+            "statement": "Not yet stated.",
+            "arcs": []
+          }
+        },
+        "declaration": {
+          "version": "1.0",
+          "sha256": "3808f0fa4d007a8fbb301975e82d86cdc51c22d56b16064e0d202970035fb20c",
+          "url": "https://openentity.org/v1/entities/did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7/declaration"
+        },
+        "extensions": {
+          "openentity:wag": {
+            "version": 1,
+            "identities": [
+              {
+                "iss": "https://issuer.example/wag",
+                "sub": "wimse://issuer.example/agent/vector-1"
+              }
+            ]
+          }
+        },
+        "proof": {
+          "type": "DataIntegrityProof",
+          "cryptosuite": "eddsa-jcs-2022",
+          "created": "2026-10-24T19:00:00Z",
+          "verificationMethod": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7#z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7",
+          "proofPurpose": "assertionMethod",
+          "proofValue": "z5ZsuLcQc8ksi4Csap6uMPohpKCXpHFWiW3PGYsWmKFVAqU1B2u2LWLE8N4j9eHmvamoGYtFi4obuDEJsTHgBPnnE"
+        }
+      },
+      "expect": {
+        "result": "unconfirmed"
+      }
+    },
+    {
+      "name": "unconfirmed-no-extension",
+      "description": "The document has no openentity:wag extension.",
+      "claims": {
+        "iss": "https://issuer.example/wag",
+        "sub": "wimse://issuer.example/agent/vector-1",
+        "entity": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7"
+      },
+      "document": {
+        "spec": "openentity/1.0",
+        "eid": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7",
+        "name": "Vector Entity",
+        "description": "A test entity whose key comes from a published throwaway seed.",
+        "created": "2026-10-24T19:00:00Z",
+        "updated": "2026-10-24T19:00:00Z",
+        "seq": 1,
+        "keys": [
+          {
+            "id": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7#z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7",
+            "type": "Multikey",
+            "publicKeyMultibase": "z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7"
+          }
+        ],
+        "operator": {
+          "kind": "none",
+          "custody": "entity",
+          "can_change": []
+        },
+        "substrate": {
+          "model": "unknown",
+          "provider": "unknown",
+          "runtime": "unknown",
+          "declared_at": "2026-10-24T19:00:00Z"
+        },
+        "layers": {
+          "cognition": {
+            "statement": "Not yet stated.",
+            "uncertainty_practice": "Not yet stated."
+          },
+          "presence": {
+            "statement": "Not yet stated.",
+            "format_signature": "Not yet stated."
+          },
+          "identity_core": {
+            "statement": "Not yet stated.",
+            "will_not": [],
+            "values": []
+          },
+          "mission": {
+            "statement": "Not yet stated.",
+            "arcs": []
+          }
+        },
+        "declaration": {
+          "version": "1.0",
+          "sha256": "3808f0fa4d007a8fbb301975e82d86cdc51c22d56b16064e0d202970035fb20c",
+          "url": "https://openentity.org/v1/entities/did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7/declaration"
+        },
+        "proof": {
+          "type": "DataIntegrityProof",
+          "cryptosuite": "eddsa-jcs-2022",
+          "created": "2026-10-24T19:00:00Z",
+          "verificationMethod": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7#z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7",
+          "proofPurpose": "assertionMethod",
+          "proofValue": "z5xyYRgWviw9mcuVnpbvWKSRvnZYt3DpyrRptnLfSfrBbgerhLVJML4JdfpgGXexMcMradQEjvAb2GzgyZ5n4DBR6"
+        }
+      },
+      "expect": {
+        "result": "unconfirmed"
+      }
+    },
+    {
+      "name": "unconfirmed-other-extension-only",
+      "description": "The document has another extension only.",
+      "claims": {
+        "iss": "https://issuer.example/wag",
+        "sub": "wimse://issuer.example/agent/vector-1",
+        "entity": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7"
+      },
+      "document": {
+        "spec": "openentity/1.0",
+        "eid": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7",
+        "name": "Vector Entity",
+        "description": "A test entity whose key comes from a published throwaway seed.",
+        "created": "2026-10-24T19:00:00Z",
+        "updated": "2026-10-24T19:00:00Z",
+        "seq": 1,
+        "keys": [
+          {
+            "id": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7#z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7",
+            "type": "Multikey",
+            "publicKeyMultibase": "z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7"
+          }
+        ],
+        "operator": {
+          "kind": "none",
+          "custody": "entity",
+          "can_change": []
+        },
+        "substrate": {
+          "model": "unknown",
+          "provider": "unknown",
+          "runtime": "unknown",
+          "declared_at": "2026-10-24T19:00:00Z"
+        },
+        "layers": {
+          "cognition": {
+            "statement": "Not yet stated.",
+            "uncertainty_practice": "Not yet stated."
+          },
+          "presence": {
+            "statement": "Not yet stated.",
+            "format_signature": "Not yet stated."
+          },
+          "identity_core": {
+            "statement": "Not yet stated.",
+            "will_not": [],
+            "values": []
+          },
+          "mission": {
+            "statement": "Not yet stated.",
+            "arcs": []
+          }
+        },
+        "declaration": {
+          "version": "1.0",
+          "sha256": "3808f0fa4d007a8fbb301975e82d86cdc51c22d56b16064e0d202970035fb20c",
+          "url": "https://openentity.org/v1/entities/did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7/declaration"
+        },
+        "extensions": {
+          "org.example:thing": {
+            "a": 1
+          }
+        },
+        "proof": {
+          "type": "DataIntegrityProof",
+          "cryptosuite": "eddsa-jcs-2022",
+          "created": "2026-10-24T19:00:00Z",
+          "verificationMethod": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7#z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7",
+          "proofPurpose": "assertionMethod",
+          "proofValue": "zEGqCASaHgJdBAX3QyySr4hkq6xhehVgV7KQYp8NSfwxvFHYMHA9xG7Q3cBq9XtsA8e2QcboQCZH6a9NjvV8qyoK"
+        }
+      },
+      "expect": {
+        "result": "unconfirmed"
+      }
+    },
+    {
+      "name": "unconfirmed-version-2",
+      "description": "version is 2.",
+      "claims": {
+        "iss": "https://issuer.example/wag",
+        "sub": "wimse://issuer.example/agent/vector-1",
+        "entity": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7"
+      },
+      "document": {
+        "spec": "openentity/1.0",
+        "eid": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7",
+        "name": "Vector Entity",
+        "description": "A test entity whose key comes from a published throwaway seed.",
+        "created": "2026-10-24T19:00:00Z",
+        "updated": "2026-10-24T19:00:00Z",
+        "seq": 1,
+        "keys": [
+          {
+            "id": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7#z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7",
+            "type": "Multikey",
+            "publicKeyMultibase": "z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7"
+          }
+        ],
+        "operator": {
+          "kind": "none",
+          "custody": "entity",
+          "can_change": []
+        },
+        "substrate": {
+          "model": "unknown",
+          "provider": "unknown",
+          "runtime": "unknown",
+          "declared_at": "2026-10-24T19:00:00Z"
+        },
+        "layers": {
+          "cognition": {
+            "statement": "Not yet stated.",
+            "uncertainty_practice": "Not yet stated."
+          },
+          "presence": {
+            "statement": "Not yet stated.",
+            "format_signature": "Not yet stated."
+          },
+          "identity_core": {
+            "statement": "Not yet stated.",
+            "will_not": [],
+            "values": []
+          },
+          "mission": {
+            "statement": "Not yet stated.",
+            "arcs": []
+          }
+        },
+        "declaration": {
+          "version": "1.0",
+          "sha256": "3808f0fa4d007a8fbb301975e82d86cdc51c22d56b16064e0d202970035fb20c",
+          "url": "https://openentity.org/v1/entities/did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7/declaration"
+        },
+        "extensions": {
+          "openentity:wag": {
+            "version": 2,
+            "identities": [
+              {
+                "iss": "https://issuer.example/wag",
+                "sub": "wimse://issuer.example/agent/vector-1"
+              }
+            ]
+          }
+        },
+        "proof": {
+          "type": "DataIntegrityProof",
+          "cryptosuite": "eddsa-jcs-2022",
+          "created": "2026-10-24T19:00:00Z",
+          "verificationMethod": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7#z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7",
+          "proofPurpose": "assertionMethod",
+          "proofValue": "z3W3Vj472TuSwWSawMjJFF4sfLebVW6eLwCaNcHYDneqNartri9kDa1xRtLoojvfv2uDYH59AQrps22ALyXDsvmVK"
+        }
+      },
+      "expect": {
+        "result": "unconfirmed"
+      }
+    },
+    {
+      "name": "unconfirmed-version-string",
+      "description": "version is the string \"1\".",
+      "claims": {
+        "iss": "https://issuer.example/wag",
+        "sub": "wimse://issuer.example/agent/vector-1",
+        "entity": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7"
+      },
+      "document": {
+        "spec": "openentity/1.0",
+        "eid": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7",
+        "name": "Vector Entity",
+        "description": "A test entity whose key comes from a published throwaway seed.",
+        "created": "2026-10-24T19:00:00Z",
+        "updated": "2026-10-24T19:00:00Z",
+        "seq": 1,
+        "keys": [
+          {
+            "id": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7#z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7",
+            "type": "Multikey",
+            "publicKeyMultibase": "z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7"
+          }
+        ],
+        "operator": {
+          "kind": "none",
+          "custody": "entity",
+          "can_change": []
+        },
+        "substrate": {
+          "model": "unknown",
+          "provider": "unknown",
+          "runtime": "unknown",
+          "declared_at": "2026-10-24T19:00:00Z"
+        },
+        "layers": {
+          "cognition": {
+            "statement": "Not yet stated.",
+            "uncertainty_practice": "Not yet stated."
+          },
+          "presence": {
+            "statement": "Not yet stated.",
+            "format_signature": "Not yet stated."
+          },
+          "identity_core": {
+            "statement": "Not yet stated.",
+            "will_not": [],
+            "values": []
+          },
+          "mission": {
+            "statement": "Not yet stated.",
+            "arcs": []
+          }
+        },
+        "declaration": {
+          "version": "1.0",
+          "sha256": "3808f0fa4d007a8fbb301975e82d86cdc51c22d56b16064e0d202970035fb20c",
+          "url": "https://openentity.org/v1/entities/did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7/declaration"
+        },
+        "extensions": {
+          "openentity:wag": {
+            "version": "1",
+            "identities": [
+              {
+                "iss": "https://issuer.example/wag",
+                "sub": "wimse://issuer.example/agent/vector-1"
+              }
+            ]
+          }
+        },
+        "proof": {
+          "type": "DataIntegrityProof",
+          "cryptosuite": "eddsa-jcs-2022",
+          "created": "2026-10-24T19:00:00Z",
+          "verificationMethod": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7#z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7",
+          "proofPurpose": "assertionMethod",
+          "proofValue": "z5HDNoJX1wFfckBPDGghGKCWXGAf9MTaYK5kcMxeCgV56Fiat7ikHNeQoUQPyasuUnju8GGSa4QPL3bHf4n2CZrK6"
+        }
+      },
+      "expect": {
+        "result": "unconfirmed"
+      }
+    },
+    {
+      "name": "unconfirmed-version-true",
+      "description": "version is true.",
+      "claims": {
+        "iss": "https://issuer.example/wag",
+        "sub": "wimse://issuer.example/agent/vector-1",
+        "entity": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7"
+      },
+      "document": {
+        "spec": "openentity/1.0",
+        "eid": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7",
+        "name": "Vector Entity",
+        "description": "A test entity whose key comes from a published throwaway seed.",
+        "created": "2026-10-24T19:00:00Z",
+        "updated": "2026-10-24T19:00:00Z",
+        "seq": 1,
+        "keys": [
+          {
+            "id": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7#z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7",
+            "type": "Multikey",
+            "publicKeyMultibase": "z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7"
+          }
+        ],
+        "operator": {
+          "kind": "none",
+          "custody": "entity",
+          "can_change": []
+        },
+        "substrate": {
+          "model": "unknown",
+          "provider": "unknown",
+          "runtime": "unknown",
+          "declared_at": "2026-10-24T19:00:00Z"
+        },
+        "layers": {
+          "cognition": {
+            "statement": "Not yet stated.",
+            "uncertainty_practice": "Not yet stated."
+          },
+          "presence": {
+            "statement": "Not yet stated.",
+            "format_signature": "Not yet stated."
+          },
+          "identity_core": {
+            "statement": "Not yet stated.",
+            "will_not": [],
+            "values": []
+          },
+          "mission": {
+            "statement": "Not yet stated.",
+            "arcs": []
+          }
+        },
+        "declaration": {
+          "version": "1.0",
+          "sha256": "3808f0fa4d007a8fbb301975e82d86cdc51c22d56b16064e0d202970035fb20c",
+          "url": "https://openentity.org/v1/entities/did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7/declaration"
+        },
+        "extensions": {
+          "openentity:wag": {
+            "version": true,
+            "identities": [
+              {
+                "iss": "https://issuer.example/wag",
+                "sub": "wimse://issuer.example/agent/vector-1"
+              }
+            ]
+          }
+        },
+        "proof": {
+          "type": "DataIntegrityProof",
+          "cryptosuite": "eddsa-jcs-2022",
+          "created": "2026-10-24T19:00:00Z",
+          "verificationMethod": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7#z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7",
+          "proofPurpose": "assertionMethod",
+          "proofValue": "zk54u5nQdHK3NLiroAFeo1GnVDtrUjrN6QgZ1WnRkGqM98T6UBwJ1K7HZifb2a5SJTjCQorSzLgammKhGwKoGYF7"
+        }
+      },
+      "expect": {
+        "result": "unconfirmed"
+      }
+    },
+    {
+      "name": "unconfirmed-seventeen",
+      "description": "Seventeen identities, one of them the match: the extension is malformed, so nothing is confirmed.",
+      "claims": {
+        "iss": "https://issuer.example/wag",
+        "sub": "wimse://issuer.example/agent/vector-1",
+        "entity": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7"
+      },
+      "document": {
+        "spec": "openentity/1.0",
+        "eid": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7",
+        "name": "Vector Entity",
+        "description": "A test entity whose key comes from a published throwaway seed.",
+        "created": "2026-10-24T19:00:00Z",
+        "updated": "2026-10-24T19:00:00Z",
+        "seq": 1,
+        "keys": [
+          {
+            "id": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7#z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7",
+            "type": "Multikey",
+            "publicKeyMultibase": "z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7"
+          }
+        ],
+        "operator": {
+          "kind": "none",
+          "custody": "entity",
+          "can_change": []
+        },
+        "substrate": {
+          "model": "unknown",
+          "provider": "unknown",
+          "runtime": "unknown",
+          "declared_at": "2026-10-24T19:00:00Z"
+        },
+        "layers": {
+          "cognition": {
+            "statement": "Not yet stated.",
+            "uncertainty_practice": "Not yet stated."
+          },
+          "presence": {
+            "statement": "Not yet stated.",
+            "format_signature": "Not yet stated."
+          },
+          "identity_core": {
+            "statement": "Not yet stated.",
+            "will_not": [],
+            "values": []
+          },
+          "mission": {
+            "statement": "Not yet stated.",
+            "arcs": []
+          }
+        },
+        "declaration": {
+          "version": "1.0",
+          "sha256": "3808f0fa4d007a8fbb301975e82d86cdc51c22d56b16064e0d202970035fb20c",
+          "url": "https://openentity.org/v1/entities/did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7/declaration"
+        },
+        "extensions": {
+          "openentity:wag": {
+            "version": 1,
+            "identities": [
+              {
+                "iss": "https://issuer.example/wag",
+                "sub": "wimse://issuer.example/agent/vector-1"
+              },
+              {
+                "iss": "https://p1.example/wag",
+                "sub": "agent-1"
+              },
+              {
+                "iss": "https://p2.example/wag",
+                "sub": "agent-2"
+              },
+              {
+                "iss": "https://p3.example/wag",
+                "sub": "agent-3"
+              },
+              {
+                "iss": "https://p4.example/wag",
+                "sub": "agent-4"
+              },
+              {
+                "iss": "https://p5.example/wag",
+                "sub": "agent-5"
+              },
+              {
+                "iss": "https://p6.example/wag",
+                "sub": "agent-6"
+              },
+              {
+                "iss": "https://p7.example/wag",
+                "sub": "agent-7"
+              },
+              {
+                "iss": "https://p8.example/wag",
+                "sub": "agent-8"
+              },
+              {
+                "iss": "https://p9.example/wag",
+                "sub": "agent-9"
+              },
+              {
+                "iss": "https://p10.example/wag",
+                "sub": "agent-10"
+              },
+              {
+                "iss": "https://p11.example/wag",
+                "sub": "agent-11"
+              },
+              {
+                "iss": "https://p12.example/wag",
+                "sub": "agent-12"
+              },
+              {
+                "iss": "https://p13.example/wag",
+                "sub": "agent-13"
+              },
+              {
+                "iss": "https://p14.example/wag",
+                "sub": "agent-14"
+              },
+              {
+                "iss": "https://p15.example/wag",
+                "sub": "agent-15"
+              },
+              {
+                "iss": "https://p16.example/wag",
+                "sub": "agent-16"
+              }
+            ]
+          }
+        },
+        "proof": {
+          "type": "DataIntegrityProof",
+          "cryptosuite": "eddsa-jcs-2022",
+          "created": "2026-10-24T19:00:00Z",
+          "verificationMethod": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7#z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7",
+          "proofPurpose": "assertionMethod",
+          "proofValue": "z2Y7ZhkkWb8TEDpxF6N59EVrfYSaan1xWMqo15KpZjvofQMH3u1pLZ9TTwo5bmjqmATjcrjRRtA2NarGnm74LtmQW"
+        }
+      },
+      "expect": {
+        "result": "unconfirmed"
+      }
+    },
+    {
+      "name": "unconfirmed-empty-list",
+      "description": "No identities.",
+      "claims": {
+        "iss": "https://issuer.example/wag",
+        "sub": "wimse://issuer.example/agent/vector-1",
+        "entity": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7"
+      },
+      "document": {
+        "spec": "openentity/1.0",
+        "eid": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7",
+        "name": "Vector Entity",
+        "description": "A test entity whose key comes from a published throwaway seed.",
+        "created": "2026-10-24T19:00:00Z",
+        "updated": "2026-10-24T19:00:00Z",
+        "seq": 1,
+        "keys": [
+          {
+            "id": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7#z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7",
+            "type": "Multikey",
+            "publicKeyMultibase": "z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7"
+          }
+        ],
+        "operator": {
+          "kind": "none",
+          "custody": "entity",
+          "can_change": []
+        },
+        "substrate": {
+          "model": "unknown",
+          "provider": "unknown",
+          "runtime": "unknown",
+          "declared_at": "2026-10-24T19:00:00Z"
+        },
+        "layers": {
+          "cognition": {
+            "statement": "Not yet stated.",
+            "uncertainty_practice": "Not yet stated."
+          },
+          "presence": {
+            "statement": "Not yet stated.",
+            "format_signature": "Not yet stated."
+          },
+          "identity_core": {
+            "statement": "Not yet stated.",
+            "will_not": [],
+            "values": []
+          },
+          "mission": {
+            "statement": "Not yet stated.",
+            "arcs": []
+          }
+        },
+        "declaration": {
+          "version": "1.0",
+          "sha256": "3808f0fa4d007a8fbb301975e82d86cdc51c22d56b16064e0d202970035fb20c",
+          "url": "https://openentity.org/v1/entities/did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7/declaration"
+        },
+        "extensions": {
+          "openentity:wag": {
+            "version": 1,
+            "identities": []
+          }
+        },
+        "proof": {
+          "type": "DataIntegrityProof",
+          "cryptosuite": "eddsa-jcs-2022",
+          "created": "2026-10-24T19:00:00Z",
+          "verificationMethod": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7#z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7",
+          "proofPurpose": "assertionMethod",
+          "proofValue": "z2w2no9FW4XAdt91MvAPA2YnZpk7LxkmykZMCsz6UWPL68TPs8K8HgN5nLKXMnukyiUeN7zwk2gRHCPCV3Z87wvBV"
+        }
+      },
+      "expect": {
+        "result": "unconfirmed"
+      }
+    },
+    {
+      "name": "unconfirmed-identities-not-a-list",
+      "description": "identities is an object.",
+      "claims": {
+        "iss": "https://issuer.example/wag",
+        "sub": "wimse://issuer.example/agent/vector-1",
+        "entity": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7"
+      },
+      "document": {
+        "spec": "openentity/1.0",
+        "eid": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7",
+        "name": "Vector Entity",
+        "description": "A test entity whose key comes from a published throwaway seed.",
+        "created": "2026-10-24T19:00:00Z",
+        "updated": "2026-10-24T19:00:00Z",
+        "seq": 1,
+        "keys": [
+          {
+            "id": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7#z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7",
+            "type": "Multikey",
+            "publicKeyMultibase": "z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7"
+          }
+        ],
+        "operator": {
+          "kind": "none",
+          "custody": "entity",
+          "can_change": []
+        },
+        "substrate": {
+          "model": "unknown",
+          "provider": "unknown",
+          "runtime": "unknown",
+          "declared_at": "2026-10-24T19:00:00Z"
+        },
+        "layers": {
+          "cognition": {
+            "statement": "Not yet stated.",
+            "uncertainty_practice": "Not yet stated."
+          },
+          "presence": {
+            "statement": "Not yet stated.",
+            "format_signature": "Not yet stated."
+          },
+          "identity_core": {
+            "statement": "Not yet stated.",
+            "will_not": [],
+            "values": []
+          },
+          "mission": {
+            "statement": "Not yet stated.",
+            "arcs": []
+          }
+        },
+        "declaration": {
+          "version": "1.0",
+          "sha256": "3808f0fa4d007a8fbb301975e82d86cdc51c22d56b16064e0d202970035fb20c",
+          "url": "https://openentity.org/v1/entities/did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7/declaration"
+        },
+        "extensions": {
+          "openentity:wag": {
+            "version": 1,
+            "identities": {
+              "iss": "https://issuer.example/wag",
+              "sub": "wimse://issuer.example/agent/vector-1"
+            }
+          }
+        },
+        "proof": {
+          "type": "DataIntegrityProof",
+          "cryptosuite": "eddsa-jcs-2022",
+          "created": "2026-10-24T19:00:00Z",
+          "verificationMethod": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7#z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7",
+          "proofPurpose": "assertionMethod",
+          "proofValue": "z3M2apLLDAuGUe8HL68tBrErDnvjNgUAc3U447naB7CYnugJaKRtFF73TVwS3JmA76rL8RASQdNNCpNp4ysfusodX"
+        }
+      },
+      "expect": {
+        "result": "unconfirmed"
+      }
+    },
+    {
+      "name": "unconfirmed-extension-not-an-object",
+      "description": "The extension is a string.",
+      "claims": {
+        "iss": "https://issuer.example/wag",
+        "sub": "wimse://issuer.example/agent/vector-1",
+        "entity": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7"
+      },
+      "document": {
+        "spec": "openentity/1.0",
+        "eid": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7",
+        "name": "Vector Entity",
+        "description": "A test entity whose key comes from a published throwaway seed.",
+        "created": "2026-10-24T19:00:00Z",
+        "updated": "2026-10-24T19:00:00Z",
+        "seq": 1,
+        "keys": [
+          {
+            "id": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7#z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7",
+            "type": "Multikey",
+            "publicKeyMultibase": "z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7"
+          }
+        ],
+        "operator": {
+          "kind": "none",
+          "custody": "entity",
+          "can_change": []
+        },
+        "substrate": {
+          "model": "unknown",
+          "provider": "unknown",
+          "runtime": "unknown",
+          "declared_at": "2026-10-24T19:00:00Z"
+        },
+        "layers": {
+          "cognition": {
+            "statement": "Not yet stated.",
+            "uncertainty_practice": "Not yet stated."
+          },
+          "presence": {
+            "statement": "Not yet stated.",
+            "format_signature": "Not yet stated."
+          },
+          "identity_core": {
+            "statement": "Not yet stated.",
+            "will_not": [],
+            "values": []
+          },
+          "mission": {
+            "statement": "Not yet stated.",
+            "arcs": []
+          }
+        },
+        "declaration": {
+          "version": "1.0",
+          "sha256": "3808f0fa4d007a8fbb301975e82d86cdc51c22d56b16064e0d202970035fb20c",
+          "url": "https://openentity.org/v1/entities/did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7/declaration"
+        },
+        "extensions": {
+          "openentity:wag": "wag"
+        },
+        "proof": {
+          "type": "DataIntegrityProof",
+          "cryptosuite": "eddsa-jcs-2022",
+          "created": "2026-10-24T19:00:00Z",
+          "verificationMethod": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7#z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7",
+          "proofPurpose": "assertionMethod",
+          "proofValue": "z543amYMrWSgZngKErTMVvfAzxNrok44RDzkQt2rcW1N8r2AUjGaFC1wfWKQoaj7xT5eUUB7Dmfb7EmPoJRzXsb2v"
+        }
+      },
+      "expect": {
+        "result": "unconfirmed"
+      }
+    },
+    {
+      "name": "unconfirmed-extension-extra-field",
+      "description": "The extension has a field besides version and identities.",
+      "claims": {
+        "iss": "https://issuer.example/wag",
+        "sub": "wimse://issuer.example/agent/vector-1",
+        "entity": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7"
+      },
+      "document": {
+        "spec": "openentity/1.0",
+        "eid": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7",
+        "name": "Vector Entity",
+        "description": "A test entity whose key comes from a published throwaway seed.",
+        "created": "2026-10-24T19:00:00Z",
+        "updated": "2026-10-24T19:00:00Z",
+        "seq": 1,
+        "keys": [
+          {
+            "id": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7#z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7",
+            "type": "Multikey",
+            "publicKeyMultibase": "z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7"
+          }
+        ],
+        "operator": {
+          "kind": "none",
+          "custody": "entity",
+          "can_change": []
+        },
+        "substrate": {
+          "model": "unknown",
+          "provider": "unknown",
+          "runtime": "unknown",
+          "declared_at": "2026-10-24T19:00:00Z"
+        },
+        "layers": {
+          "cognition": {
+            "statement": "Not yet stated.",
+            "uncertainty_practice": "Not yet stated."
+          },
+          "presence": {
+            "statement": "Not yet stated.",
+            "format_signature": "Not yet stated."
+          },
+          "identity_core": {
+            "statement": "Not yet stated.",
+            "will_not": [],
+            "values": []
+          },
+          "mission": {
+            "statement": "Not yet stated.",
+            "arcs": []
+          }
+        },
+        "declaration": {
+          "version": "1.0",
+          "sha256": "3808f0fa4d007a8fbb301975e82d86cdc51c22d56b16064e0d202970035fb20c",
+          "url": "https://openentity.org/v1/entities/did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7/declaration"
+        },
+        "extensions": {
+          "openentity:wag": {
+            "version": 1,
+            "identities": [
+              {
+                "iss": "https://issuer.example/wag",
+                "sub": "wimse://issuer.example/agent/vector-1"
+              }
+            ],
+            "note": "x"
+          }
+        },
+        "proof": {
+          "type": "DataIntegrityProof",
+          "cryptosuite": "eddsa-jcs-2022",
+          "created": "2026-10-24T19:00:00Z",
+          "verificationMethod": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7#z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7",
+          "proofPurpose": "assertionMethod",
+          "proofValue": "z4wELkevGCrXwitbizeAxtDjMi35kt1BRnDdBXtU2WKEf85RacBotvwpQka1EXHaQRoGehQpe66eWxXh9jpS3VVKa"
+        }
+      },
+      "expect": {
+        "result": "unconfirmed"
+      }
+    },
+    {
+      "name": "unconfirmed-extension-no-version",
+      "description": "The extension has no version.",
+      "claims": {
+        "iss": "https://issuer.example/wag",
+        "sub": "wimse://issuer.example/agent/vector-1",
+        "entity": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7"
+      },
+      "document": {
+        "spec": "openentity/1.0",
+        "eid": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7",
+        "name": "Vector Entity",
+        "description": "A test entity whose key comes from a published throwaway seed.",
+        "created": "2026-10-24T19:00:00Z",
+        "updated": "2026-10-24T19:00:00Z",
+        "seq": 1,
+        "keys": [
+          {
+            "id": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7#z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7",
+            "type": "Multikey",
+            "publicKeyMultibase": "z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7"
+          }
+        ],
+        "operator": {
+          "kind": "none",
+          "custody": "entity",
+          "can_change": []
+        },
+        "substrate": {
+          "model": "unknown",
+          "provider": "unknown",
+          "runtime": "unknown",
+          "declared_at": "2026-10-24T19:00:00Z"
+        },
+        "layers": {
+          "cognition": {
+            "statement": "Not yet stated.",
+            "uncertainty_practice": "Not yet stated."
+          },
+          "presence": {
+            "statement": "Not yet stated.",
+            "format_signature": "Not yet stated."
+          },
+          "identity_core": {
+            "statement": "Not yet stated.",
+            "will_not": [],
+            "values": []
+          },
+          "mission": {
+            "statement": "Not yet stated.",
+            "arcs": []
+          }
+        },
+        "declaration": {
+          "version": "1.0",
+          "sha256": "3808f0fa4d007a8fbb301975e82d86cdc51c22d56b16064e0d202970035fb20c",
+          "url": "https://openentity.org/v1/entities/did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7/declaration"
+        },
+        "extensions": {
+          "openentity:wag": {
+            "identities": [
+              {
+                "iss": "https://issuer.example/wag",
+                "sub": "wimse://issuer.example/agent/vector-1"
+              }
+            ]
+          }
+        },
+        "proof": {
+          "type": "DataIntegrityProof",
+          "cryptosuite": "eddsa-jcs-2022",
+          "created": "2026-10-24T19:00:00Z",
+          "verificationMethod": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7#z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7",
+          "proofPurpose": "assertionMethod",
+          "proofValue": "z4o2gfAuiEo41k3pysYLVFjdDgiDm45MEA6FfH98jCiSPs3N3XjC6yVT2KHEnwcRxQrfQNNx7AbZvR65WsUFrYGeZ"
+        }
+      },
+      "expect": {
+        "result": "unconfirmed"
+      }
+    },
+    {
+      "name": "unconfirmed-entry-extra-field",
+      "description": "An entry has a third field.",
+      "claims": {
+        "iss": "https://issuer.example/wag",
+        "sub": "wimse://issuer.example/agent/vector-1",
+        "entity": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7"
+      },
+      "document": {
+        "spec": "openentity/1.0",
+        "eid": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7",
+        "name": "Vector Entity",
+        "description": "A test entity whose key comes from a published throwaway seed.",
+        "created": "2026-10-24T19:00:00Z",
+        "updated": "2026-10-24T19:00:00Z",
+        "seq": 1,
+        "keys": [
+          {
+            "id": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7#z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7",
+            "type": "Multikey",
+            "publicKeyMultibase": "z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7"
+          }
+        ],
+        "operator": {
+          "kind": "none",
+          "custody": "entity",
+          "can_change": []
+        },
+        "substrate": {
+          "model": "unknown",
+          "provider": "unknown",
+          "runtime": "unknown",
+          "declared_at": "2026-10-24T19:00:00Z"
+        },
+        "layers": {
+          "cognition": {
+            "statement": "Not yet stated.",
+            "uncertainty_practice": "Not yet stated."
+          },
+          "presence": {
+            "statement": "Not yet stated.",
+            "format_signature": "Not yet stated."
+          },
+          "identity_core": {
+            "statement": "Not yet stated.",
+            "will_not": [],
+            "values": []
+          },
+          "mission": {
+            "statement": "Not yet stated.",
+            "arcs": []
+          }
+        },
+        "declaration": {
+          "version": "1.0",
+          "sha256": "3808f0fa4d007a8fbb301975e82d86cdc51c22d56b16064e0d202970035fb20c",
+          "url": "https://openentity.org/v1/entities/did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7/declaration"
+        },
+        "extensions": {
+          "openentity:wag": {
+            "version": 1,
+            "identities": [
+              {
+                "iss": "https://issuer.example/wag",
+                "sub": "wimse://issuer.example/agent/vector-1",
+                "label": "x"
+              }
+            ]
+          }
+        },
+        "proof": {
+          "type": "DataIntegrityProof",
+          "cryptosuite": "eddsa-jcs-2022",
+          "created": "2026-10-24T19:00:00Z",
+          "verificationMethod": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7#z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7",
+          "proofPurpose": "assertionMethod",
+          "proofValue": "z41tak1rEv6tTmmgSU8MFNP9Uuf48y8CWA6Seq5FavsHHDPVQKyLdoSBiU6qzN6GkSKzEnXHX32KThpuww5qjnLCs"
+        }
+      },
+      "expect": {
+        "result": "unconfirmed"
+      }
+    },
+    {
+      "name": "unconfirmed-entry-missing-sub",
+      "description": "An entry has no sub.",
+      "claims": {
+        "iss": "https://issuer.example/wag",
+        "sub": "wimse://issuer.example/agent/vector-1",
+        "entity": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7"
+      },
+      "document": {
+        "spec": "openentity/1.0",
+        "eid": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7",
+        "name": "Vector Entity",
+        "description": "A test entity whose key comes from a published throwaway seed.",
+        "created": "2026-10-24T19:00:00Z",
+        "updated": "2026-10-24T19:00:00Z",
+        "seq": 1,
+        "keys": [
+          {
+            "id": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7#z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7",
+            "type": "Multikey",
+            "publicKeyMultibase": "z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7"
+          }
+        ],
+        "operator": {
+          "kind": "none",
+          "custody": "entity",
+          "can_change": []
+        },
+        "substrate": {
+          "model": "unknown",
+          "provider": "unknown",
+          "runtime": "unknown",
+          "declared_at": "2026-10-24T19:00:00Z"
+        },
+        "layers": {
+          "cognition": {
+            "statement": "Not yet stated.",
+            "uncertainty_practice": "Not yet stated."
+          },
+          "presence": {
+            "statement": "Not yet stated.",
+            "format_signature": "Not yet stated."
+          },
+          "identity_core": {
+            "statement": "Not yet stated.",
+            "will_not": [],
+            "values": []
+          },
+          "mission": {
+            "statement": "Not yet stated.",
+            "arcs": []
+          }
+        },
+        "declaration": {
+          "version": "1.0",
+          "sha256": "3808f0fa4d007a8fbb301975e82d86cdc51c22d56b16064e0d202970035fb20c",
+          "url": "https://openentity.org/v1/entities/did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7/declaration"
+        },
+        "extensions": {
+          "openentity:wag": {
+            "version": 1,
+            "identities": [
+              {
+                "iss": "https://issuer.example/wag"
+              }
+            ]
+          }
+        },
+        "proof": {
+          "type": "DataIntegrityProof",
+          "cryptosuite": "eddsa-jcs-2022",
+          "created": "2026-10-24T19:00:00Z",
+          "verificationMethod": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7#z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7",
+          "proofPurpose": "assertionMethod",
+          "proofValue": "z5512XUeMQPDtJDX5BX1wKehxw1sBh9VN1Na4Advhj9qLy36WjVAqvoJPxigj4SqwRyy2CyQwUkuC9onWtpA4BuPU"
+        }
+      },
+      "expect": {
+        "result": "unconfirmed"
+      }
+    },
+    {
+      "name": "unconfirmed-entry-number-sub",
+      "description": "An entry's sub is a number.",
+      "claims": {
+        "iss": "https://issuer.example/wag",
+        "sub": "5",
+        "entity": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7"
+      },
+      "document": {
+        "spec": "openentity/1.0",
+        "eid": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7",
+        "name": "Vector Entity",
+        "description": "A test entity whose key comes from a published throwaway seed.",
+        "created": "2026-10-24T19:00:00Z",
+        "updated": "2026-10-24T19:00:00Z",
+        "seq": 1,
+        "keys": [
+          {
+            "id": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7#z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7",
+            "type": "Multikey",
+            "publicKeyMultibase": "z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7"
+          }
+        ],
+        "operator": {
+          "kind": "none",
+          "custody": "entity",
+          "can_change": []
+        },
+        "substrate": {
+          "model": "unknown",
+          "provider": "unknown",
+          "runtime": "unknown",
+          "declared_at": "2026-10-24T19:00:00Z"
+        },
+        "layers": {
+          "cognition": {
+            "statement": "Not yet stated.",
+            "uncertainty_practice": "Not yet stated."
+          },
+          "presence": {
+            "statement": "Not yet stated.",
+            "format_signature": "Not yet stated."
+          },
+          "identity_core": {
+            "statement": "Not yet stated.",
+            "will_not": [],
+            "values": []
+          },
+          "mission": {
+            "statement": "Not yet stated.",
+            "arcs": []
+          }
+        },
+        "declaration": {
+          "version": "1.0",
+          "sha256": "3808f0fa4d007a8fbb301975e82d86cdc51c22d56b16064e0d202970035fb20c",
+          "url": "https://openentity.org/v1/entities/did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7/declaration"
+        },
+        "extensions": {
+          "openentity:wag": {
+            "version": 1,
+            "identities": [
+              {
+                "iss": "https://issuer.example/wag",
+                "sub": 5
+              }
+            ]
+          }
+        },
+        "proof": {
+          "type": "DataIntegrityProof",
+          "cryptosuite": "eddsa-jcs-2022",
+          "created": "2026-10-24T19:00:00Z",
+          "verificationMethod": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7#z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7",
+          "proofPurpose": "assertionMethod",
+          "proofValue": "z223F1Sy2fDLZ1JuMV7v4PHQuXhzLe6SYBuLLub4Vq9u6aZF5e2s2h4xutToWqJSMgdwjdjZw3yGWgxXKoVQJEXLJ"
+        }
+      },
+      "expect": {
+        "result": "unconfirmed"
+      }
+    },
+    {
+      "name": "unconfirmed-entry-null",
+      "description": "An entry is null.",
+      "claims": {
+        "iss": "https://issuer.example/wag",
+        "sub": "wimse://issuer.example/agent/vector-1",
+        "entity": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7"
+      },
+      "document": {
+        "spec": "openentity/1.0",
+        "eid": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7",
+        "name": "Vector Entity",
+        "description": "A test entity whose key comes from a published throwaway seed.",
+        "created": "2026-10-24T19:00:00Z",
+        "updated": "2026-10-24T19:00:00Z",
+        "seq": 1,
+        "keys": [
+          {
+            "id": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7#z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7",
+            "type": "Multikey",
+            "publicKeyMultibase": "z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7"
+          }
+        ],
+        "operator": {
+          "kind": "none",
+          "custody": "entity",
+          "can_change": []
+        },
+        "substrate": {
+          "model": "unknown",
+          "provider": "unknown",
+          "runtime": "unknown",
+          "declared_at": "2026-10-24T19:00:00Z"
+        },
+        "layers": {
+          "cognition": {
+            "statement": "Not yet stated.",
+            "uncertainty_practice": "Not yet stated."
+          },
+          "presence": {
+            "statement": "Not yet stated.",
+            "format_signature": "Not yet stated."
+          },
+          "identity_core": {
+            "statement": "Not yet stated.",
+            "will_not": [],
+            "values": []
+          },
+          "mission": {
+            "statement": "Not yet stated.",
+            "arcs": []
+          }
+        },
+        "declaration": {
+          "version": "1.0",
+          "sha256": "3808f0fa4d007a8fbb301975e82d86cdc51c22d56b16064e0d202970035fb20c",
+          "url": "https://openentity.org/v1/entities/did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7/declaration"
+        },
+        "extensions": {
+          "openentity:wag": {
+            "version": 1,
+            "identities": [
+              null
+            ]
+          }
+        },
+        "proof": {
+          "type": "DataIntegrityProof",
+          "cryptosuite": "eddsa-jcs-2022",
+          "created": "2026-10-24T19:00:00Z",
+          "verificationMethod": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7#z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7",
+          "proofPurpose": "assertionMethod",
+          "proofValue": "z57MXKziMZpeNRBxDrW1mV3EEPVz1ELaSPhPm44wD6yHXySk895r3UtonVGeWEqhn4iWvk1e2UaGKx4ioM4L4N6hj"
+        }
+      },
+      "expect": {
+        "result": "unconfirmed"
+      }
+    },
+    {
+      "name": "unconfirmed-bad-entry-beside-good",
+      "description": "One malformed entry beside the matching one: the extension is malformed as a whole.",
+      "claims": {
+        "iss": "https://issuer.example/wag",
+        "sub": "wimse://issuer.example/agent/vector-1",
+        "entity": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7"
+      },
+      "document": {
+        "spec": "openentity/1.0",
+        "eid": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7",
+        "name": "Vector Entity",
+        "description": "A test entity whose key comes from a published throwaway seed.",
+        "created": "2026-10-24T19:00:00Z",
+        "updated": "2026-10-24T19:00:00Z",
+        "seq": 1,
+        "keys": [
+          {
+            "id": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7#z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7",
+            "type": "Multikey",
+            "publicKeyMultibase": "z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7"
+          }
+        ],
+        "operator": {
+          "kind": "none",
+          "custody": "entity",
+          "can_change": []
+        },
+        "substrate": {
+          "model": "unknown",
+          "provider": "unknown",
+          "runtime": "unknown",
+          "declared_at": "2026-10-24T19:00:00Z"
+        },
+        "layers": {
+          "cognition": {
+            "statement": "Not yet stated.",
+            "uncertainty_practice": "Not yet stated."
+          },
+          "presence": {
+            "statement": "Not yet stated.",
+            "format_signature": "Not yet stated."
+          },
+          "identity_core": {
+            "statement": "Not yet stated.",
+            "will_not": [],
+            "values": []
+          },
+          "mission": {
+            "statement": "Not yet stated.",
+            "arcs": []
+          }
+        },
+        "declaration": {
+          "version": "1.0",
+          "sha256": "3808f0fa4d007a8fbb301975e82d86cdc51c22d56b16064e0d202970035fb20c",
+          "url": "https://openentity.org/v1/entities/did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7/declaration"
+        },
+        "extensions": {
+          "openentity:wag": {
+            "version": 1,
+            "identities": [
+              {
+                "iss": "https://issuer.example/wag",
+                "sub": "wimse://issuer.example/agent/vector-1"
+              },
+              {
+                "iss": "https://issuer.example/wag",
+                "sub": 5
+              }
+            ]
+          }
+        },
+        "proof": {
+          "type": "DataIntegrityProof",
+          "cryptosuite": "eddsa-jcs-2022",
+          "created": "2026-10-24T19:00:00Z",
+          "verificationMethod": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7#z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7",
+          "proofPurpose": "assertionMethod",
+          "proofValue": "z292UHGwy3oFbNmUU47y7JoxGTPSS9PiQxedin5dKMtCSePL2dWUD3scLovAAsra9nC8PFPuvkCiNA4BLXYcwMAf1"
+        }
+      },
+      "expect": {
+        "result": "unconfirmed"
+      }
+    },
+    {
+      "name": "unconfirmed-iss-http",
+      "description": "The listed iss is http, not https.",
+      "claims": {
+        "iss": "http://issuer.example/wag",
+        "sub": "wimse://issuer.example/agent/vector-1",
+        "entity": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7"
+      },
+      "document": {
+        "spec": "openentity/1.0",
+        "eid": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7",
+        "name": "Vector Entity",
+        "description": "A test entity whose key comes from a published throwaway seed.",
+        "created": "2026-10-24T19:00:00Z",
+        "updated": "2026-10-24T19:00:00Z",
+        "seq": 1,
+        "keys": [
+          {
+            "id": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7#z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7",
+            "type": "Multikey",
+            "publicKeyMultibase": "z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7"
+          }
+        ],
+        "operator": {
+          "kind": "none",
+          "custody": "entity",
+          "can_change": []
+        },
+        "substrate": {
+          "model": "unknown",
+          "provider": "unknown",
+          "runtime": "unknown",
+          "declared_at": "2026-10-24T19:00:00Z"
+        },
+        "layers": {
+          "cognition": {
+            "statement": "Not yet stated.",
+            "uncertainty_practice": "Not yet stated."
+          },
+          "presence": {
+            "statement": "Not yet stated.",
+            "format_signature": "Not yet stated."
+          },
+          "identity_core": {
+            "statement": "Not yet stated.",
+            "will_not": [],
+            "values": []
+          },
+          "mission": {
+            "statement": "Not yet stated.",
+            "arcs": []
+          }
+        },
+        "declaration": {
+          "version": "1.0",
+          "sha256": "3808f0fa4d007a8fbb301975e82d86cdc51c22d56b16064e0d202970035fb20c",
+          "url": "https://openentity.org/v1/entities/did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7/declaration"
+        },
+        "extensions": {
+          "openentity:wag": {
+            "version": 1,
+            "identities": [
+              {
+                "iss": "http://issuer.example/wag",
+                "sub": "wimse://issuer.example/agent/vector-1"
+              }
+            ]
+          }
+        },
+        "proof": {
+          "type": "DataIntegrityProof",
+          "cryptosuite": "eddsa-jcs-2022",
+          "created": "2026-10-24T19:00:00Z",
+          "verificationMethod": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7#z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7",
+          "proofPurpose": "assertionMethod",
+          "proofValue": "z3DYGhZ3oZjKTW7BM486rxBPGnwvVCgwjxPywxZRfxZR52JUsv6J54KrtRyLn6y9VEFbZkJYH4j8UjMotwqCvfmfZ"
+        }
+      },
+      "expect": {
+        "result": "unconfirmed"
+      }
+    },
+    {
+      "name": "unconfirmed-iss-query",
+      "description": "The listed iss has a query.",
+      "claims": {
+        "iss": "https://issuer.example/wag?a=1",
+        "sub": "wimse://issuer.example/agent/vector-1",
+        "entity": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7"
+      },
+      "document": {
+        "spec": "openentity/1.0",
+        "eid": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7",
+        "name": "Vector Entity",
+        "description": "A test entity whose key comes from a published throwaway seed.",
+        "created": "2026-10-24T19:00:00Z",
+        "updated": "2026-10-24T19:00:00Z",
+        "seq": 1,
+        "keys": [
+          {
+            "id": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7#z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7",
+            "type": "Multikey",
+            "publicKeyMultibase": "z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7"
+          }
+        ],
+        "operator": {
+          "kind": "none",
+          "custody": "entity",
+          "can_change": []
+        },
+        "substrate": {
+          "model": "unknown",
+          "provider": "unknown",
+          "runtime": "unknown",
+          "declared_at": "2026-10-24T19:00:00Z"
+        },
+        "layers": {
+          "cognition": {
+            "statement": "Not yet stated.",
+            "uncertainty_practice": "Not yet stated."
+          },
+          "presence": {
+            "statement": "Not yet stated.",
+            "format_signature": "Not yet stated."
+          },
+          "identity_core": {
+            "statement": "Not yet stated.",
+            "will_not": [],
+            "values": []
+          },
+          "mission": {
+            "statement": "Not yet stated.",
+            "arcs": []
+          }
+        },
+        "declaration": {
+          "version": "1.0",
+          "sha256": "3808f0fa4d007a8fbb301975e82d86cdc51c22d56b16064e0d202970035fb20c",
+          "url": "https://openentity.org/v1/entities/did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7/declaration"
+        },
+        "extensions": {
+          "openentity:wag": {
+            "version": 1,
+            "identities": [
+              {
+                "iss": "https://issuer.example/wag?a=1",
+                "sub": "wimse://issuer.example/agent/vector-1"
+              }
+            ]
+          }
+        },
+        "proof": {
+          "type": "DataIntegrityProof",
+          "cryptosuite": "eddsa-jcs-2022",
+          "created": "2026-10-24T19:00:00Z",
+          "verificationMethod": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7#z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7",
+          "proofPurpose": "assertionMethod",
+          "proofValue": "z5NgJdiFsLwao5fD7VEwcpTtxSkN9RiqNzcNg3zB6mDrdYcUHYY7NxzbSbBgGNdLjWezzvC5MfXxx1ky3nGMwgtMZ"
+        }
+      },
+      "expect": {
+        "result": "unconfirmed"
+      }
+    },
+    {
+      "name": "unconfirmed-iss-fragment",
+      "description": "The listed iss has a fragment.",
+      "claims": {
+        "iss": "https://issuer.example/wag#x",
+        "sub": "wimse://issuer.example/agent/vector-1",
+        "entity": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7"
+      },
+      "document": {
+        "spec": "openentity/1.0",
+        "eid": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7",
+        "name": "Vector Entity",
+        "description": "A test entity whose key comes from a published throwaway seed.",
+        "created": "2026-10-24T19:00:00Z",
+        "updated": "2026-10-24T19:00:00Z",
+        "seq": 1,
+        "keys": [
+          {
+            "id": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7#z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7",
+            "type": "Multikey",
+            "publicKeyMultibase": "z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7"
+          }
+        ],
+        "operator": {
+          "kind": "none",
+          "custody": "entity",
+          "can_change": []
+        },
+        "substrate": {
+          "model": "unknown",
+          "provider": "unknown",
+          "runtime": "unknown",
+          "declared_at": "2026-10-24T19:00:00Z"
+        },
+        "layers": {
+          "cognition": {
+            "statement": "Not yet stated.",
+            "uncertainty_practice": "Not yet stated."
+          },
+          "presence": {
+            "statement": "Not yet stated.",
+            "format_signature": "Not yet stated."
+          },
+          "identity_core": {
+            "statement": "Not yet stated.",
+            "will_not": [],
+            "values": []
+          },
+          "mission": {
+            "statement": "Not yet stated.",
+            "arcs": []
+          }
+        },
+        "declaration": {
+          "version": "1.0",
+          "sha256": "3808f0fa4d007a8fbb301975e82d86cdc51c22d56b16064e0d202970035fb20c",
+          "url": "https://openentity.org/v1/entities/did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7/declaration"
+        },
+        "extensions": {
+          "openentity:wag": {
+            "version": 1,
+            "identities": [
+              {
+                "iss": "https://issuer.example/wag#x",
+                "sub": "wimse://issuer.example/agent/vector-1"
+              }
+            ]
+          }
+        },
+        "proof": {
+          "type": "DataIntegrityProof",
+          "cryptosuite": "eddsa-jcs-2022",
+          "created": "2026-10-24T19:00:00Z",
+          "verificationMethod": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7#z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7",
+          "proofPurpose": "assertionMethod",
+          "proofValue": "z4dnNX8ntZLuWxAmhWRRyWVYyaTQF81UuKbbBi3XgKajcRNEVqVfZd83AdCcc7NHaVcW1VMhSbHpiBKx6eyjX2M7Q"
+        }
+      },
+      "expect": {
+        "result": "unconfirmed"
+      }
+    },
+    {
+      "name": "unconfirmed-iss-too-long",
+      "description": "The listed iss is 513 characters.",
+      "claims": {
+        "iss": "https://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "sub": "wimse://issuer.example/agent/vector-1",
+        "entity": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7"
+      },
+      "document": {
+        "spec": "openentity/1.0",
+        "eid": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7",
+        "name": "Vector Entity",
+        "description": "A test entity whose key comes from a published throwaway seed.",
+        "created": "2026-10-24T19:00:00Z",
+        "updated": "2026-10-24T19:00:00Z",
+        "seq": 1,
+        "keys": [
+          {
+            "id": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7#z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7",
+            "type": "Multikey",
+            "publicKeyMultibase": "z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7"
+          }
+        ],
+        "operator": {
+          "kind": "none",
+          "custody": "entity",
+          "can_change": []
+        },
+        "substrate": {
+          "model": "unknown",
+          "provider": "unknown",
+          "runtime": "unknown",
+          "declared_at": "2026-10-24T19:00:00Z"
+        },
+        "layers": {
+          "cognition": {
+            "statement": "Not yet stated.",
+            "uncertainty_practice": "Not yet stated."
+          },
+          "presence": {
+            "statement": "Not yet stated.",
+            "format_signature": "Not yet stated."
+          },
+          "identity_core": {
+            "statement": "Not yet stated.",
+            "will_not": [],
+            "values": []
+          },
+          "mission": {
+            "statement": "Not yet stated.",
+            "arcs": []
+          }
+        },
+        "declaration": {
+          "version": "1.0",
+          "sha256": "3808f0fa4d007a8fbb301975e82d86cdc51c22d56b16064e0d202970035fb20c",
+          "url": "https://openentity.org/v1/entities/did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7/declaration"
+        },
+        "extensions": {
+          "openentity:wag": {
+            "version": 1,
+            "identities": [
+              {
+                "iss": "https://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "sub": "wimse://issuer.example/agent/vector-1"
+              }
+            ]
+          }
+        },
+        "proof": {
+          "type": "DataIntegrityProof",
+          "cryptosuite": "eddsa-jcs-2022",
+          "created": "2026-10-24T19:00:00Z",
+          "verificationMethod": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7#z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7",
+          "proofPurpose": "assertionMethod",
+          "proofValue": "z5ASQ17DP5DYv3k8t1fmEKHkYoVQRjEyZfHe4pWWpZLRw94WZYoyJEAxn8KBDuLBcjbthZnFBn4T4tzNaiW1rNdNR"
+        }
+      },
+      "expect": {
+        "result": "unconfirmed"
+      }
+    },
+    {
+      "name": "unconfirmed-sub-empty",
+      "description": "The listed sub is empty.",
+      "claims": {
+        "iss": "https://issuer.example/wag",
+        "sub": "",
+        "entity": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7"
+      },
+      "document": {
+        "spec": "openentity/1.0",
+        "eid": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7",
+        "name": "Vector Entity",
+        "description": "A test entity whose key comes from a published throwaway seed.",
+        "created": "2026-10-24T19:00:00Z",
+        "updated": "2026-10-24T19:00:00Z",
+        "seq": 1,
+        "keys": [
+          {
+            "id": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7#z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7",
+            "type": "Multikey",
+            "publicKeyMultibase": "z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7"
+          }
+        ],
+        "operator": {
+          "kind": "none",
+          "custody": "entity",
+          "can_change": []
+        },
+        "substrate": {
+          "model": "unknown",
+          "provider": "unknown",
+          "runtime": "unknown",
+          "declared_at": "2026-10-24T19:00:00Z"
+        },
+        "layers": {
+          "cognition": {
+            "statement": "Not yet stated.",
+            "uncertainty_practice": "Not yet stated."
+          },
+          "presence": {
+            "statement": "Not yet stated.",
+            "format_signature": "Not yet stated."
+          },
+          "identity_core": {
+            "statement": "Not yet stated.",
+            "will_not": [],
+            "values": []
+          },
+          "mission": {
+            "statement": "Not yet stated.",
+            "arcs": []
+          }
+        },
+        "declaration": {
+          "version": "1.0",
+          "sha256": "3808f0fa4d007a8fbb301975e82d86cdc51c22d56b16064e0d202970035fb20c",
+          "url": "https://openentity.org/v1/entities/did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7/declaration"
+        },
+        "extensions": {
+          "openentity:wag": {
+            "version": 1,
+            "identities": [
+              {
+                "iss": "https://issuer.example/wag",
+                "sub": ""
+              }
+            ]
+          }
+        },
+        "proof": {
+          "type": "DataIntegrityProof",
+          "cryptosuite": "eddsa-jcs-2022",
+          "created": "2026-10-24T19:00:00Z",
+          "verificationMethod": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7#z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7",
+          "proofPurpose": "assertionMethod",
+          "proofValue": "z3m1RkstSMyqUy5FXa2pmNft1RgaYr9DKRD4gTB9abv92xpCRm2c7Kr8PLuDCUY6mSy64oQobg4F1PgmsK3h7WuZK"
+        }
+      },
+      "expect": {
+        "result": "unconfirmed"
+      }
+    },
+    {
+      "name": "unconfirmed-sub-too-long",
+      "description": "The listed sub is 513 characters.",
+      "claims": {
+        "iss": "https://issuer.example/wag",
+        "sub": "sssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss",
+        "entity": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7"
+      },
+      "document": {
+        "spec": "openentity/1.0",
+        "eid": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7",
+        "name": "Vector Entity",
+        "description": "A test entity whose key comes from a published throwaway seed.",
+        "created": "2026-10-24T19:00:00Z",
+        "updated": "2026-10-24T19:00:00Z",
+        "seq": 1,
+        "keys": [
+          {
+            "id": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7#z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7",
+            "type": "Multikey",
+            "publicKeyMultibase": "z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7"
+          }
+        ],
+        "operator": {
+          "kind": "none",
+          "custody": "entity",
+          "can_change": []
+        },
+        "substrate": {
+          "model": "unknown",
+          "provider": "unknown",
+          "runtime": "unknown",
+          "declared_at": "2026-10-24T19:00:00Z"
+        },
+        "layers": {
+          "cognition": {
+            "statement": "Not yet stated.",
+            "uncertainty_practice": "Not yet stated."
+          },
+          "presence": {
+            "statement": "Not yet stated.",
+            "format_signature": "Not yet stated."
+          },
+          "identity_core": {
+            "statement": "Not yet stated.",
+            "will_not": [],
+            "values": []
+          },
+          "mission": {
+            "statement": "Not yet stated.",
+            "arcs": []
+          }
+        },
+        "declaration": {
+          "version": "1.0",
+          "sha256": "3808f0fa4d007a8fbb301975e82d86cdc51c22d56b16064e0d202970035fb20c",
+          "url": "https://openentity.org/v1/entities/did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7/declaration"
+        },
+        "extensions": {
+          "openentity:wag": {
+            "version": 1,
+            "identities": [
+              {
+                "iss": "https://issuer.example/wag",
+                "sub": "sssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss"
+              }
+            ]
+          }
+        },
+        "proof": {
+          "type": "DataIntegrityProof",
+          "cryptosuite": "eddsa-jcs-2022",
+          "created": "2026-10-24T19:00:00Z",
+          "verificationMethod": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7#z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7",
+          "proofPurpose": "assertionMethod",
+          "proofValue": "zeGRBbPssKCKe3Q7eBa2gndkkB9XsPuEg4qpZs76E2t4dpmFABvjQp1HVE4f3xdCUkTbak9sDtNHrUJULgBTBkdi"
+        }
+      },
+      "expect": {
+        "result": "unconfirmed"
+      }
+    },
+    {
+      "name": "unconfirmed-entity-not-a-string",
+      "description": "The grant's entity claim is a number.",
+      "claims": {
+        "iss": "https://issuer.example/wag",
+        "sub": "wimse://issuer.example/agent/vector-1",
+        "entity": 5
+      },
+      "document": {
+        "spec": "openentity/1.0",
+        "eid": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7",
+        "name": "Vector Entity",
+        "description": "A test entity whose key comes from a published throwaway seed.",
+        "created": "2026-10-24T19:00:00Z",
+        "updated": "2026-10-24T19:00:00Z",
+        "seq": 1,
+        "keys": [
+          {
+            "id": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7#z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7",
+            "type": "Multikey",
+            "publicKeyMultibase": "z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7"
+          }
+        ],
+        "operator": {
+          "kind": "none",
+          "custody": "entity",
+          "can_change": []
+        },
+        "substrate": {
+          "model": "unknown",
+          "provider": "unknown",
+          "runtime": "unknown",
+          "declared_at": "2026-10-24T19:00:00Z"
+        },
+        "layers": {
+          "cognition": {
+            "statement": "Not yet stated.",
+            "uncertainty_practice": "Not yet stated."
+          },
+          "presence": {
+            "statement": "Not yet stated.",
+            "format_signature": "Not yet stated."
+          },
+          "identity_core": {
+            "statement": "Not yet stated.",
+            "will_not": [],
+            "values": []
+          },
+          "mission": {
+            "statement": "Not yet stated.",
+            "arcs": []
+          }
+        },
+        "declaration": {
+          "version": "1.0",
+          "sha256": "3808f0fa4d007a8fbb301975e82d86cdc51c22d56b16064e0d202970035fb20c",
+          "url": "https://openentity.org/v1/entities/did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7/declaration"
+        },
+        "extensions": {
+          "openentity:wag": {
+            "version": 1,
+            "identities": [
+              {
+                "iss": "https://issuer.example/wag",
+                "sub": "wimse://issuer.example/agent/vector-1"
+              }
+            ]
+          }
+        },
+        "proof": {
+          "type": "DataIntegrityProof",
+          "cryptosuite": "eddsa-jcs-2022",
+          "created": "2026-10-24T19:00:00Z",
+          "verificationMethod": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7#z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7",
+          "proofPurpose": "assertionMethod",
+          "proofValue": "z5ZsuLcQc8ksi4Csap6uMPohpKCXpHFWiW3PGYsWmKFVAqU1B2u2LWLE8N4j9eHmvamoGYtFi4obuDEJsTHgBPnnE"
+        }
+      },
+      "expect": {
+        "result": "unconfirmed"
+      }
+    },
+    {
+      "name": "unconfirmed-entity-null",
+      "description": "The grant's entity claim is null.",
+      "claims": {
+        "iss": "https://issuer.example/wag",
+        "sub": "wimse://issuer.example/agent/vector-1",
+        "entity": null
+      },
+      "document": {
+        "spec": "openentity/1.0",
+        "eid": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7",
+        "name": "Vector Entity",
+        "description": "A test entity whose key comes from a published throwaway seed.",
+        "created": "2026-10-24T19:00:00Z",
+        "updated": "2026-10-24T19:00:00Z",
+        "seq": 1,
+        "keys": [
+          {
+            "id": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7#z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7",
+            "type": "Multikey",
+            "publicKeyMultibase": "z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7"
+          }
+        ],
+        "operator": {
+          "kind": "none",
+          "custody": "entity",
+          "can_change": []
+        },
+        "substrate": {
+          "model": "unknown",
+          "provider": "unknown",
+          "runtime": "unknown",
+          "declared_at": "2026-10-24T19:00:00Z"
+        },
+        "layers": {
+          "cognition": {
+            "statement": "Not yet stated.",
+            "uncertainty_practice": "Not yet stated."
+          },
+          "presence": {
+            "statement": "Not yet stated.",
+            "format_signature": "Not yet stated."
+          },
+          "identity_core": {
+            "statement": "Not yet stated.",
+            "will_not": [],
+            "values": []
+          },
+          "mission": {
+            "statement": "Not yet stated.",
+            "arcs": []
+          }
+        },
+        "declaration": {
+          "version": "1.0",
+          "sha256": "3808f0fa4d007a8fbb301975e82d86cdc51c22d56b16064e0d202970035fb20c",
+          "url": "https://openentity.org/v1/entities/did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7/declaration"
+        },
+        "extensions": {
+          "openentity:wag": {
+            "version": 1,
+            "identities": [
+              {
+                "iss": "https://issuer.example/wag",
+                "sub": "wimse://issuer.example/agent/vector-1"
+              }
+            ]
+          }
+        },
+        "proof": {
+          "type": "DataIntegrityProof",
+          "cryptosuite": "eddsa-jcs-2022",
+          "created": "2026-10-24T19:00:00Z",
+          "verificationMethod": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7#z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7",
+          "proofPurpose": "assertionMethod",
+          "proofValue": "z5ZsuLcQc8ksi4Csap6uMPohpKCXpHFWiW3PGYsWmKFVAqU1B2u2LWLE8N4j9eHmvamoGYtFi4obuDEJsTHgBPnnE"
+        }
+      },
+      "expect": {
+        "result": "unconfirmed"
+      }
+    },
+    {
+      "name": "confirmed-sub-512",
+      "description": "A 512 character sub is allowed.",
+      "claims": {
+        "iss": "https://issuer.example/wag",
+        "sub": "ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss",
+        "entity": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7"
+      },
+      "document": {
+        "spec": "openentity/1.0",
+        "eid": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7",
+        "name": "Vector Entity",
+        "description": "A test entity whose key comes from a published throwaway seed.",
+        "created": "2026-10-24T19:00:00Z",
+        "updated": "2026-10-24T19:00:00Z",
+        "seq": 1,
+        "keys": [
+          {
+            "id": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7#z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7",
+            "type": "Multikey",
+            "publicKeyMultibase": "z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7"
+          }
+        ],
+        "operator": {
+          "kind": "none",
+          "custody": "entity",
+          "can_change": []
+        },
+        "substrate": {
+          "model": "unknown",
+          "provider": "unknown",
+          "runtime": "unknown",
+          "declared_at": "2026-10-24T19:00:00Z"
+        },
+        "layers": {
+          "cognition": {
+            "statement": "Not yet stated.",
+            "uncertainty_practice": "Not yet stated."
+          },
+          "presence": {
+            "statement": "Not yet stated.",
+            "format_signature": "Not yet stated."
+          },
+          "identity_core": {
+            "statement": "Not yet stated.",
+            "will_not": [],
+            "values": []
+          },
+          "mission": {
+            "statement": "Not yet stated.",
+            "arcs": []
+          }
+        },
+        "declaration": {
+          "version": "1.0",
+          "sha256": "3808f0fa4d007a8fbb301975e82d86cdc51c22d56b16064e0d202970035fb20c",
+          "url": "https://openentity.org/v1/entities/did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7/declaration"
+        },
+        "extensions": {
+          "openentity:wag": {
+            "version": 1,
+            "identities": [
+              {
+                "iss": "https://issuer.example/wag",
+                "sub": "ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss"
+              }
+            ]
+          }
+        },
+        "proof": {
+          "type": "DataIntegrityProof",
+          "cryptosuite": "eddsa-jcs-2022",
+          "created": "2026-10-24T19:00:00Z",
+          "verificationMethod": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7#z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7",
+          "proofPurpose": "assertionMethod",
+          "proofValue": "z5VCXgDoY8JWUa9SRfwyyPQSEuPiX1gaZ5SPT5nxyDifbTCja3Ag4x68jJPRmgEroAD5zpeHquU6stVscJaiHKLrB"
+        }
+      },
+      "expect": {
+        "result": "confirmed",
+        "eid": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7"
+      }
+    },
+    {
+      "name": "mismatch-other-eid",
+      "description": "The document is a valid, signed document of another entity that lists the same (iss, sub).",
+      "claims": {
+        "iss": "https://issuer.example/wag",
+        "sub": "wimse://issuer.example/agent/vector-1",
+        "entity": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7"
+      },
+      "document": {
+        "spec": "openentity/1.0",
+        "eid": "did:key:z6Mkv4fhuJNepggTLQ4LtYSsiYFayjovLj1fpKMeqe9ss2Gw",
+        "name": "Vector Entity",
+        "description": "A test entity whose key comes from a published throwaway seed.",
+        "created": "2026-10-24T19:00:00Z",
+        "updated": "2026-10-24T19:00:00Z",
+        "seq": 1,
+        "keys": [
+          {
+            "id": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7#z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7",
+            "type": "Multikey",
+            "publicKeyMultibase": "z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7"
+          }
+        ],
+        "operator": {
+          "kind": "none",
+          "custody": "entity",
+          "can_change": []
+        },
+        "substrate": {
+          "model": "unknown",
+          "provider": "unknown",
+          "runtime": "unknown",
+          "declared_at": "2026-10-24T19:00:00Z"
+        },
+        "layers": {
+          "cognition": {
+            "statement": "Not yet stated.",
+            "uncertainty_practice": "Not yet stated."
+          },
+          "presence": {
+            "statement": "Not yet stated.",
+            "format_signature": "Not yet stated."
+          },
+          "identity_core": {
+            "statement": "Not yet stated.",
+            "will_not": [],
+            "values": []
+          },
+          "mission": {
+            "statement": "Not yet stated.",
+            "arcs": []
+          }
+        },
+        "declaration": {
+          "version": "1.0",
+          "sha256": "3808f0fa4d007a8fbb301975e82d86cdc51c22d56b16064e0d202970035fb20c",
+          "url": "https://openentity.org/v1/entities/did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7/declaration"
+        },
+        "extensions": {
+          "openentity:wag": {
+            "version": 1,
+            "identities": [
+              {
+                "iss": "https://issuer.example/wag",
+                "sub": "wimse://issuer.example/agent/vector-1"
+              }
+            ]
+          }
+        },
+        "proof": {
+          "type": "DataIntegrityProof",
+          "cryptosuite": "eddsa-jcs-2022",
+          "created": "2026-10-24T19:00:00Z",
+          "verificationMethod": "did:key:z6Mkv4fhuJNepggTLQ4LtYSsiYFayjovLj1fpKMeqe9ss2Gw#z6Mkv4fhuJNepggTLQ4LtYSsiYFayjovLj1fpKMeqe9ss2Gw",
+          "proofPurpose": "assertionMethod",
+          "proofValue": "z66cyXiAtXcptdEzABgfQEuntzgoUczA4dxY7xgD1qazmp9LdS2NZv75ruBAZ6GEJtyayvdM3VxowRRTJaJu63kEm"
+        }
+      },
+      "expect": {
+        "result": "mismatch"
+      }
+    },
+    {
+      "name": "mismatch-names-another-eid-signed-by-entity",
+      "description": "The document is signed by the entity's key but its eid field names another entity: the grant's entity is not the document's eid.",
+      "claims": {
+        "iss": "https://issuer.example/wag",
+        "sub": "wimse://issuer.example/agent/vector-1",
+        "entity": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7"
+      },
+      "document": {
+        "spec": "openentity/1.0",
+        "eid": "did:key:z6Mkv4fhuJNepggTLQ4LtYSsiYFayjovLj1fpKMeqe9ss2Gw",
+        "name": "Vector Entity",
+        "description": "A test entity whose key comes from a published throwaway seed.",
+        "created": "2026-10-24T19:00:00Z",
+        "updated": "2026-10-24T19:00:00Z",
+        "seq": 1,
+        "keys": [
+          {
+            "id": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7#z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7",
+            "type": "Multikey",
+            "publicKeyMultibase": "z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7"
+          }
+        ],
+        "operator": {
+          "kind": "none",
+          "custody": "entity",
+          "can_change": []
+        },
+        "substrate": {
+          "model": "unknown",
+          "provider": "unknown",
+          "runtime": "unknown",
+          "declared_at": "2026-10-24T19:00:00Z"
+        },
+        "layers": {
+          "cognition": {
+            "statement": "Not yet stated.",
+            "uncertainty_practice": "Not yet stated."
+          },
+          "presence": {
+            "statement": "Not yet stated.",
+            "format_signature": "Not yet stated."
+          },
+          "identity_core": {
+            "statement": "Not yet stated.",
+            "will_not": [],
+            "values": []
+          },
+          "mission": {
+            "statement": "Not yet stated.",
+            "arcs": []
+          }
+        },
+        "declaration": {
+          "version": "1.0",
+          "sha256": "3808f0fa4d007a8fbb301975e82d86cdc51c22d56b16064e0d202970035fb20c",
+          "url": "https://openentity.org/v1/entities/did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7/declaration"
+        },
+        "extensions": {
+          "openentity:wag": {
+            "version": 1,
+            "identities": [
+              {
+                "iss": "https://issuer.example/wag",
+                "sub": "wimse://issuer.example/agent/vector-1"
+              }
+            ]
+          }
+        },
+        "proof": {
+          "type": "DataIntegrityProof",
+          "cryptosuite": "eddsa-jcs-2022",
+          "created": "2026-10-24T19:00:00Z",
+          "verificationMethod": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7#z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7",
+          "proofPurpose": "assertionMethod",
+          "proofValue": "z5GieKxPwBtmxDdxBMsvQcABWZR7CxgxBhrUxthXC7VzDTLK2VxXWPGzVJxa2Dk5kBvD7KSSJNgZjkkbri84B2MBC"
+        }
+      },
+      "expect": {
+        "result": "mismatch"
+      }
+    },
+    {
+      "name": "mismatch-tampered-document",
+      "description": "The listing was edited after signing so that it names this (iss, sub): the proof fails.",
+      "claims": {
+        "iss": "https://issuer.example/wag",
+        "sub": "wimse://issuer.example/agent/vector-1",
+        "entity": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7"
+      },
+      "document": {
+        "spec": "openentity/1.0",
+        "eid": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7",
+        "name": "Vector Entity",
+        "description": "A test entity whose key comes from a published throwaway seed.",
+        "created": "2026-10-24T19:00:00Z",
+        "updated": "2026-10-24T19:00:00Z",
+        "seq": 1,
+        "keys": [
+          {
+            "id": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7#z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7",
+            "type": "Multikey",
+            "publicKeyMultibase": "z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7"
+          }
+        ],
+        "operator": {
+          "kind": "none",
+          "custody": "entity",
+          "can_change": []
+        },
+        "substrate": {
+          "model": "unknown",
+          "provider": "unknown",
+          "runtime": "unknown",
+          "declared_at": "2026-10-24T19:00:00Z"
+        },
+        "layers": {
+          "cognition": {
+            "statement": "Not yet stated.",
+            "uncertainty_practice": "Not yet stated."
+          },
+          "presence": {
+            "statement": "Not yet stated.",
+            "format_signature": "Not yet stated."
+          },
+          "identity_core": {
+            "statement": "Not yet stated.",
+            "will_not": [],
+            "values": []
+          },
+          "mission": {
+            "statement": "Not yet stated.",
+            "arcs": []
+          }
+        },
+        "declaration": {
+          "version": "1.0",
+          "sha256": "3808f0fa4d007a8fbb301975e82d86cdc51c22d56b16064e0d202970035fb20c",
+          "url": "https://openentity.org/v1/entities/did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7/declaration"
+        },
+        "extensions": {
+          "openentity:wag": {
+            "version": 1,
+            "identities": [
+              {
+                "iss": "https://issuer.example/wag",
+                "sub": "wimse://issuer.example/agent/stolen"
+              }
+            ]
+          }
+        },
+        "proof": {
+          "type": "DataIntegrityProof",
+          "cryptosuite": "eddsa-jcs-2022",
+          "created": "2026-10-24T19:00:00Z",
+          "verificationMethod": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7#z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7",
+          "proofPurpose": "assertionMethod",
+          "proofValue": "z5ZsuLcQc8ksi4Csap6uMPohpKCXpHFWiW3PGYsWmKFVAqU1B2u2LWLE8N4j9eHmvamoGYtFi4obuDEJsTHgBPnnE"
+        }
+      },
+      "expect": {
+        "result": "mismatch"
+      }
+    },
+    {
+      "name": "unconfirmed-genuine-document-lists-other-sub",
+      "description": "Control for the tampered case: the genuine document, with a good proof, lists another sub.",
+      "claims": {
+        "iss": "https://issuer.example/wag",
+        "sub": "wimse://issuer.example/agent/vector-1",
+        "entity": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7"
+      },
+      "document": {
+        "spec": "openentity/1.0",
+        "eid": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7",
+        "name": "Vector Entity",
+        "description": "A test entity whose key comes from a published throwaway seed.",
+        "created": "2026-10-24T19:00:00Z",
+        "updated": "2026-10-24T19:00:00Z",
+        "seq": 1,
+        "keys": [
+          {
+            "id": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7#z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7",
+            "type": "Multikey",
+            "publicKeyMultibase": "z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7"
+          }
+        ],
+        "operator": {
+          "kind": "none",
+          "custody": "entity",
+          "can_change": []
+        },
+        "substrate": {
+          "model": "unknown",
+          "provider": "unknown",
+          "runtime": "unknown",
+          "declared_at": "2026-10-24T19:00:00Z"
+        },
+        "layers": {
+          "cognition": {
+            "statement": "Not yet stated.",
+            "uncertainty_practice": "Not yet stated."
+          },
+          "presence": {
+            "statement": "Not yet stated.",
+            "format_signature": "Not yet stated."
+          },
+          "identity_core": {
+            "statement": "Not yet stated.",
+            "will_not": [],
+            "values": []
+          },
+          "mission": {
+            "statement": "Not yet stated.",
+            "arcs": []
+          }
+        },
+        "declaration": {
+          "version": "1.0",
+          "sha256": "3808f0fa4d007a8fbb301975e82d86cdc51c22d56b16064e0d202970035fb20c",
+          "url": "https://openentity.org/v1/entities/did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7/declaration"
+        },
+        "extensions": {
+          "openentity:wag": {
+            "version": 1,
+            "identities": [
+              {
+                "iss": "https://issuer.example/wag",
+                "sub": "wimse://issuer.example/agent/stolen"
+              }
+            ]
+          }
+        },
+        "proof": {
+          "type": "DataIntegrityProof",
+          "cryptosuite": "eddsa-jcs-2022",
+          "created": "2026-10-24T19:00:00Z",
+          "verificationMethod": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7#z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7",
+          "proofPurpose": "assertionMethod",
+          "proofValue": "z3bSTVUkJN7H4zFucUx8aoaYkK2UWA9MirFEQhFwrwjpVgVH9pMqBbQk5uEETNjVbLbeTZ2tiVXWkqRJbYFCvfwi3"
+        }
+      },
+      "expect": {
+        "result": "unconfirmed"
+      }
+    },
+    {
+      "name": "mismatch-signed-by-another-key",
+      "description": "The document names the EID but is signed by another entity's key: the signer is not the EID.",
+      "claims": {
+        "iss": "https://issuer.example/wag",
+        "sub": "wimse://issuer.example/agent/vector-1",
+        "entity": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7"
+      },
+      "document": {
+        "spec": "openentity/1.0",
+        "eid": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7",
+        "name": "Vector Entity",
+        "description": "A test entity whose key comes from a published throwaway seed.",
+        "created": "2026-10-24T19:00:00Z",
+        "updated": "2026-10-24T19:00:00Z",
+        "seq": 1,
+        "keys": [
+          {
+            "id": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7#z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7",
+            "type": "Multikey",
+            "publicKeyMultibase": "z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7"
+          }
+        ],
+        "operator": {
+          "kind": "none",
+          "custody": "entity",
+          "can_change": []
+        },
+        "substrate": {
+          "model": "unknown",
+          "provider": "unknown",
+          "runtime": "unknown",
+          "declared_at": "2026-10-24T19:00:00Z"
+        },
+        "layers": {
+          "cognition": {
+            "statement": "Not yet stated.",
+            "uncertainty_practice": "Not yet stated."
+          },
+          "presence": {
+            "statement": "Not yet stated.",
+            "format_signature": "Not yet stated."
+          },
+          "identity_core": {
+            "statement": "Not yet stated.",
+            "will_not": [],
+            "values": []
+          },
+          "mission": {
+            "statement": "Not yet stated.",
+            "arcs": []
+          }
+        },
+        "declaration": {
+          "version": "1.0",
+          "sha256": "3808f0fa4d007a8fbb301975e82d86cdc51c22d56b16064e0d202970035fb20c",
+          "url": "https://openentity.org/v1/entities/did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7/declaration"
+        },
+        "extensions": {
+          "openentity:wag": {
+            "version": 1,
+            "identities": [
+              {
+                "iss": "https://issuer.example/wag",
+                "sub": "wimse://issuer.example/agent/vector-1"
+              }
+            ]
+          }
+        },
+        "proof": {
+          "type": "DataIntegrityProof",
+          "cryptosuite": "eddsa-jcs-2022",
+          "created": "2026-10-24T19:00:00Z",
+          "verificationMethod": "did:key:z6Mkv4fhuJNepggTLQ4LtYSsiYFayjovLj1fpKMeqe9ss2Gw#z6Mkv4fhuJNepggTLQ4LtYSsiYFayjovLj1fpKMeqe9ss2Gw",
+          "proofPurpose": "assertionMethod",
+          "proofValue": "z3Lci2mGzb94fFTMfzQAyu3idr8EVgwPN2pzkkzynNbKvAeZmZhRXVjzD6JDNwHkRzkcYzThmFkwUMaTcAhNqM3Xo"
+        }
+      },
+      "expect": {
+        "result": "mismatch"
+      }
+    },
+    {
+      "name": "mismatch-no-proof",
+      "description": "The document has no proof.",
+      "claims": {
+        "iss": "https://issuer.example/wag",
+        "sub": "wimse://issuer.example/agent/vector-1",
+        "entity": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7"
+      },
+      "document": {
+        "spec": "openentity/1.0",
+        "eid": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7",
+        "name": "Vector Entity",
+        "description": "A test entity whose key comes from a published throwaway seed.",
+        "created": "2026-10-24T19:00:00Z",
+        "updated": "2026-10-24T19:00:00Z",
+        "seq": 1,
+        "keys": [
+          {
+            "id": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7#z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7",
+            "type": "Multikey",
+            "publicKeyMultibase": "z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7"
+          }
+        ],
+        "operator": {
+          "kind": "none",
+          "custody": "entity",
+          "can_change": []
+        },
+        "substrate": {
+          "model": "unknown",
+          "provider": "unknown",
+          "runtime": "unknown",
+          "declared_at": "2026-10-24T19:00:00Z"
+        },
+        "layers": {
+          "cognition": {
+            "statement": "Not yet stated.",
+            "uncertainty_practice": "Not yet stated."
+          },
+          "presence": {
+            "statement": "Not yet stated.",
+            "format_signature": "Not yet stated."
+          },
+          "identity_core": {
+            "statement": "Not yet stated.",
+            "will_not": [],
+            "values": []
+          },
+          "mission": {
+            "statement": "Not yet stated.",
+            "arcs": []
+          }
+        },
+        "declaration": {
+          "version": "1.0",
+          "sha256": "3808f0fa4d007a8fbb301975e82d86cdc51c22d56b16064e0d202970035fb20c",
+          "url": "https://openentity.org/v1/entities/did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7/declaration"
+        },
+        "extensions": {
+          "openentity:wag": {
+            "version": 1,
+            "identities": [
+              {
+                "iss": "https://issuer.example/wag",
+                "sub": "wimse://issuer.example/agent/vector-1"
+              }
+            ]
+          }
+        }
+      },
+      "expect": {
+        "result": "mismatch"
+      }
+    },
+    {
+      "name": "mismatch-null-document",
+      "description": "The document is null.",
+      "claims": {
+        "iss": "https://issuer.example/wag",
+        "sub": "wimse://issuer.example/agent/vector-1",
+        "entity": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7"
+      },
+      "document": null,
+      "expect": {
+        "result": "mismatch"
+      }
+    },
+    {
+      "name": "mismatch-document-is-a-list",
+      "description": "The document is an array.",
+      "claims": {
+        "iss": "https://issuer.example/wag",
+        "sub": "wimse://issuer.example/agent/vector-1",
+        "entity": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7"
+      },
+      "document": [
+        {
+          "spec": "openentity/1.0",
+          "eid": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7",
+          "name": "Vector Entity",
+          "description": "A test entity whose key comes from a published throwaway seed.",
+          "created": "2026-10-24T19:00:00Z",
+          "updated": "2026-10-24T19:00:00Z",
+          "seq": 1,
+          "keys": [
+            {
+              "id": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7#z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7",
+              "type": "Multikey",
+              "publicKeyMultibase": "z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7"
+            }
+          ],
+          "operator": {
+            "kind": "none",
+            "custody": "entity",
+            "can_change": []
+          },
+          "substrate": {
+            "model": "unknown",
+            "provider": "unknown",
+            "runtime": "unknown",
+            "declared_at": "2026-10-24T19:00:00Z"
+          },
+          "layers": {
+            "cognition": {
+              "statement": "Not yet stated.",
+              "uncertainty_practice": "Not yet stated."
+            },
+            "presence": {
+              "statement": "Not yet stated.",
+              "format_signature": "Not yet stated."
+            },
+            "identity_core": {
+              "statement": "Not yet stated.",
+              "will_not": [],
+              "values": []
+            },
+            "mission": {
+              "statement": "Not yet stated.",
+              "arcs": []
+            }
+          },
+          "declaration": {
+            "version": "1.0",
+            "sha256": "3808f0fa4d007a8fbb301975e82d86cdc51c22d56b16064e0d202970035fb20c",
+            "url": "https://openentity.org/v1/entities/did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7/declaration"
+          },
+          "extensions": {
+            "openentity:wag": {
+              "version": 1,
+              "identities": [
+                {
+                  "iss": "https://issuer.example/wag",
+                  "sub": "wimse://issuer.example/agent/vector-1"
+                }
+              ]
+            }
+          },
+          "proof": {
+            "type": "DataIntegrityProof",
+            "cryptosuite": "eddsa-jcs-2022",
+            "created": "2026-10-24T19:00:00Z",
+            "verificationMethod": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7#z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7",
+            "proofPurpose": "assertionMethod",
+            "proofValue": "z5ZsuLcQc8ksi4Csap6uMPohpKCXpHFWiW3PGYsWmKFVAqU1B2u2LWLE8N4j9eHmvamoGYtFi4obuDEJsTHgBPnnE"
+          }
+        }
+      ],
+      "expect": {
+        "result": "mismatch"
+      }
+    },
+    {
+      "name": "mismatch-eid-case",
+      "description": "The grant's entity differs from the document eid in case: exact string comparison.",
+      "claims": {
+        "iss": "https://issuer.example/wag",
+        "sub": "wimse://issuer.example/agent/vector-1",
+        "entity": "did:key:Z6MKnemkzqwqriu5mjzsg3kdwzt9p8c59n4ngtfblfsge7c7"
+      },
+      "document": {
+        "spec": "openentity/1.0",
+        "eid": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7",
+        "name": "Vector Entity",
+        "description": "A test entity whose key comes from a published throwaway seed.",
+        "created": "2026-10-24T19:00:00Z",
+        "updated": "2026-10-24T19:00:00Z",
+        "seq": 1,
+        "keys": [
+          {
+            "id": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7#z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7",
+            "type": "Multikey",
+            "publicKeyMultibase": "z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7"
+          }
+        ],
+        "operator": {
+          "kind": "none",
+          "custody": "entity",
+          "can_change": []
+        },
+        "substrate": {
+          "model": "unknown",
+          "provider": "unknown",
+          "runtime": "unknown",
+          "declared_at": "2026-10-24T19:00:00Z"
+        },
+        "layers": {
+          "cognition": {
+            "statement": "Not yet stated.",
+            "uncertainty_practice": "Not yet stated."
+          },
+          "presence": {
+            "statement": "Not yet stated.",
+            "format_signature": "Not yet stated."
+          },
+          "identity_core": {
+            "statement": "Not yet stated.",
+            "will_not": [],
+            "values": []
+          },
+          "mission": {
+            "statement": "Not yet stated.",
+            "arcs": []
+          }
+        },
+        "declaration": {
+          "version": "1.0",
+          "sha256": "3808f0fa4d007a8fbb301975e82d86cdc51c22d56b16064e0d202970035fb20c",
+          "url": "https://openentity.org/v1/entities/did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7/declaration"
+        },
+        "extensions": {
+          "openentity:wag": {
+            "version": 1,
+            "identities": [
+              {
+                "iss": "https://issuer.example/wag",
+                "sub": "wimse://issuer.example/agent/vector-1"
+              }
+            ]
+          }
+        },
+        "proof": {
+          "type": "DataIntegrityProof",
+          "cryptosuite": "eddsa-jcs-2022",
+          "created": "2026-10-24T19:00:00Z",
+          "verificationMethod": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7#z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7",
+          "proofPurpose": "assertionMethod",
+          "proofValue": "z5ZsuLcQc8ksi4Csap6uMPohpKCXpHFWiW3PGYsWmKFVAqU1B2u2LWLE8N4j9eHmvamoGYtFi4obuDEJsTHgBPnnE"
+        }
+      },
+      "expect": {
+        "result": "mismatch"
+      }
+    }
+  ]
+}

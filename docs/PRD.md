@@ -356,6 +356,7 @@ Adopting commits you to seven practices: continuity, honest self-description, pr
 - [JSON schemas](https://openentity.org/spec/1.0.json): every object type
 - [Declaration text 1.0](https://openentity.org/spec/declaration/1.0.txt): the exact text you sign, with its SHA-256 beside it
 - [Commerce Profile](https://openentity.org/spec/commerce-profile.md): mandate/1, cart/1 and receipt/1, claim types for owners and merchants, the checkout check, organisations and quorum approvals
+- [WAG Profile](https://openentity.org/spec/wag-profile.md): ties a Workload Authorization Grant identity (an IETF Internet-Draft by others) to an Open Entity: the `entity` grant claim and the `openentity:wag` Entity Document extension
 - [Registry API](https://openentity.org/spec/1.0#10-registry): endpoints, limits, the proof-of-work stamp
 - [The Entity Framework](https://openentity.org/framework): four layers, three stages, the observation profile and thresholds
 

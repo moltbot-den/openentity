@@ -55,6 +55,7 @@ async function main() {
   await cp(join(repo, 'spec/schemas/openentity-1.0.json'), join(pub, 'spec/1.0.json'));
   await cp(join(repo, 'spec/OEIS-1.md'), join(pub, 'spec/OEIS-1.md')); // raw text for the MCP openentity_read tool
   await cp(join(repo, 'spec/commerce-profile.md'), join(pub, 'spec/commerce-profile.md')); // the Commerce Profile, linked from the commerce guides
+  await cp(join(repo, 'spec/wag-profile.md'), join(pub, 'spec/wag-profile.md')); // the WAG Profile, linked from llms.txt
 
   // /skill/: the skill directory as-is.
   await rm(join(pub, 'skill'), { recursive: true, force: true });
