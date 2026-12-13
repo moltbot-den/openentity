@@ -76,6 +76,11 @@ export async function buildWagVectors(): Promise<Record<string, object>> {
     ok("valid-max-lifetime-exact", "exp - iat is exactly 600.", jws({ payload: claims({ iat: NOW - 30, exp: NOW + 570 }) }), claims({ iat: NOW - 30, exp: NOW + 570 })),
     ok("valid-longer-limit", "exp - iat is 700 and the caller allows 700.", jws({ payload: claims({ iat: NOW - 30, exp: NOW + 670 }) }), claims({ iat: NOW - 30, exp: NOW + 670 }), header(), { maxLifetime: 700 }),
 
+    ok("valid-nbf-past", "nbf is in the past.", jws({ payload: claims({ nbf: NOW - 30 }) }), claims({ nbf: NOW - 30 })),
+    ok("valid-nbf-inside-skew", "nbf is 60 seconds in the future: at the skew, not beyond it.", jws({ payload: claims({ nbf: NOW + 60 }) }), claims({ nbf: NOW + 60 })),
+    no("not-yet-valid-nbf", "nbf is 61 seconds in the future while iat is in the past.", jws({ payload: claims({ nbf: NOW + 61 }) }), "not_yet_valid"),
+    no("missing-nbf-string", "nbf is present and is a string.", jws({ payload: claims({ nbf: String(NOW) }) }), "missing_claim"),
+    no("missing-nbf-boolean", "nbf is true.", jws({ payload: claims({ nbf: true }) }), "missing_claim"),
     no("malformed-not-a-string", "The grant is not a string.", 12345, "malformed"),
     no("malformed-two-parts", "Only two dot-separated parts.", jws().split(".").slice(0, 2).join("."), "malformed"),
     no("malformed-four-parts", "Four dot-separated parts.", jws() + ".x", "malformed"),

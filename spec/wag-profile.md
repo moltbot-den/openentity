@@ -74,11 +74,11 @@ Everything the draft requires, unchanged and before anything in this profile: th
 | `bad_alg` | `alg` is not exactly `ES256` (`none`, `HS256` and every other value fail) |
 | `unknown_key` | The caller's key set has no key, or more than one key, with the header `kid`; the match is not a public ES256 P-256 key (`kty` `EC`, `crv` `P-256`, a point on the curve, `use` `sig` and `alg` `ES256` where present); `kid` is missing or not a string; or any key in the set carries a private `d` member. Keys named in the grant header (`jwk`, `jku`, `x5c`, `x5u`) are never used |
 | `bad_signature` | The signature is not exactly 64 bytes of canonical base64url (raw `r` and `s`), or does not verify over the ASCII text `header.payload` with SHA-256. A high `s` is accepted |
-| `missing_claim` | `iss`, `sub` or `jti` is not a non-empty string, `aud` is neither a string nor a non-empty array, or `exp` or `iat` is not a finite JSON number (a boolean, a string and `null` are not numbers) |
+| `missing_claim` | `iss`, `sub` or `jti` is not a non-empty string, `aud` is neither a string nor a non-empty array, or `exp` or `iat` is not a finite JSON number, or `nbf` is present and is not one (a boolean, a string and `null` are not numbers; `nbf` itself is optional) |
 | `wrong_issuer` | `iss` is not exactly the issuer the caller expects |
 | `wrong_audience` | Any `aud` value is not exactly the server's issuer identifier or one of the extra values the caller accepts, such as its token endpoint URL |
 | `expired` | The clock is at or past `exp` plus the clock skew (60 seconds by default) |
-| `not_yet_valid` | `iat` is more than the clock skew after the clock |
+| `not_yet_valid` | `iat`, or `nbf` when the grant has one, is more than the clock skew after the clock |
 | `too_long` | `exp - iat` is above the caller's limit, 600 seconds by default |
 
 Checking the claims for presence before their values is the one difference from reading the draft top to bottom: a grant without `iss` is `missing_claim`, not `wrong_issuer`. Replay is the caller's: it stores `iss` and `jti` until `exp`.

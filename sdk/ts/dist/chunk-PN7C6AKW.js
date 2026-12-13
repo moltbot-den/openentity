@@ -3578,12 +3578,14 @@ function verifyWag(grant, o) {
     for (const k of ["iss", "sub", "jti"]) if (!str(c[k])) fail2("missing_claim", `${k} must be a non-empty string`);
     if (!(str(aud) || Array.isArray(aud) && aud.length > 0)) fail2("missing_claim", "aud must be a string or a non-empty array");
     for (const k of ["exp", "iat"]) if (!finite(c[k])) fail2("missing_claim", `${k} must be a finite number`);
+    if (c.nbf !== void 0 && !finite(c.nbf)) fail2("missing_claim", "nbf must be a finite number when present");
     const now = o.now ?? Math.floor(Date.now() / 1e3), skew = o.clockSkew ?? 60, maxLife = o.maxLifetime ?? 600;
     if (c.iss !== o.issuer) fail2("wrong_issuer", `iss ${c.iss} is not ${o.issuer}`);
     const accepted = [o.audience, ...o.audiences ?? []];
     if (![aud].flat().every((a) => accepted.includes(a))) fail2("wrong_audience", "aud names a server other than this one");
     if (now >= c.exp + skew) fail2("expired", "the grant expired");
     if (c.iat > now + skew) fail2("not_yet_valid", "the grant is issued in the future");
+    if (c.nbf !== void 0 && c.nbf > now + skew) fail2("not_yet_valid", "the grant is not valid yet (nbf)");
     if (c.exp - c.iat > maxLife) fail2("too_long", `the grant lives longer than ${maxLife} seconds`);
     return { ok: true, claims: c, header };
   } catch (x) {

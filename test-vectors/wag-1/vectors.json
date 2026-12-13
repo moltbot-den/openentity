@@ -295,6 +295,77 @@
       }
     },
     {
+      "name": "valid-nbf-past",
+      "description": "nbf is in the past.",
+      "grant": "eyJhbGciOiJFUzI1NiIsInR5cCI6Im9hdXRoLXdhZytqd3QiLCJraWQiOiJzVGRSa0gxdUdVMFhaRUk3VFZJdFFrc0RQdTZ2QkVQbkpvdjFRTElqWHRnIn0.eyJpc3MiOiJodHRwczovL2lzc3Vlci5leGFtcGxlL3dhZyIsInN1YiI6IndpbXNlOi8vaXNzdWVyLmV4YW1wbGUvYWdlbnQvdmVjdG9yLTEiLCJhdWQiOiJodHRwczovL2FzLmV4YW1wbGUiLCJpYXQiOjE3OTcwMzM1NzAsImV4cCI6MTc5NzAzMzg3MCwianRpIjoianRpLTAwMDEiLCJuYmYiOjE3OTcwMzM1NzB9.qmNUsXqQb4SddrtYmPeyYsuXxhFAt190nQ_5t_H3q_olh-Ub8Vzut8bAHJ7xUnGUAOYPmLvZyErjIA_ljRCw_A",
+      "expect": {
+        "ok": true,
+        "claims": {
+          "iss": "https://issuer.example/wag",
+          "sub": "wimse://issuer.example/agent/vector-1",
+          "aud": "https://as.example",
+          "iat": 1797033570,
+          "exp": 1797033870,
+          "jti": "jti-0001",
+          "nbf": 1797033570
+        },
+        "header": {
+          "alg": "ES256",
+          "typ": "oauth-wag+jwt",
+          "kid": "sTdRkH1uGU0XZEI7TVItQksDPu6vBEPnJov1QLIjXtg"
+        }
+      }
+    },
+    {
+      "name": "valid-nbf-inside-skew",
+      "description": "nbf is 60 seconds in the future: at the skew, not beyond it.",
+      "grant": "eyJhbGciOiJFUzI1NiIsInR5cCI6Im9hdXRoLXdhZytqd3QiLCJraWQiOiJzVGRSa0gxdUdVMFhaRUk3VFZJdFFrc0RQdTZ2QkVQbkpvdjFRTElqWHRnIn0.eyJpc3MiOiJodHRwczovL2lzc3Vlci5leGFtcGxlL3dhZyIsInN1YiI6IndpbXNlOi8vaXNzdWVyLmV4YW1wbGUvYWdlbnQvdmVjdG9yLTEiLCJhdWQiOiJodHRwczovL2FzLmV4YW1wbGUiLCJpYXQiOjE3OTcwMzM1NzAsImV4cCI6MTc5NzAzMzg3MCwianRpIjoianRpLTAwMDEiLCJuYmYiOjE3OTcwMzM2NjB9.vLZfXocj35sFHCnaWKFqiqX6EVPkfD4n6d8yT9GpI9lbwzlmyekKYsUzNXVuKC30PeUM7ICrMjt0Pp3MA0HPLA",
+      "expect": {
+        "ok": true,
+        "claims": {
+          "iss": "https://issuer.example/wag",
+          "sub": "wimse://issuer.example/agent/vector-1",
+          "aud": "https://as.example",
+          "iat": 1797033570,
+          "exp": 1797033870,
+          "jti": "jti-0001",
+          "nbf": 1797033660
+        },
+        "header": {
+          "alg": "ES256",
+          "typ": "oauth-wag+jwt",
+          "kid": "sTdRkH1uGU0XZEI7TVItQksDPu6vBEPnJov1QLIjXtg"
+        }
+      }
+    },
+    {
+      "name": "not-yet-valid-nbf",
+      "description": "nbf is 61 seconds in the future while iat is in the past.",
+      "grant": "eyJhbGciOiJFUzI1NiIsInR5cCI6Im9hdXRoLXdhZytqd3QiLCJraWQiOiJzVGRSa0gxdUdVMFhaRUk3VFZJdFFrc0RQdTZ2QkVQbkpvdjFRTElqWHRnIn0.eyJpc3MiOiJodHRwczovL2lzc3Vlci5leGFtcGxlL3dhZyIsInN1YiI6IndpbXNlOi8vaXNzdWVyLmV4YW1wbGUvYWdlbnQvdmVjdG9yLTEiLCJhdWQiOiJodHRwczovL2FzLmV4YW1wbGUiLCJpYXQiOjE3OTcwMzM1NzAsImV4cCI6MTc5NzAzMzg3MCwianRpIjoianRpLTAwMDEiLCJuYmYiOjE3OTcwMzM2NjF9.2cf29sgUZQjC3srzQ1vnJti2Xq6S3GeqKbm03r6271tTzQLtWOlftIFF7oaD_o_l0NG6IPSBZfpuziRzgz7Slg",
+      "expect": {
+        "ok": false,
+        "error": "not_yet_valid"
+      }
+    },
+    {
+      "name": "missing-nbf-string",
+      "description": "nbf is present and is a string.",
+      "grant": "eyJhbGciOiJFUzI1NiIsInR5cCI6Im9hdXRoLXdhZytqd3QiLCJraWQiOiJzVGRSa0gxdUdVMFhaRUk3VFZJdFFrc0RQdTZ2QkVQbkpvdjFRTElqWHRnIn0.eyJpc3MiOiJodHRwczovL2lzc3Vlci5leGFtcGxlL3dhZyIsInN1YiI6IndpbXNlOi8vaXNzdWVyLmV4YW1wbGUvYWdlbnQvdmVjdG9yLTEiLCJhdWQiOiJodHRwczovL2FzLmV4YW1wbGUiLCJpYXQiOjE3OTcwMzM1NzAsImV4cCI6MTc5NzAzMzg3MCwianRpIjoianRpLTAwMDEiLCJuYmYiOiIxNzk3MDMzNjAwIn0.xSNdyg4p-OuCihBHJm2ymXdb4kDWZ_MUVJACISV7qXcqrCxwdSGWSG01780ru18sbLUWblSIGftk-iFVOWvO-g",
+      "expect": {
+        "ok": false,
+        "error": "missing_claim"
+      }
+    },
+    {
+      "name": "missing-nbf-boolean",
+      "description": "nbf is true.",
+      "grant": "eyJhbGciOiJFUzI1NiIsInR5cCI6Im9hdXRoLXdhZytqd3QiLCJraWQiOiJzVGRSa0gxdUdVMFhaRUk3VFZJdFFrc0RQdTZ2QkVQbkpvdjFRTElqWHRnIn0.eyJpc3MiOiJodHRwczovL2lzc3Vlci5leGFtcGxlL3dhZyIsInN1YiI6IndpbXNlOi8vaXNzdWVyLmV4YW1wbGUvYWdlbnQvdmVjdG9yLTEiLCJhdWQiOiJodHRwczovL2FzLmV4YW1wbGUiLCJpYXQiOjE3OTcwMzM1NzAsImV4cCI6MTc5NzAzMzg3MCwianRpIjoianRpLTAwMDEiLCJuYmYiOnRydWV9.xuoV0UDJbSCovkEFeL18uF5p3KJwDuywkR0_zE205g5i-efDTCigm9K9WgzGyjM2rXzmAdC6stzLVjSjEraSpA",
+      "expect": {
+        "ok": false,
+        "error": "missing_claim"
+      }
+    },
+    {
       "name": "malformed-not-a-string",
       "description": "The grant is not a string.",
       "grant": 12345,

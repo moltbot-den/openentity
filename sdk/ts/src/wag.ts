@@ -63,6 +63,7 @@ function point(k: Obj): Uint8Array | null {
  * Verifies a Workload Authorization Grant (a compact JWS, ES256, `typ` `oauth-wag+jwt`) for the authorization server `audience`,
  * against the issuer's JWKS that the caller fetched. Checks run in this order and the first failure is returned:
  * malformed, bad_type, bad_alg, unknown_key, bad_signature, missing_claim, wrong_issuer, wrong_audience, expired, not_yet_valid, too_long.
+ * `nbf` is optional; when present it must be a finite number (else missing_claim) and, like `iat`, a value more than `clockSkew` in the future is not_yet_valid.
  * Only the key selected by the header `kid` is used; `jwk`, `jku`, `x5c` and `x5u` in the header are ignored. A JWKS in which any key carries
  * a private `d` member is refused (`unknown_key`), as is one whose `kid` match is not exactly one ES256 P-256 public key.
  * Replay is the caller's job: store `iss` and `jti` until `exp` and refuse a repeat. The grant is a bearer token.
@@ -93,12 +94,14 @@ export function verifyWag(grant: unknown, o: WagOptions): WagResult {
     for (const k of ["iss", "sub", "jti"] as const) if (!str(c[k])) fail("missing_claim", `${k} must be a non-empty string`);
     if (!(str(aud) || (Array.isArray(aud) && aud.length > 0))) fail("missing_claim", "aud must be a string or a non-empty array");
     for (const k of ["exp", "iat"] as const) if (!finite(c[k])) fail("missing_claim", `${k} must be a finite number`);
+    if (c.nbf !== undefined && !finite(c.nbf)) fail("missing_claim", "nbf must be a finite number when present");
     const now = o.now ?? Math.floor(Date.now() / 1000), skew = o.clockSkew ?? 60, maxLife = o.maxLifetime ?? 600;
     if (c.iss !== o.issuer) fail("wrong_issuer", `iss ${c.iss} is not ${o.issuer}`);
     const accepted = [o.audience, ...(o.audiences ?? [])];
     if (![aud].flat().every((a) => accepted.includes(a as string))) fail("wrong_audience", "aud names a server other than this one");
     if (now >= c.exp + skew) fail("expired", "the grant expired");
     if (c.iat > now + skew) fail("not_yet_valid", "the grant is issued in the future");
+    if (c.nbf !== undefined && (c.nbf as number) > now + skew) fail("not_yet_valid", "the grant is not valid yet (nbf)");
     if (c.exp - c.iat > maxLife) fail("too_long", `the grant lives longer than ${maxLife} seconds`);
     return { ok: true, claims: c, header };
   } catch (x) {

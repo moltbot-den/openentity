@@ -60,7 +60,8 @@ def verify_wag(grant, *, issuer: str, audience: str, keys, audiences=None, now: 
     `issuer` is the exact `iss` the server registered; `keys` is the issuer's JWKS `keys` list (public P-256 JWKs with `kid`), fetched
     by the caller. Every `aud` value must equal `audience` or one of `audiences` (for example the token endpoint URL).
     Checks run in this order and the first failure is returned: malformed, bad_type, bad_alg, unknown_key, bad_signature,
-    missing_claim, wrong_issuer, wrong_audience, expired, not_yet_valid, too_long. Only the key selected by the header `kid` is
+    missing_claim, wrong_issuer, wrong_audience, expired, not_yet_valid, too_long. `nbf` is optional; when present it must be a finite
+    number (else missing_claim) and, like `iat`, a value more than `clock_skew` in the future is not_yet_valid. Only the key selected by the header `kid` is
     used; `jwk`, `jku`, `x5c` and `x5u` in the header are ignored. A JWKS in which any key carries a private `d` member is refused
     (`unknown_key`), as is one whose `kid` match is not exactly one ES256 P-256 public key. Replay is the caller's job: store `iss`
     and `jti` until `exp` and refuse a repeat. The grant is a bearer token. WAG is draft-carleton-workload-authz-grant (IETF
@@ -100,6 +101,8 @@ def verify_wag(grant, *, issuer: str, audience: str, keys, audiences=None, now: 
         for k in ("exp", "iat"):
             if not _finite(claims.get(k)):
                 raise _Fail("missing_claim", f"{k} must be a finite number")
+        if "nbf" in claims and not _finite(claims["nbf"]):
+            raise _Fail("missing_claim", "nbf must be a finite number when present")
         now = int(time.time()) if now is None else now
         if claims["iss"] != issuer:
             raise _Fail("wrong_issuer", f"iss {claims['iss']} is not {issuer}")
@@ -110,6 +113,8 @@ def verify_wag(grant, *, issuer: str, audience: str, keys, audiences=None, now: 
             raise _Fail("expired", "the grant expired")
         if claims["iat"] > now + clock_skew:
             raise _Fail("not_yet_valid", "the grant is issued in the future")
+        if "nbf" in claims and claims["nbf"] > now + clock_skew:
+            raise _Fail("not_yet_valid", "the grant is not valid yet (nbf)")
         if claims["exp"] - claims["iat"] > max_lifetime:
             raise _Fail("too_long", f"the grant lives longer than {max_lifetime} seconds")
         return {"ok": True, "claims": claims, "header": header}
