@@ -11,8 +11,8 @@ export type RegistryErrorCode =
   | "tile_not_found" | "timestamp_invalid" | "too_large" | "turnstile_failed" | "unknown_merchant" | "unresolvable" | "unsupported_method"
   | "updated_not_increasing";
 
-/** Codes the SDK raises itself. `registry_error` is a non-2xx answer without a registry error body. */
-export type LocalErrorCode = "invalid_input" | "verification_failed" | "registry_error";
+/** Codes the SDK raises itself. `registry_error` is a non-2xx answer without a registry error body; `discovery_failed` is a relying service whose discovery documents could not be fetched or are malformed (`wagExchange`). */
+export type LocalErrorCode = "invalid_input" | "verification_failed" | "registry_error" | "discovery_failed";
 
 /**
  * Every error the SDK throws on purpose. `code` is a registry error code when the registry refused the request (`status` is the

@@ -1,6 +1,6 @@
 import {
   keyPairFromSeed
-} from "./chunk-PN7C6AKW.js";
+} from "./chunk-EQNTLF3T.js";
 
 // src/node.ts
 import { execFileSync } from "node:child_process";

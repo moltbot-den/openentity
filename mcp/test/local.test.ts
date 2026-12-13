@@ -51,7 +51,7 @@ async function tool(name: string, args: Record<string, unknown> = {}) {
 describe("local MCP server", () => {
   it("lists the pairing, owner and commerce tools", async () => {
     const { tools } = await client.listTools();
-    expect(tools.map((t) => t.name).sort()).toEqual(["openentity_commerce_check", "openentity_mandate_covers", "openentity_mandate_verify", "openentity_pair", "owner_ask_approval", "owner_inbox", "owner_message", "owner_status"]);
+    expect(tools.map((t) => t.name).sort()).toEqual(["openentity_commerce_check", "openentity_mandate_covers", "openentity_mandate_verify", "openentity_pair", "owner_ask_approval", "owner_inbox", "owner_message", "owner_status", "wag_exchange", "wag_token"]);
   });
 
   it("owner tools say how to start when this machine holds no key", async () => {
@@ -77,6 +77,15 @@ describe("local MCP server", () => {
     const done = await tool("openentity_pair", { wait: true });
     expect(done.json).toMatchObject({ eid: kp.did, adopted: false, owner_did: "did:web:account.example:o:abc", credentials: [{ key: "cgrc_test", put_it_in: expect.stringContaining("CLAW_GRC_API_KEY") }] });
     expect(done.json.warning).toMatch(/^SECRET/);
+  });
+
+  it("wag_token signs a request for the audience with the paired key", async () => {
+    routes = { "POST /wag/token": (b) => ({ json: { grant: "g.r.t", issued_token_type: "urn:ietf:params:oauth:token-type:wag", expires_in: 300, issuer: `${ACCOUNT}/wag`, subject: kp.did, audience: b.audience } }) };
+    const r = await tool("wag_token", { audience: "https://as.example", scope: "a b", aud_tenant: "agent-1" });
+    expect(r.json).toMatchObject({ grant: "g.r.t", subject: kp.did, audience: "https://as.example" });
+    expect(calls[0]).toMatchObject({ did: kp.did, path: "/wag/token", body: { audience: "https://as.example", scope: "a b", aud_tenant: "agent-1" } });
+    routes["POST /wag/token"] = () => ({ status: 423, json: { error: "agent_paused", message: "paused" } });
+    expect(await tool("wag_token", { audience: "https://as.example" })).toMatchObject({ isError: true, text: expect.stringMatching(/^agent_paused: /) });
   });
 
   it("owner_message, owner_status, owner_inbox and owner_ask_approval sign with the paired key", async () => {

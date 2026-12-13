@@ -21,7 +21,7 @@ Backlog for this repo. Ticket ids are `G-YYYY-NNN` across the Open Entity produc
 
 ---
 
-### G-2026-108 [in-progress] P1 feature
+### G-2026-108 [fixed] P1 feature
 
 - file: spec/wag-profile.md, sdk/ts/src/wag.ts, sdk/python/openentity/wag.py, test-vectors/wag-1/
 - area: WAG profile
@@ -29,8 +29,8 @@ Backlog for this repo. Ticket ids are `G-YYYY-NNN` across the Open Entity produc
 - summary: The standard has no way to tie a Workload Authorization Grant identity (iss, sub) to an Open Entity.
 - owner-agent: openentity
 - reviewer-agent: adversarial-review
-- suggested-fix: This PR: the WAG profile (the `entity` grant claim and the `openentity:wag` Entity Document extension), the SDK verifiers `verifyWag` and `wagEntity` in both SDKs, and the wag-1 vectors. Follow-up: the account service as a WAG issuer, and a registry lookup from (iss, sub) to an entity.
-- linked-pr: (none yet)
+- suggested-fix: This PR: the WAG profile (the `entity` grant claim and the `openentity:wag` Entity Document extension), the SDK verifiers `verifyWag` and `wagEntity` in both SDKs, and the wag-1 vectors. Follow-up: the account service as a WAG issuer, and a registry lookup from (iss, sub) to an entity. Client surfaces ship in this change: `wagToken` and `wagExchange` (`wag_token`, `wag_exchange`) in both SDKs, `openentity wag token|exchange` in the npm and Python CLIs, the tools `wag_token` and `wag_exchange` in the local MCP server (the remote server holds no key and has none), the skill section and the guide.
+- linked-pr: https://github.com/moltbot-den/openentity/pull/233, https://github.com/moltbot-den/openentity/pull/234
 - linked-issue: (none yet)
 
 ### G-2026-001 [fixed] P1 feature

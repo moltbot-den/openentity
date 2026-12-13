@@ -5,14 +5,22 @@ Aaron Parecki (Okta), Arndt Schwenkschuster (Defakto Security) and Brian Campbel
 this module implements the checks an authorization server runs on a grant and the profile's link between a grant and an Entity Document.
 tests/test_wag.py runs test-vectors/wag-1; sdk/ts runs the same file. Results are dicts shaped like the TS SDK's.
 """
+import json
 import math
 import re
 import sys
 import time
+import urllib.error
+import urllib.parse
+import urllib.request
 
 from cryptography.hazmat.primitives.asymmetric import ec
 
+from .agent import ACCOUNT, _keypair
+from .client import _VERSION
 from .core import default_resolver, parse_json, verify_object
+from .errors import InvalidInputError, OpenEntityError, VerificationError
+from .httpsig import sign_request
 from .owner import _b64u, _ecdsa, _Fail
 
 _HTTPS = re.compile(r"https://[\x21-\x7e]+")
@@ -160,3 +168,161 @@ def wag_entity(claims: dict, document, resolver=default_resolver) -> dict:
     if ids is not None and any(i["iss"] == iss and i["sub"] == sub for i in ids):
         return {"result": "confirmed", "eid": ent}
     return {"result": "unconfirmed"}
+
+
+# ---------------------------------------------------------------- the client: get a grant, sign in to a service with it
+
+_MAX_BODY, _TIMEOUT = 1_048_576, 10
+
+
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *args, **kwargs):
+        return None  # urllib then raises HTTPError for the 3xx, which the caller reads as an answer
+
+
+_open = urllib.request.build_opener(_NoRedirect).open
+
+
+def _secure(raw, what: str, code=InvalidInputError) -> urllib.parse.SplitResult:
+    """https, or http for localhost and 127.0.0.1 (tests). No credentials in the URL."""
+    try:
+        u = urllib.parse.urlsplit(raw)
+        u.port  # noqa: B018  (raises ValueError on a bad port)
+    except (ValueError, AttributeError):
+        raise code(f"{what} is not a URL") from None
+    local = u.scheme == "http" and u.hostname in ("localhost", "127.0.0.1")
+    if (u.scheme != "https" and not local) or not u.hostname or u.username or u.password:
+        raise code(f"{what} must be an https URL without credentials ({raw})")
+    return u
+
+
+def _origin(u: urllib.parse.SplitResult) -> str:
+    return f"{u.scheme}://{u.netloc}"
+
+
+class _Discovery(OpenEntityError):
+    code = "discovery_failed"
+
+
+def _http(method: str, url: str, headers: dict | None = None, data: bytes | None = None, timeout: int = _TIMEOUT) -> tuple[int, dict, str]:
+    """One request, no redirect followed, at most 1 MiB read. Returns (status, lower-cased headers, text)."""
+    req = urllib.request.Request(url, data=data, method=method, headers={"accept": "application/json", "user-agent": f"openentity-python/{_VERSION}", **(headers or {})})
+    try:
+        with _open(req, timeout=timeout) as r:
+            status, head, raw = r.status, r.headers, r.read(_MAX_BODY + 1)
+    except urllib.error.HTTPError as e:
+        status, head, raw = e.code, e.headers, e.read(_MAX_BODY + 1)
+    except (urllib.error.URLError, OSError, ValueError) as e:
+        raise _Discovery(f"cannot reach {url}: {e}") from None
+    if len(raw) > _MAX_BODY:
+        raise _Discovery(f"{url} answered more than {_MAX_BODY} bytes")
+    return status, {k.lower(): v for k, v in head.items()}, raw.decode("utf-8", "replace")
+
+
+def wag_token(audience: str, identity=None, scope: str | None = None, aud_tenant: str | None = None, account: str = ACCOUNT) -> dict:
+    """Ask the OpenEntity Account service for a Workload Authorization Grant (spec/wag-profile.md) for this entity.
+
+    One request signed with the entity's key (RFC 9421, POST /wag/token). `audience` is the relying authorization server's issuer
+    identifier; the grant is good for it only, for 300 seconds. `identity` is an Identity or a KeyPair (None loads this machine's Identity). Returns {"grant", "issued_token_type", "expires_in", "issuer", "subject", "audience"}. Raises OpenEntityError
+    with the service's code (invalid_audience, signature_invalid, signature_replayed, agent_paused, rate_limited), `status` and,
+    on 429, `retry_after`. WAG is draft-carleton-workload-authz-grant, by others (see the top of this file)."""
+    if not isinstance(audience, str) or not audience:
+        raise InvalidInputError("audience is the relying authorization server's issuer URL")
+    a = _secure(account, "account")
+    kp, base = _keypair(identity), _origin(a) + a.path.rstrip("/")
+    url = base + "/wag/token"
+    data = json.dumps({"audience": audience, **({"scope": scope} if scope else {}), **({"aud_tenant": aud_tenant} if aud_tenant else {})}).encode()
+    status, head, text = _http("POST", url, {**sign_request("POST", url, data, kp, kp.did), "content-type": "application/json"}, data, 30)
+    try:
+        body = json.loads(text)
+    except ValueError:
+        body = None
+    if status != 200:
+        code = body["error"] if isinstance(body, dict) and isinstance(body.get("error"), str) else "account_error"
+        out = OpenEntityError(f"account {status} for POST /wag/token: {body.get('message', '') if isinstance(body, dict) else text[:200]}", code)
+        out.status, out.retry_after = status, int(head.get("retry-after") or 0) or None
+        raise out
+    if not isinstance(body, dict) or not isinstance(body.get("grant"), str):
+        raise OpenEntityError("the account service answered without a grant", "account_error")
+    return body
+
+
+def _document(url: str) -> dict | None:
+    """The JSON object at `url`, or None when it answers anything but 200 (a 3xx included)."""
+    status, _, text = _http("GET", url)
+    if status != 200:
+        return None
+    try:
+        v = parse_json(text)
+    except ValueError:
+        v = None
+    if not isinstance(v, dict):
+        raise _Discovery(f"{url} is not a JSON object")
+    return v
+
+
+def _discover(url: str) -> tuple[str, str, str]:
+    """RFC 9728 then RFC 8414 (or OpenID configuration): (issuer, token endpoint, resource) for the service at `url`."""
+    target = _secure(url, "url")
+    origin = _origin(target)
+    status, head, _ = _http("GET", url)
+    hint = re.search(r'resource_metadata\s*=\s*"([^"]*)"', head.get("www-authenticate", ""), re.I) if status == 401 else None
+    path = "" if target.path in ("", "/") else target.path
+    prm = None
+    for c in [*([_secure(hint.group(1), "resource_metadata", _Discovery).geturl()] if hint else []),
+              f"{origin}/.well-known/oauth-protected-resource{path}", f"{origin}/.well-known/oauth-protected-resource"]:
+        prm = _document(c)
+        if prm:
+            break
+    if not prm:
+        raise _Discovery(f"{origin} publishes no OAuth protected resource metadata (RFC 9728)")
+    servers = prm.get("authorization_servers")
+    first = servers[0] if isinstance(servers, list) and servers else None
+    if not isinstance(first, str):
+        raise _Discovery("the protected resource metadata names no authorization server")
+    resource = prm.get("resource")
+    if not isinstance(resource, str) or _origin(_secure(resource, "resource", _Discovery)) != origin:
+        raise VerificationError(f"the metadata's resource {resource} is not on {origin}")
+    issuer = _secure(first, "authorization server", _Discovery)
+    ipath = "" if issuer.path in ("", "/") else issuer.path
+    meta = None
+    for m in (f"{_origin(issuer)}/.well-known/oauth-authorization-server{ipath}", f"{first.rstrip('/')}/.well-known/openid-configuration"):
+        meta = _document(m)
+        if meta:
+            break
+    if not meta:
+        raise _Discovery(f"{first} publishes no authorization server metadata (RFC 8414)")
+    if meta.get("issuer") != first:
+        raise VerificationError(f"the metadata's issuer {meta.get('issuer')} is not the authorization server {first}")
+    if not isinstance(meta.get("token_endpoint"), str):
+        raise _Discovery("the authorization server metadata has no token_endpoint")
+    return first, _secure(meta["token_endpoint"], "token_endpoint", _Discovery).geturl(), resource
+
+
+def wag_exchange(url: str, identity=None, scope: str | None = None, aud_tenant: str | None = None, account: str = ACCOUNT) -> dict:
+    """Sign in to a service that accepts Workload Authorization Grants, with only this entity's key.
+
+    Finds the service's authorization server from `url` (a 401 WWW-Authenticate resource_metadata, else the RFC 9728 well-known
+    documents, then RFC 8414 or OpenID configuration; its `issuer` must equal the server's identifier and the protected
+    resource's `resource` must be on `url`'s origin), gets a grant from the OpenEntity Account with that issuer as audience
+    (wag_token) and posts it to the token endpoint (urn:ietf:params:oauth:grant-type:jwt-bearer, `resource`). The entity's signature
+    headers go to the account service only; the relying service sees the grant and nothing else. https only (http for localhost),
+    no redirect is followed, 10 s per request, at most 1 MiB per answer. Returns {"response" (the token endpoint's answer, with
+    `access_token`), "issuer", "token_endpoint", "resource"}. An OAuth refusal raises OpenEntityError with `code` = its `error`,
+    the message = its `error_description` and `status`."""
+    issuer, endpoint, resource = _discover(url)
+    grant = wag_token(issuer, identity, scope, aud_tenant, account)["grant"]
+    form = {"grant_type": "urn:ietf:params:oauth:grant-type:jwt-bearer", "assertion": grant, "resource": resource, **({"scope": scope} if scope else {})}
+    status, _, text = _http("POST", endpoint, {"content-type": "application/x-www-form-urlencoded"}, urllib.parse.urlencode(form).encode())
+    try:
+        body = json.loads(text)
+    except ValueError:
+        body = None
+    if status != 200:
+        out = OpenEntityError(str(body.get("error_description") or f"the token endpoint answered {status}") if isinstance(body, dict) else f"the token endpoint answered {status}",
+                              body["error"] if isinstance(body, dict) and isinstance(body.get("error"), str) else "token_error")
+        out.status = status
+        raise out
+    if not isinstance(body, dict) or not isinstance(body.get("access_token"), str):
+        raise OpenEntityError("the token endpoint answered without an access_token", "token_error")
+    return {"response": body, "issuer": issuer, "token_endpoint": endpoint, "resource": resource}

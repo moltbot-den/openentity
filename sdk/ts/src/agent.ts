@@ -19,8 +19,10 @@ export type AgentState = "running" | "idle" | "blocked" | "error" | "done";
 
 const ACCOUNT = "https://account.openentity.org";
 const CODE = /^OE-[0-9A-HJKMNP-TV-Z]{4}-[0-9A-HJKMNP-TV-Z]{4}$/;
-const keyOf = (s: Signer): KeyPair => ("kp" in s ? s.kp : s);
-const baseOf = (account?: string) => (account ?? ACCOUNT).replace(/\/+$/, "");
+/** @internal */
+export const keyOf = (s: Signer): KeyPair => ("kp" in s ? s.kp : s);
+/** @internal */
+export const baseOf = (account?: string) => (account ?? ACCOUNT).replace(/\/+$/, "");
 /** The account service's DID: did:web of its host (did:web:account.openentity.org, did:web:staging.account.openentity.org). */
 const serviceDid = (base: string) => "did:web:" + new URL(base).host.replace(":", "%3A");
 /** The agent WebSocket: wss://agents.<account host>/, trailing slash included (it is the signed @target-uri). */
@@ -31,13 +33,13 @@ const sleep = (ms: number, signal?: AbortSignal) =>
     signal?.addEventListener("abort", () => (clearTimeout(t), ok()), { once: true });
   });
 
-/** One signed call to the Agent API. Errors carry the service's code, the HTTP status and, on 429, `retryAfter` seconds. */
-async function agentCall(kp: KeyPair, base: string, method: string, path: string, body?: unknown): Promise<any> {
+/** @internal One signed call to the Agent API (a redirect is an error: the signature headers go to the account service only). Errors carry the service's code, the HTTP status and, on 429, `retryAfter` seconds. */
+export async function agentCall(kp: KeyPair, base: string, method: string, path: string, body?: unknown): Promise<any> {
   const url = base + path;
   const bytes = body === undefined ? undefined : utf8(JSON.stringify(body));
   const headers: Record<string, string> = { accept: "application/json", ...(await signRequest({ method, url, body: bytes, privateKey: kp, did: kp.did })) };
   if (bytes) headers["content-type"] = "application/json";
-  const r = await fetch(url, { method, headers, body: bytes as BodyInit | undefined, signal: AbortSignal.timeout(30_000) });
+  const r = await fetch(url, { method, headers, body: bytes as BodyInit | undefined, signal: AbortSignal.timeout(30_000), redirect: "error" });
   const text = await r.text();
   if (r.ok) return text ? JSON.parse(text) : null;
   let code = "account_error", message = text.slice(0, 200);

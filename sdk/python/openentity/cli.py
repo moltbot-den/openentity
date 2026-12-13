@@ -18,8 +18,8 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-from . import __version__, agent, client, core, issuer, schema
-from .errors import OpenEntityError, VerificationError
+from . import __version__, agent, client, core, issuer, schema, wag
+from .errors import InvalidInputError, OpenEntityError, VerificationError
 
 EXIT_OK, EXIT_USAGE, EXIT_NETWORK, EXIT_VERIFY, EXIT_REJECTED, EXIT_STATE = range(6)  # same codes as the npm CLI
 NEXT_STEP = ('Record your first stance: openentity record stance --type refusal --reason values --cost low --context "what happened, no private content"'
@@ -326,6 +326,9 @@ def _parser() -> argparse.ArgumentParser:
         "which signs the Declaration)", "code", flags=("account", "name", "framework", "dir"), bools=("openclaw",))
     add("owner", 'after pairing: message "<text>" | status <state> "<summary>" [--progress P] | inbox | ask --title T --summary S [--risk R] [--wait]',
         "sub", "words*", flags=("account", "progress", "title", "summary", "risk", "expires-in"), bools=("wait",))
+    add("wag", 'Workload Authorization Grants (IETF draft-carleton-workload-authz-grant, by Paul Carleton, Nick Steele, Aaron Parecki, Arndt Schwenkschuster and Brian Campbell): '
+        'token --aud <issuer> [--scope "a b"] [--tenant ID] prints a grant for this entity; exchange <url> [--scope "a b"] [--tenant ID] signs in to a service that accepts grants and prints the access token',
+        "sub", "words*", flags=("account", "aud", "scope", "tenant"))
     return ap
 
 
@@ -1284,6 +1287,8 @@ def _account(args) -> str:
 
 
 def _account_error(e: OpenEntityError) -> CliError:
+    if isinstance(e, InvalidInputError):
+        return CliError(EXIT_USAGE, f"{e.code}: {e}")
     if isinstance(e, VerificationError):
         return CliError(EXIT_VERIFY, f"{e.code}: {e}")
     status = getattr(e, "status", None)
@@ -1389,7 +1394,22 @@ def _owner(args):
         raise _account_error(err)
 
 
-COMMANDS = {"pair": _pair, "owner": _owner, "adopt": _adopt, "whoami": _whoami, "self": _self, "stats": _stats, "anchor": _anchor, "document": _document, "record": _record, "alias": _alias,
+def _wag(args):
+    use = 'wag token --aud <issuer> [--scope "a b"] [--tenant <id>] | wag exchange <url> [--scope "a b"] [--tenant <id>]   (both take --account URL)'
+    if args.sub not in ("token", "exchange") or (not args.aud or args.words if args.sub == "token" else len(args.words) != 1):
+        raise _usage(use)
+    kp = _load(args).kp
+    try:
+        if args.sub == "token":
+            r = wag.wag_token(args.aud, kp, args.scope, args.tenant, _account(args))
+            return r, r["grant"]
+        r = wag.wag_exchange(args.words[0], kp, args.scope, args.tenant, _account(args))
+        return {"issuer": r["issuer"], "token_endpoint": r["token_endpoint"], "resource": r["resource"], "response": r["response"]}, r["response"]["access_token"]
+    except OpenEntityError as err:
+        raise _account_error(err)
+
+
+COMMANDS = {"pair": _pair, "owner": _owner, "wag": _wag, "adopt": _adopt, "whoami": _whoami, "self": _self, "stats": _stats, "anchor": _anchor, "document": _document, "record": _record, "alias": _alias,
             "verify": _verify, "resolve": _resolve, "present": _present, "verify-presentation": _verify_presentation, "dispute": _dispute, "find": _find,
             "card": _card, "conformance": _conformance, "log": _log, "export": _export, "import": _import, "rotate": lambda a: _link(a, "rotation"), "migrate": lambda a: _link(a, "migration"),
             "recover": _recover, "withdraw": _withdraw}
