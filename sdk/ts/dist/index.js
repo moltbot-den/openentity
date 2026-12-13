@@ -99,7 +99,7 @@ import {
   wagExchange,
   wagToken,
   withdraw
-} from "./chunk-4BJ543OL.js";
+} from "./chunk-EQNTLF3T.js";
 export {
   A2A_EXTENSION_URI,
   CLIENTS,

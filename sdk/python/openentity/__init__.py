@@ -21,7 +21,7 @@ from .report import TrustReport, clear_trust_cache, did_web_resolver, trust
 from .schema import validate
 from .wag import verify_wag, wag_entity, wag_exchange, wag_token
 
-__version__ = "1.1.0"
+__version__ = "1.2.0"
 
 __all__ = sorted([
     *_core, "CLIENTS", "DEFAULT_REGISTRY", "DISPUTE_REASONS", "adopt", "dispute", "find", "present", "record", "rotate", "withdraw",
