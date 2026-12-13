@@ -13,4 +13,4 @@ export { approvalDigest, payloadDigest, verifyApproval, verifyQuorum, verifyKeyL
 export { pairSas } from "./pair.ts";
 export { pair, Owner, type Signer, type BearerCredential, type Paired, type InboxItem, type AgentState, type Listener } from "./agent.ts";
 export { mandateDigest, verifyMandate, cartDigest, cartError, mandateCovers, receiptError, receiptEip712Digest, addReceiptEip712Proof, signReceipt, verifyReceipt, verifyReceiptChain, verifyAgentForCheckout, RAILS, type Mandate, type Cart, type CartLine, type Limits, type Scope, type MandateOptions, type MandateResult, type MandateError, type MandateStatus, type CoverReason, type Receipt, type Party, type ReceiptResult, type ReceiptError, type ChainError, type AgentPolicy, type AgentFacts, type CheckoutInput, type CheckoutDecision } from "./commerce.ts";
-export { verifyWag, wagEntity, type WagOptions, type WagResult, type WagError, type WagClaims, type WagEntityResult } from "./wag.ts";
+export { verifyWag, wagEntity, wagToken, wagExchange, type WagToken, type WagTokenOptions, type WagExchange, type WagOptions, type WagResult, type WagError, type WagClaims, type WagEntityResult } from "./wag.ts";

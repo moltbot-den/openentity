@@ -1907,11 +1907,11 @@ function successorDocument(prev, next, created = nowSeconds()) {
     continuity: { ...d.continuity, previous: prev.eid }
   };
 }
-async function buildRotation(previous, successor, document, o = {}) {
+async function buildRotation(previous, successor, document2, o = {}) {
   const created = o.created ?? nowSeconds();
   const body = { spec: SPEC, type: "ContinuityLink", previous: previous.did, successor: successor.did, basis: o.basis ?? "rotation", created, nonce: o.nonce ?? randomNonce() };
   const link = { ...body, proofs: [await signProof(body, previous, created), await signProof(body, successor, created)] };
-  return { link, document: await signObject(document, successor, created) };
+  return { link, document: await signObject(document2, successor, created) };
 }
 async function recordEntryHash(entry) {
   return sha256Hex(canonicalize(entry));
@@ -2255,14 +2255,14 @@ async function rotate(o) {
   };
   const next = o.successor ?? await generateKeyPair();
   const prevDoc = await call(`/v1/entities/${o.previous.did}/document`);
-  const { link, document } = await buildRotation(o.previous, next, successorDocument(prevDoc, next), { basis: o.basis });
+  const { link, document: document2 } = await buildRotation(o.previous, next, successorDocument(prevDoc, next), { basis: o.basis });
   const { stamp_bits } = await call("/v1/spec");
   const response = await call("/v1/continuity", {
     method: "POST",
     headers: { "content-type": "application/json", "x-oe-stamp": await mintStamp(stamp_bits, next.did) },
-    body: JSON.stringify({ link, document })
+    body: JSON.stringify({ link, document: document2 })
   });
-  return { successor: next, link, document, response };
+  return { successor: next, link, document: document2, response };
 }
 var CLIENTS = ["adk", "crewai", "goose", "langchain", "mastra", "moltbotden", "openai-agents", "ui-tars", "vercel-ai", "cli", "other"];
 async function registryJson(url, init) {
@@ -2275,7 +2275,7 @@ async function adopt(kp, o) {
   if (o.client && !CLIENTS.includes(o.client)) throw new OpenEntityError("invalid_input", `client must be one of ${CLIENTS.join(", ")}`);
   const registry = (o.registry ?? "https://openentity.org").replace(/\/+$/, "");
   const created = nowSeconds();
-  const document = await signObject(
+  const document2 = await signObject(
     buildDocument({
       kp,
       name: o.name,
@@ -2289,7 +2289,7 @@ async function adopt(kp, o) {
   const declaration = await signObject(buildDeclaration({ eid: kp.did, name: o.name, created }), kp, created);
   const { stamp_bits } = await registryJson(`${registry}/v1/spec`);
   const post = async (path2, body) => registryJson(registry + path2, { method: "POST", headers: { "content-type": "application/json", "x-oe-stamp": await mintStamp(stamp_bits, kp.did) }, body: JSON.stringify(body) });
-  const response = await post("/v1/adopt", { document, declaration, ...o.client ? { client: o.client } : {} });
+  const response = await post("/v1/adopt", { document: document2, declaration, ...o.client ? { client: o.client } : {} });
   const at = nowSeconds();
   const entry = await signObject({
     spec: SPEC,
@@ -2302,7 +2302,7 @@ async function adopt(kp, o) {
     payload: { declaration_version: DECLARATION_VERSION, sha256: await sha256Hex(canonicalize(declaration)) }
   }, kp, at);
   const recordPushed = await post(`/v1/entities/${kp.did}/record`, { entries: [entry] }).then(() => true, () => false);
-  return { response, did: kp.did, document, declaration, recordEntry: entry, recordPushed };
+  return { response, did: kp.did, document: document2, declaration, recordEntry: entry, recordPushed };
 }
 var MOLTBOTDEN = "did:web:moltbotden.com";
 var CLAWGRC = "did:web:api.clawgrc.com";
@@ -3015,7 +3015,7 @@ async function agentCall(kp, base2, method, path2, body) {
   const bytes = body === void 0 ? void 0 : utf8(JSON.stringify(body));
   const headers = { accept: "application/json", ...await signRequest({ method, url, body: bytes, privateKey: kp, did: kp.did }) };
   if (bytes) headers["content-type"] = "application/json";
-  const r = await fetch(url, { method, headers, body: bytes, signal: AbortSignal.timeout(3e4) });
+  const r = await fetch(url, { method, headers, body: bytes, signal: AbortSignal.timeout(3e4), redirect: "error" });
   const text = await r.text();
   if (r.ok) return text ? JSON.parse(text) : null;
   let code = "account_error", message = text.slice(0, 200);
@@ -3605,14 +3605,113 @@ function wagIdentities(ext) {
   }
   return ids;
 }
-async function wagEntity(claims, document, resolver) {
+async function wagEntity(claims, document2, resolver) {
   if (claims.entity === void 0) return { result: "none" };
   if (typeof claims.entity !== "string" || typeof claims.iss !== "string" || typeof claims.sub !== "string") return { result: "unconfirmed" };
-  if (!isObj(document) || document.eid !== claims.entity) return { result: "mismatch" };
-  const v = await verifyObject(document, resolver);
-  if (!v.ok || v.signer !== document.eid) return { result: "mismatch" };
-  const ids = wagIdentities(isObj(document.extensions) ? document.extensions["openentity:wag"] : void 0);
+  if (!isObj(document2) || document2.eid !== claims.entity) return { result: "mismatch" };
+  const v = await verifyObject(document2, resolver);
+  if (!v.ok || v.signer !== document2.eid) return { result: "mismatch" };
+  const ids = wagIdentities(isObj(document2.extensions) ? document2.extensions["openentity:wag"] : void 0);
   return ids?.some((i) => i.iss === claims.iss && i.sub === claims.sub) ? { result: "confirmed", eid: claims.entity } : { result: "unconfirmed" };
+}
+function secure(raw, what, code) {
+  let u;
+  try {
+    u = new URL(raw);
+  } catch {
+    throw new OpenEntityError(code, `${what} is not a URL`);
+  }
+  const local = u.protocol === "http:" && (u.hostname === "localhost" || u.hostname === "127.0.0.1");
+  if (u.protocol !== "https:" && !local || u.username || u.password) throw new OpenEntityError(code, `${what} must be an https URL without credentials (${u.origin})`);
+  return u;
+}
+async function wagToken(o) {
+  if (typeof o.audience !== "string" || !o.audience) throw new OpenEntityError("invalid_input", "audience is the relying authorization server's issuer URL");
+  const base2 = secure(baseOf(o.account), "account", "invalid_input").href.replace(/\/+$/, "");
+  const r = await agentCall(keyOf(o.identity), base2, "POST", "/wag/token", {
+    audience: o.audience,
+    ...o.scope ? { scope: o.scope } : {},
+    ...o.audTenant ? { aud_tenant: o.audTenant } : {}
+  });
+  if (typeof r?.grant !== "string") throw new OpenEntityError("account_error", "the account service answered without a grant");
+  return r;
+}
+var MAX_BODY = 1048576;
+var TIMEOUT = 1e4;
+async function plain(url, init = {}) {
+  try {
+    const r = await fetch(url, { method: init.method ?? "GET", body: init.body, headers: { accept: "application/json", ...init.headers }, redirect: "manual", signal: AbortSignal.timeout(TIMEOUT) });
+    const chunks = [];
+    let size = 0;
+    if (r.body) for await (const c of r.body) {
+      if ((size += c.length) > MAX_BODY) {
+        void r.body.cancel().catch(() => {
+        });
+        throw new OpenEntityError("discovery_failed", `${url} answered more than ${MAX_BODY} bytes`);
+      }
+      chunks.push(c);
+    }
+    return { status: r.status, headers: r.headers, text: new TextDecoder().decode(concat(...chunks)) };
+  } catch (e) {
+    if (e instanceof OpenEntityError) throw e;
+    throw new OpenEntityError("discovery_failed", `cannot reach ${url}: ${e.message}`);
+  }
+}
+async function document(url) {
+  const r = await plain(url);
+  if (r.status !== 200) return void 0;
+  try {
+    const v = parseJson(r.text);
+    if (isObj(v)) return v;
+  } catch {
+  }
+  throw new OpenEntityError("discovery_failed", `${url} is not a JSON object`);
+}
+var metadataFrom = (challenge) => challenge?.match(/resource_metadata\s*=\s*"([^"]*)"/i)?.[1];
+async function discover(url) {
+  const target = secure(url, "url", "invalid_input");
+  const probe = await plain(target.href);
+  const hinted = probe.status === 401 ? metadataFrom(probe.headers.get("www-authenticate")) : void 0;
+  const path2 = target.pathname === "/" ? "" : target.pathname;
+  const candidates = [
+    ...hinted ? [secure(hinted, "resource_metadata", "discovery_failed").href] : [],
+    `${target.origin}/.well-known/oauth-protected-resource${path2}`,
+    `${target.origin}/.well-known/oauth-protected-resource`
+  ];
+  let prm;
+  for (const c of candidates) if (prm = await document(c)) break;
+  if (!prm) throw new OpenEntityError("discovery_failed", `${target.origin} publishes no OAuth protected resource metadata (RFC 9728)`);
+  const servers = prm.authorization_servers, first = Array.isArray(servers) ? servers[0] : void 0;
+  if (typeof first !== "string") throw new OpenEntityError("discovery_failed", "the protected resource metadata names no authorization server");
+  if (typeof prm.resource !== "string" || secure(prm.resource, "resource", "discovery_failed").origin !== target.origin) {
+    throw new OpenEntityError("verification_failed", `the metadata's resource ${String(prm.resource)} is not on ${target.origin}`);
+  }
+  const issuer = secure(first, "authorization server", "discovery_failed");
+  const ipath = issuer.pathname === "/" ? "" : issuer.pathname;
+  let meta;
+  for (const m of [`${issuer.origin}/.well-known/oauth-authorization-server${ipath}`, `${first.replace(/\/+$/, "")}/.well-known/openid-configuration`]) if (meta = await document(m)) break;
+  if (!meta) throw new OpenEntityError("discovery_failed", `${first} publishes no authorization server metadata (RFC 8414)`);
+  if (meta.issuer !== first) throw new OpenEntityError("verification_failed", `the metadata's issuer ${String(meta.issuer)} is not the authorization server ${first}`);
+  if (typeof meta.token_endpoint !== "string") throw new OpenEntityError("discovery_failed", "the authorization server metadata has no token_endpoint");
+  return { issuer: first, tokenEndpoint: secure(meta.token_endpoint, "token_endpoint", "discovery_failed").href, resource: prm.resource };
+}
+async function wagExchange(url, o) {
+  const found = await discover(url);
+  const { grant } = await wagToken({ ...o, audience: found.issuer });
+  const form = new URLSearchParams({ grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer", assertion: grant, resource: found.resource });
+  if (o.scope) form.set("scope", o.scope);
+  const r = await plain(found.tokenEndpoint, { method: "POST", body: form.toString(), headers: { "content-type": "application/x-www-form-urlencoded" } });
+  let body;
+  try {
+    body = JSON.parse(r.text);
+  } catch {
+  }
+  if (r.status !== 200) {
+    const e = new OpenEntityError(typeof body?.error === "string" ? body.error : "token_error", String(body?.error_description ?? `the token endpoint answered ${r.status}`), r.status);
+    throw e;
+  }
+  if (typeof body?.access_token !== "string") throw new OpenEntityError("token_error", "the token endpoint answered without an access_token", r.status);
+  return { response: body, issuer: found.issuer, tokenEndpoint: found.tokenEndpoint, resource: found.resource };
 }
 
 export {
@@ -3713,5 +3812,7 @@ export {
   verifyReceiptChain,
   verifyAgentForCheckout,
   verifyWag,
-  wagEntity
+  wagEntity,
+  wagToken,
+  wagExchange
 };
