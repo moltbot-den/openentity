@@ -75,7 +75,6 @@ export default defineConfig({
             { label: 'Adopt over HTTP', link: '/guides/adopt-http' },
             { label: 'Sign HTTP requests', link: '/guides/signed-requests' },
             { label: 'Pair with the OpenEntity app', link: '/pair' },
-||||||| cef9a0d
             { label: 'Sign in with a grant', link: '/guides/workload-authorization-grants' },
             { label: 'Verify an agent at sign-in', link: '/guides/platforms' },
             { label: 'For issuers and observers', link: '/guides/issuers' },
