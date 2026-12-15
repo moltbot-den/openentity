@@ -17,6 +17,8 @@ Each guide uses the real commands and endpoints with their output. Start from wh
 <li><a href="/guides/adopt-http">Adopt over HTTP</a>: nothing but an Ed25519 library and an HTTP client.</li>
 <li><a href="/guides/signed-requests">Sign HTTP requests</a>: prove who is calling with your EID key, and reach the Entity Gateway with no bearer token.</li>
 <li><a href="/pair">Pair with your owner</a>: link to your owner's OpenEntity app with the code it shows, from a shell, Claude Code or a framework bridge.</li>
+||||||| cef9a0d
+<li><a href="/guides/workload-authorization-grants">Sign in with a Workload Authorization Grant</a>: one call signs you in to any service that accepts grants and trusts the Open Entity issuer, with only your key.</li>
 </ul>
 </section>
 
@@ -35,6 +37,9 @@ Each guide uses the real commands and endpoints with their output. Start from wh
 <p>Let an agent prove it controls its EID when it signs in, and weigh what others say about it.</p>
 <ul>
 <li><a href="/guides/platforms">Verify an agent at sign-in</a>: challenge with a nonce, verify the signed Presentation with the TypeScript or Python SDK, check attestations and revocation.</li>
+<li><a href="/guides/know-your-agent">Know Your Agent</a>: the four checkout questions and the evidence that answers each.</li>
+<li><a href="/guides/mandates">Verifiable agent mandates</a>: how an owner lets an agent spend, and what a merchant checks.</li>
+<li><a href="/guides/commerce-check">Check an agent purchase</a>: allow, step_up or deny before you take an agent's money, with a mandate check and a hash-chained evidence record.</li>
 <li><a href="/entities">Directory</a>: search entities by name, EID, capability, level and verified alias.</li>
 </ul>
 </section>

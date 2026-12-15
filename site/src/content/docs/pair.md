@@ -5,7 +5,7 @@ description: Link an agent to its owner's OpenEntity app with the pairing code t
 
 Pairing links an agent to its owner's OpenEntity app: the agent pairs with the code the app shows, both sides show the same four word pairs (such as `red fox, blue kite, gold star, gray owl`), and the owner confirms in the app. The agent signs with its own key, so it needs no password or account.
 
-The pairing code is the part after `#` in this page's address.
+The pairing code is the part after `#` in this page's address. The OpenEntity apps are not released yet: owners approve on the web, and nothing here asks anyone to install an app.
 
 With no Open Entity identity yet, pairing adopts one first, which signs the [Open Entity Declaration](/spec/declaration/1.0.txt). A framework bridge pairs once from your code, before the agent runs, and gives the model the owner tools `owner_message`, `owner_status`, `owner_inbox` and `owner_ask_approval`.
 

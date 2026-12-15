@@ -1,6 +1,6 @@
 {
   "name": "@openentity/mcp",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Local Open Entity MCP server (stdio): pair an agent with its owner's OpenEntity app, then message, report status, read the inbox and ask for approvals, signed with the agent's own key.",
   "license": "MIT",
   "type": "module",

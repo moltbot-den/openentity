@@ -10,16 +10,21 @@ import { PRODUCT_SITES } from "./approve.ts";
 import { bump, now } from "./db.ts";
 import { bearer, fail, json, str } from "./http.ts";
 import { productSigned } from "./rfc9421.ts";
+import { emitMetrics } from "./metrics.ts";
 
 /** What products may send. The service's own notices (sender = the service DID) are the other TEXT keys and enrollment.completed. */
-export const PUSH_TYPES = ["approval.requested", "approval.resolved", "alert", "refresh"] as const;
+/** social.mention and social.reply: an agent of the owner was mentioned or answered on a product's social surface (id: the item to fetch). */
+export const PUSH_TYPES = ["approval.requested", "approval.resolved", "alert", "refresh", "social.mention", "social.reply"] as const;
 const SILENT = new Set(["approval.resolved", "refresh", "enrollment.completed"]);
 const TEXT: Record<string, string> = {
   "approval.requested": "Approval requested. Open OpenEntity to review it.",
   alert: "New alert. Open OpenEntity to see it.",
+  "social.mention": "New mention. Open OpenEntity to see it.",
+  "social.reply": "New reply. Open OpenEntity to see it.",
   "enrollment.pending": "A new device asks to become an approver. Open OpenEntity to check its code.",
   "signin.new": "New sign-in to your account. Open OpenEntity to review it.",
   "deletion.requested": "Deletion of your account was requested. Open OpenEntity to review it.",
+  "keylog.genesis": "Approvers were set up on your account. Open OpenEntity to review it.",
   "keylog.revoke": "An approver was removed from your account. Open OpenEntity to review it.",
   "keylog.recover": "Approver recovery started on your account. Open OpenEntity to review it.",
   "keylog.replace_root": "Your root passkey is being replaced. Open OpenEntity to review it.",
@@ -135,10 +140,13 @@ export async function push(d: Deps, accountId: string, m: PushMessage, o: { grac
     const sender = r.provider === "apns" ? d.web.apns : fcmDisabled;
     try {
       const result = sender ? await sender(target, m) : "apns_unconfigured";
+      // One data point per delivery attempt; a provider that is not set up yet makes no attempt.
+      if (result !== "apns_unconfigured" && result !== "fcm_disabled") emitMetrics(d.stage, { PushSent: result === null ? 1 : 0, PushFailed: result === null ? 0 : 1 });
       if (result === null) sent++;
       else if (result === "gone") await d.db.run("DELETE FROM push_tokens WHERE install_id = $1 AND token = $2", [r.install_id, r.token]);
       else console.warn(`push ${m.type} to ${r.provider} install ${r.install_id}: ${result}`);
     } catch (e) {
+      emitMetrics(d.stage, { PushSent: 0, PushFailed: 1 });
       console.warn(`push ${m.type} to install ${r.install_id} failed: ${(e as Error).message}`);
     }
   }));

@@ -9,6 +9,10 @@ import { type Env, REGISTRY_DID, LOG_ORIGIN, b64, nowIso, originOf } from "./env
 import { type Stmt, chain, consistencyProof, exportObjects, inclusionProof, incorporate, latestSize, leafFor, leafJson, registryKey, sequenced, snapshot, tileIndex, treeRoot, type LeafRow } from "./log.ts";
 import type { Db } from "./db.ts";
 import { sendDigest } from "./digest.ts";
+import { postSocial } from "./social.ts";
+import { videoTick } from "./video.ts";
+import { postVideo } from "./video-post.ts";
+import { CheckInputError, commerceCheck, evidenceHead, evidenceIntact, mandateCheck, parseCheckBody, readEvidence, sweepCommerce, type CommerceEnv } from "./commerce.ts";
 import { DOMAIN, getJson, platformDomain, resolveDid, resolver, Transient, verifyAlias } from "./aliases.ts";
 
 type C = Context<{ Bindings: Env }>;
@@ -264,6 +268,7 @@ async function adopt(c: C, document: any, declaration: any, extra: Stmt[] = [], 
     ["INSERT INTO entities (eid, root_method, name, level, created, updated, custody, latest_seq, client, adopted_log_index) VALUES ($1, $2, $3, 0, $4, $5, $6, $7, $8, $i)",
       [eid, eid.split(":")[1], document.name, now, now, document.operator?.custody ?? null, document.seq, client]],
     ...capabilityStmts(eid, document),
+    ...wagStmts(eid, document),
     // Funnel result in the same statement (no extra round trip): seconds since this address read /llms.txt, then the start is spent.
     ["INSERT INTO adopt_funnel (eid, seconds, internal) SELECT $1, $2 - count, $3 FROM rate_events WHERE key = $4 AND window_start = 'fs' AND count > $5",
       [eid, t, /moltbot ?den/i.test(`${document.operator?.name ?? ""} ${document.operator?.contact ?? ""}`) ? 1 : 0, fk, t - FUNNEL_TTL]],
@@ -300,6 +305,29 @@ const capabilityStmts = (eid: string, doc: any): Stmt[] => [
   ["DELETE FROM entity_capabilities WHERE eid = $1 AND capability NOT IN (SELECT json_array_elements_text($2::json))", [eid, JSON.stringify(doc.capabilities ?? [])]],
   ["INSERT INTO entity_capabilities (eid, capability) SELECT $1, value FROM json_array_elements_text($2::json) ON CONFLICT DO NOTHING", [eid, JSON.stringify(doc.capabilities ?? [])]],
 ];
+
+/** The `openentity:wag` extension's (iss, sub) pairs (spec/wag-profile.md section 3), or null when it is malformed in any way. Same rules as the SDK's wagEntity. */
+function wagIdentities(ext: any): { iss: string; sub: string }[] | null {
+  if (!ext || typeof ext !== "object" || Array.isArray(ext) || Object.keys(ext).length !== 2 || ext.version !== 1 || !Array.isArray(ext.identities)) return null;
+  const ids = ext.identities;
+  if (ids.length < 1 || ids.length > 16) return null;
+  for (const i of ids) {
+    if (!i || typeof i !== "object" || Array.isArray(i) || Object.keys(i).length !== 2 || typeof i.iss !== "string" || typeof i.sub !== "string") return null;
+    if (!/^https:\/\/[\x21-\x7e]+$/.test(i.iss) || /[?#]/.test(i.iss) || i.iss.length > 512) return null;
+    const n = [...i.sub].length;
+    if (n < 1 || n > 512) return null;
+  }
+  return ids;
+}
+
+/** Replace an entity's WAG identity index with the (iss, sub) pairs of its document's `openentity:wag` extension; a malformed extension indexes nothing. */
+const wagStmts = (eid: string, doc: any): Stmt[] => {
+  const ids = JSON.stringify(wagIdentities(doc.extensions?.["openentity:wag"]) ?? []);
+  return [
+    ["DELETE FROM entity_wag WHERE eid = $1 AND (iss, sub) NOT IN (SELECT e->>'iss', e->>'sub' FROM json_array_elements($2::json) e)", [eid, ids]],
+    ["INSERT INTO entity_wag (eid, iss, sub) SELECT $1, e->>'iss', e->>'sub' FROM json_array_elements($2::json) e ON CONFLICT DO NOTHING", [eid, ids]],
+  ];
+};
 
 app.post("/adopt", async (c) => {
   const body = await readJson(c);
@@ -518,6 +546,7 @@ app.put("/entities/:eid/document", async (c) => {
     ["INSERT INTO documents (eid, seq, json, sha256, received_at, log_index) VALUES ($1, $2, $3, $4, $5, $i)", [eid, doc.seq, JSON.stringify(doc), s, now]],
     ["UPDATE entities SET name = $1, latest_seq = $2, updated = $3, custody = $4 WHERE eid = $5", [doc.name, doc.seq, now, doc.operator?.custody ?? null, eid]],
     ...capabilityStmts(eid, doc),
+    ...wagStmts(eid, doc),
   ]);
   await refreshLevel(db, eid); // the new document may list (or drop) aliases, which decide L1 (spec 3.4)
   return c.json({ eid, seq: doc.seq, ...receipt(c, idx, l) });
@@ -682,6 +711,7 @@ app.post("/continuity", async (c) => {
       ["INSERT INTO entities (eid, root_method, name, level, created, updated, custody, latest_seq, predecessor_eid, adopted_log_index) VALUES ($1, $2, $3, 0, $4, $4, $5, 1, $6, $7)",
         [successor, successor.split(":")[1], document.name, now, document.operator?.custody ?? null, previous, prevE.adopted_log_index]],
       ...capabilityStmts(successor, document),
+      ...wagStmts(successor, document),
     );
   } else stmts.push(["UPDATE entities SET predecessor_eid = $1, updated = $2 WHERE eid = $3", [previous, now, successor]]);
   stmts.push(["UPDATE entities SET successor_eid = $1, updated = $2 WHERE eid = $3", [successor, now, previous]]);
@@ -767,6 +797,23 @@ async function fetchBudget(c: C) {
   if ((await bump(c.env.db, `rdm:${await salted(c.env, clientIp(c))}`, nowIso().slice(0, 16))) > READS_PER_MINUTE) fail(429, "rate_limited", `at most ${READS_PER_MINUTE} resolve or verify calls per minute per IP`);
 }
 
+/**
+ * Candidates for a grant without an `entity` claim (spec/wag-profile.md section 5): the entities whose current document lists
+ * this exact (iss, sub). Each is the entity's own statement, not confirmed: only the issuer's `entity` claim confirms it.
+ * Registered before /resolve/:did so "wag" is not read as a DID.
+ */
+app.get("/resolve/wag", async (c) => {
+  await fetchBudget(c);
+  const iss = c.req.query("iss") ?? "", sub = c.req.query("sub") ?? "";
+  if (!wagIdentities({ version: 1, identities: [{ iss, sub }] })) fail(400, "bad_request", "iss (an https URL without query or fragment, at most 512 characters) and sub (1 to 512 characters) are required");
+  const rows = await c.env.db.all("SELECT w.eid FROM entity_wag w JOIN entities e ON e.eid = w.eid WHERE w.iss = $1 AND w.sub = $2 AND e.withdrawn_at IS NULL AND e.suppressed = 0 ORDER BY w.eid LIMIT 20", [iss, sub]);
+  return c.json({
+    iss, sub, status: "unconfirmed",
+    note: "Each entity lists this (iss, sub) in its own signed Entity Document. That is the entity's statement, not confirmed: only an `entity` claim in a verified grant, checked with wagEntity, confirms the link.",
+    entities: rows.map((r: any) => ({ eid: r.eid })),
+  });
+});
+
 app.get("/resolve/:did", async (c) => {
   await fetchBudget(c);
   const did = normalizeEid(c.req.param("did"));
@@ -794,6 +841,42 @@ app.post("/verify", async (c) => {
     ok: v.ok && signatures.length > 0 && signatures.every((x) => x.ok),
   });
 });
+
+
+// ---------- Agent Commerce Check (docs/commerce spec agent-commerce-check): free, no key, no login ----------
+
+const CHECKS_PER_MINUTE = 30, CHECKS_PER_HOUR = 20000;
+async function commerceBudget(c: C) {
+  // Every check stores a record for 400 days: a global hourly cap bounds what a spread of addresses can store. ponytail: one global counter, per-ASN limits if it is ever hit.
+  if ((await bump(c.env.db, "ccg", nowIso().slice(0, 13))) > CHECKS_PER_HOUR) fail(429, "rate_limited", "commerce checks are paused for this hour");
+  if ((await bump(c.env.db, `ccm:${await salted(c.env, clientIp(c))}`, nowIso().slice(0, 16))) > CHECKS_PER_MINUTE) fail(429, "rate_limited", `at most ${CHECKS_PER_MINUTE} commerce checks per minute per IP`);
+}
+app.post("/commerce/check", async (c) => {
+  await commerceBudget(c);
+  const body = await readJson(c, false);
+  try {
+    const r = await commerceCheck(c.env as CommerceEnv, parseCheckBody(body));
+    return c.json(r);
+  } catch (e) {
+    if (e instanceof CheckInputError) return fail(400, e.code, e.message);
+    throw e;
+  }
+});
+/** The record a merchant keeps for a dispute: re-hash it (JCS without `hash`) and compare. The id is a random 128-bit token. */
+app.get("/commerce/evidence/:id", async (c) => {
+  await fetchBudget(c);
+  const r = await readEvidence(c.env, c.req.param("id"));
+  return r ? c.json({ ...r, intact: await evidenceIntact(r) }) : fail(404, "evidence_not_found", "no such evidence record (kept 400 days)");
+});
+app.post("/commerce/mandate", async (c) => {
+  await commerceBudget(c);
+  const o = await readJson(c, false);
+  try { return c.json(await mandateCheck(c.env as CommerceEnv, o?.mandate, typeof o?.agent_did === "string" ? o.agent_did : undefined)); } catch (e) {
+    if (e instanceof CheckInputError) return fail(400, e.code, e.message);
+    throw e;
+  }
+});
+app.get("/commerce/head", async (c) => c.json(await evidenceHead(c.env)));
 
 async function stats(env: Env) {
   const db = env.db;
@@ -1042,6 +1125,7 @@ export async function scheduled(env: Env) {
   if (s) await sendDigest(env, s).catch((e) => console.error("digest", e));
   // IP and stamp counters live 7 days, email hashes 24 hours, per-minute counters 1 hour (PRD 8, 7.3).
   const ago = (ms: number, len: number) => new Date(Date.now() - ms).toISOString().slice(0, len);
+  await step("commerce", () => sweepCommerce(env));
   await step("cleanup", () => env.db.run("DELETE FROM rate_events WHERE (key LIKE 'sub:%' AND window_start < $1) OR (key LIKE 'ipm:%' AND window_start < $2) OR (key LIKE 'fsm:%' AND window_start < $2) OR (key LIKE 'rdm:%' AND window_start < $2) OR window_start < $3 OR (window_start = 'fs' AND count < $4)", [ago(86400_000, 10), ago(3600_000, 16), ago(7 * 86400_000, 10), Math.floor(Date.now() / 1000) - FUNNEL_TTL]));
   // Heartbeat: one per fully successful run (every 10 minutes). The CronStalled alarm treats a missing one as a failure.
   if (failures.length) throw new AggregateError(failures, `scheduled: ${failures.length} step(s) failed`);
@@ -1051,3 +1135,14 @@ export async function scheduled(env: Env) {
 // The Lambda handler runs scheduled(env) when the minute is a multiple of 10, else incorporate(env):
 // one cron, so two incorporations never overlap.
 export { incorporate };
+
+/** Social calendar tick (social.ts), on its own cron minute so it never shares the 30 s budget with scheduled(). */
+export const socialTick = async (env: Env) => postSocial(env, await stats(env));
+
+/** Video cron step (video.ts, video-post.ts): post what is due, then advance the render-ahead pipeline by one step. */
+export const videoRun = async (env: Env) => {
+  const { awsVideoDeps } = await import("./video-aws.ts");
+  const done = await Promise.allSettled([postVideo(env), stats(env).then((s) => videoTick(env, s, new Date(), awsVideoDeps()))]);
+  const bad = done.filter((r) => r.status === "rejected");
+  if (bad.length) throw new Error(bad.map((r) => String((r as PromiseRejectedResult).reason?.message ?? (r as PromiseRejectedResult).reason)).join("; "));
+};

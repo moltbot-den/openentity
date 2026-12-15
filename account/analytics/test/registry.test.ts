@@ -15,11 +15,12 @@ describe("RegistryMonitoring", () => {
   it("alarms on edge 5xx over 1% for 5 minutes, p95 over 800 ms, Lambda errors and every probe target, all to one topic", () => {
     const tpl = build();
     tpl.hasResourceProperties("AWS::CloudWatch::Alarm", { Namespace: "AWS/CloudFront", MetricName: "5xxErrorRate", Threshold: 1, EvaluationPeriods: 5 });
-    tpl.hasResourceProperties("AWS::CloudWatch::Alarm", { MetricName: "Duration", ExtendedStatistic: "p95", Threshold: 800 });
+    tpl.hasResourceProperties("AWS::CloudWatch::Alarm", { MetricName: "UrlRequestLatency", ExtendedStatistic: "p95", Threshold: 800 }); // HTTP only: the cron shares this Lambda
     tpl.hasResourceProperties("AWS::CloudWatch::Alarm", { Namespace: "OpenEntity/Uptime", MetricName: "Up", TreatMissingData: "breaching" });
     const alarms = Object.values(tpl.findResources("AWS::CloudWatch::Alarm")) as { Properties: { AlarmActions?: unknown[]; Namespace?: string } }[];
     expect(alarms.filter((a) => a.Properties.Namespace === "OpenEntity/Uptime")).toHaveLength(3);
     for (const a of alarms) expect(a.Properties.AlarmActions).toHaveLength(1);
+    expect(alarms.length).toBeGreaterThan(25); // registry alarms plus every PLAN 13.3 signal alarm
   });
   it("runs the probe every 5 minutes and creates no Synthetics canary", () => {
     const tpl = build();

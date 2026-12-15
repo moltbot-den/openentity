@@ -28,6 +28,9 @@ import {
 } from "aws-cdk-lib";
 import type { Construct } from "constructs";
 import { AnalyticsForwarder } from "../../account/analytics/forwarder/construct.ts";
+import { AccountServiceMonitoring } from "../../account/analytics/monitoring/aws.ts";
+import { paramNames } from "../../account/src/params.ts";
+import { ALERT_EMAIL } from "./stack.ts";
 
 export type AccountStage = "staging" | "production";
 export const ACCOUNT_HOST: Record<AccountStage, string> = { production: "account.openentity.org", staging: "staging.account.openentity.org" };
@@ -48,6 +51,7 @@ export interface AccountProps extends StackProps { stage: AccountStage }
 
 export class OpenEntityAccountStack extends Stack {
   readonly appReviewAlarm: cloudwatch.Alarm;
+  readonly monitoring: AccountServiceMonitoring;
 
   constructor(scope: Construct, id: string, props: AccountProps) {
     super(scope, id, props);
@@ -142,7 +146,6 @@ export class OpenEntityAccountStack extends Stack {
         WS_HOST: wsHost,
         ORIGIN_VERIFY: originVerify,
         PARAM_PATH,
-        PARAM_SUFFIX: suffix,
         DB_CLUSTER_ARN: db.clusterArn,
         DB_SECRET_ARN: db.secret!.secretArn,
         DB_NAME: "account",
@@ -152,8 +155,8 @@ export class OpenEntityAccountStack extends Stack {
         DATA_KEY_ID: dataKey.keyArn,
         EVENTS_QUEUE_URL: events.queueUrl,
         ATTACHMENTS_BUCKET: attachments.bucketName,
-        // Production sign-in stays closed until device binding and the Day 6 review gate (PLAN 3.6); staging is open.
-        SIGNIN_OPEN: prod ? "0" : "1",
+        // Open on both stages: device binding (#169) and the review gate re-verify (2026-11-14) are done. "0" closes sign-in again.
+        SIGNIN_OPEN: "1",
         NODE_OPTIONS: "--enable-source-maps",
       },
     });
@@ -166,8 +169,8 @@ export class OpenEntityAccountStack extends Stack {
     attachments.grantPut(fn, "uploads/*");
     attachments.grantRead(fn, "uploads/*");
     attachments.grantDelete(fn, "uploads/*"); // an unlinked agent's attachments
-    // Its own parameters only: never /openentity/app (the registry's keys), never the other stage's values.
-    fn.addToRolePolicy(new iam.PolicyStatement({ actions: ["ssm:GetParameters"], resources: [`arn:aws:ssm:${this.region}:${this.account}:parameter${PARAM_PATH}*`] }));
+    // Exactly its own parameters by name (params.ts): never /openentity/app (the registry's keys), never the other stage's values.
+    fn.addToRolePolicy(new iam.PolicyStatement({ actions: ["ssm:GetParameters"], resources: paramNames(stage).map((n) => `arn:aws:ssm:${this.region}:${this.account}:parameter${PARAM_PATH}${n}`) }));
     fn.addToRolePolicy(new iam.PolicyStatement({ effect: iam.Effect.DENY, actions: ["ssm:GetParameter*"], resources: [`arn:aws:ssm:${this.region}:${this.account}:parameter${PARAM_PATH}*_${other}`] }));
     fn.addToRolePolicy(new iam.PolicyStatement({
       actions: ["kms:Decrypt"], resources: [SSM_KEY_ARN], conditions: { StringEquals: { "kms:ViaService": `ssm.${this.region}.amazonaws.com` } },
@@ -201,6 +204,13 @@ export class OpenEntityAccountStack extends Stack {
         contentSecurityPolicy: { contentSecurityPolicy: ACCOUNT_CSP, override: false },
       },
     });
+    // The viewer's address for the per-address limits (http.ts ipOf): a function URL origin needs every viewer header
+    // but Host, and no origin request policy can add CloudFront-Viewer-Address to that set (allExcept takes no CloudFront
+    // headers; allViewerAndWhitelistCloudFront forwards Host). This sets its own header, overwriting any client value.
+    const viewerAddress = new cf.Function(this, "ViewerAddress", {
+      runtime: cf.FunctionRuntime.JS_2_0,
+      code: cf.FunctionCode.fromInline("function handler(event) { event.request.headers['x-oe-viewer-address'] = { value: event.viewer.ip }; return event.request; }"),
+    });
     const dist = new cf.Distribution(this, "Dist", {
       domainNames: [host],
       certificate: cert,
@@ -214,6 +224,7 @@ export class OpenEntityAccountStack extends Stack {
         cachePolicy: cf.CachePolicy.CACHING_DISABLED,
         // Every viewer header but Host (Authorization, cookies, the RFC 9421 headers, Apple's form posts): what a function URL needs.
         originRequestPolicy: cf.OriginRequestPolicy.ALL_VIEWER_EXCEPT_HOST_HEADER,
+        functionAssociations: [{ function: viewerAddress, eventType: cf.FunctionEventType.VIEWER_REQUEST }],
         responseHeadersPolicy: headers,
       },
     });
@@ -251,6 +262,20 @@ export class OpenEntityAccountStack extends Stack {
     const deployRole = iam.Role.fromRoleName(this, "DeployRole", DEPLOY_ROLE, { defaultPolicyName: `AccountCi${suffix}` });
     db.grantDataApiAccess(deployRole);
     deployRole.addToPrincipalPolicy(new iam.PolicyStatement({ actions: ["cloudformation:DescribeStacks"], resources: [this.stackId] }));
+
+    // ---- Alarms (the Monitoring lane's construct): errors and throttles on the app function and the forwarder, the app's
+    // p95 duration and error rate, 5xx at the edge, the forwarder's dead letters and App Review access left on. One topic;
+    // its relay Lambda mails the ops address through Customer.io, so no subscription waits for a confirmation click.
+    const edge5xx = new cloudwatch.Alarm(this, "Edge5xx", {
+      metric: dist.metric5xxErrorRate({ period: Duration.minutes(1) }), threshold: 1, evaluationPeriods: 5,
+      comparisonOperator: cloudwatch.ComparisonOperator.GREATER_THAN_OR_EQUAL_TO_THRESHOLD, treatMissingData: cloudwatch.TreatMissingData.NOT_BREACHING,
+      alarmDescription: `${host}: 5xx above 1% for 5 minutes at CloudFront`,
+    });
+    this.monitoring = new AccountServiceMonitoring(this, "Monitoring", {
+      alertEmail: ALERT_EMAIL, stage, ssmKeyArn: SSM_KEY_ARN,
+      functions: [fn, analytics.fn],
+      alarms: [analytics.dlqAlarm, this.appReviewAlarm, edge5xx],
+    });
 
     // ---- Outputs (infra/scripts/cloudflare-dns.ts, migrate-account.ts and the deploy workflow read these) ----
     const out = (k: string, v: string) => new CfnOutput(this, k, { value: v });

@@ -134,6 +134,15 @@ CREATE TABLE IF NOT EXISTS entity_capabilities (
 );
 CREATE INDEX IF NOT EXISTS entity_capabilities_by_capability ON entity_capabilities (capability);
 
+-- The (iss, sub) pairs listed in openentity:wag of each entity's latest Entity Document (spec/wag-profile.md section 3), for GET /resolve/wag.
+CREATE TABLE IF NOT EXISTS entity_wag (
+  eid TEXT NOT NULL,
+  iss TEXT NOT NULL,
+  sub TEXT NOT NULL,
+  PRIMARY KEY (eid, iss, sub)
+);
+CREATE INDEX IF NOT EXISTS entity_wag_by_identity ON entity_wag (iss, sub);
+
 -- Signed disputes (spec 10.5): against an entity, or one of its objects by SHA-256. Answered within 14 days.
 CREATE TABLE IF NOT EXISTS disputes (
   sha256 TEXT PRIMARY KEY,
@@ -198,3 +207,29 @@ CREATE INDEX IF NOT EXISTS documents_sha256 ON documents(sha256);
 CREATE INDEX IF NOT EXISTS declarations_sha256 ON declarations(sha256);
 CREATE INDEX IF NOT EXISTS record_entries_sha256 ON record_entries(sha256);
 CREATE INDEX IF NOT EXISTS continuity_links_sha256 ON continuity_links(sha256);
+
+-- Agent Commerce Check. Evidence is hash-chained (hash = sha256 of the JCS record without `hash`, which carries prev_hash) and deleted after 400 days.
+CREATE TABLE IF NOT EXISTS commerce_evidence (
+  seq BIGINT PRIMARY KEY, evidence_id TEXT NOT NULL UNIQUE, created_at TEXT NOT NULL, json TEXT NOT NULL, hash TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS commerce_evidence_created ON commerce_evidence(created_at);
+-- Single-use keys: request nonces and per-cart approvals (two days), and the last WebAuthn counter per approver key (kid:..., kept).
+CREATE TABLE IF NOT EXISTS commerce_used (
+  key TEXT PRIMARY KEY, n BIGINT NOT NULL, created_at TEXT NOT NULL
+);
+-- Owner key log entries as this registry first saw them: every key log delay runs from first_seen, never from the log's own clock.
+CREATE TABLE IF NOT EXISTS commerce_keylog (
+  owner TEXT NOT NULL, seq BIGINT NOT NULL, line_sha TEXT NOT NULL, first_seen BIGINT NOT NULL, PRIMARY KEY (owner, seq)
+);
+
+-- Social publisher (social.ts): one row per calendar entry per network, claimed before the send so nothing double posts.
+CREATE TABLE IF NOT EXISTS social_posts (
+  entry_id TEXT NOT NULL, platform TEXT NOT NULL, status TEXT NOT NULL, ref TEXT, error TEXT, at TEXT NOT NULL,
+  PRIMARY KEY (entry_id, platform)
+);
+
+-- Short-form video (video.ts): one row per day. The script is written and judged, voiced, and rendered ahead of its post time.
+CREATE TABLE IF NOT EXISTS social_videos (
+  day TEXT PRIMARY KEY, topic TEXT NOT NULL, status TEXT NOT NULL, script TEXT, render_id TEXT, bucket TEXT, url TEXT,
+  tries INTEGER NOT NULL DEFAULT 0, error TEXT, at TEXT NOT NULL
+);

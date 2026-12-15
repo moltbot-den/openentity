@@ -25,6 +25,12 @@ export interface InboxItem {
     [field: string]: unknown;
 }
 export type AgentState = "running" | "idle" | "blocked" | "error" | "done";
+/** @internal */
+export declare const keyOf: (s: Signer) => KeyPair;
+/** @internal */
+export declare const baseOf: (account?: string) => string;
+/** @internal One signed call to the Agent API (a redirect is an error: the signature headers go to the account service only). Errors carry the service's code, the HTTP status and, on 429, `retryAfter` seconds. */
+export declare function agentCall(kp: KeyPair, base: string, method: string, path: string, body?: unknown): Promise<any>;
 /**
  * Pair this agent with its owner (PLAN 8.1). `code` is the `OE-XXXX-XXXX` code the owner's app shows. Signs a Presentation
  * (audience = the account service DID, nonce = "pair:" + the code) into `POST /v1/pair`, checks that the service's match

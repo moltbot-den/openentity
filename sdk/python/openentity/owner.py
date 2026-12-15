@@ -21,6 +21,7 @@ _DAY = 86_400
 _WEEK = 7 * _DAY
 _MAX_TTL = 600
 _MAX_SAFE = 2**53 - 1
+_MAX_DEPTH = 64  # containers on one path, in an entry, a payload summary or clientDataJSON (all four SDKs)
 _N = 0xFFFFFFFF00000000FFFFFFFFFFFFFFFFBCE6FAADA7179E84F3B9CAC2FC632551
 _REQUEST_ID = re.compile(r"[A-Za-z0-9:._-]{1,128}")
 _HEX64 = re.compile(r"[0-9a-f]{64}")
@@ -62,19 +63,21 @@ def _b64u(s) -> bytes | None:
     return b if _b64u_encode(b) == s else None
 
 
-def _plain(v, ints: bool = True) -> str | None:
-    """Only integers within 2^53 (unless `ints` is False) and well-formed strings, so all four SDKs read an entry, a
-    summary or client data the same way."""
+def _plain(v, ints: bool = True, depth: int = 0) -> str | None:
+    """Only integers within 2^53 (unless `ints` is False), well-formed strings and at most 64 nested containers, so all four
+    SDKs read an entry, a summary or client data the same way."""
     if isinstance(v, bool) or v is None:
         return None
     if isinstance(v, (int, float)):
         return None if not ints or _int(v) else f"number {v} is not an integer within 2^53"
     if isinstance(v, str):
         return "string has a lone surrogate" if _SURROGATE.search(v) else None
+    if isinstance(v, (list, dict)) and depth >= _MAX_DEPTH:
+        return f"nested deeper than {_MAX_DEPTH} levels"
     if isinstance(v, list):
-        return next((e for x in v if (e := _plain(x, ints))), None)
+        return next((e for x in v if (e := _plain(x, ints, depth + 1))), None)
     if isinstance(v, dict):
-        return next((e for k, x in v.items() for e in (_plain(k, ints), _plain(x, ints)) if e), None)
+        return next((e for k, x in v.items() for e in (_plain(k, ints), _plain(x, ints, depth + 1)) if e), None)
     return f"not JSON: {type(v).__name__}"
 
 
@@ -107,7 +110,7 @@ def _der_to_raw(der: bytes) -> bytes | None:
         return None
     out, i = b"", 2
     for _ in range(2):
-        if der[i] != 0x02:
+        if i + 2 > len(der) or der[i] != 0x02:  # a truncated sequence is refused, never read past its end
             return None
         n = der[i + 1]
         v = der[i + 2:i + 2 + n]
@@ -143,8 +146,9 @@ def _check_signature(cred: dict, s: dict, digest: bytes, origins, rp_id: str, lo
         client = parse_json(client_raw.decode("utf-8"))
     except (ValueError, UnicodeDecodeError):
         raise _Fail("bad_webauthn", "clientDataJSON is not JSON")
-    if _plain(client, False):
-        raise _Fail("bad_webauthn", "clientDataJSON has a lone surrogate")
+    bad = _plain(client, False)
+    if bad:
+        raise _Fail("bad_webauthn", f"clientDataJSON: {bad}")
     if not isinstance(client, dict) or client.get("type") != "webauthn.get":
         raise _Fail("bad_webauthn", "clientDataJSON type must be webauthn.get")
     if client.get("challenge") != _b64u_encode(digest):
@@ -254,6 +258,36 @@ def verify_approval(approval, *, key_log: dict, verifier_did: str, owner_did: st
         return {"ok": True, "kid": cred["kid"], "counter": got}
     except _Fail as f:
         return {"ok": False, "error": f.code, "message": str(f)}
+
+
+def verify_quorum(approvals, *, key_log: dict, verifier_did: str, owner_did: str, request_id: str, payload_digest: str, m: int, of,
+                  now: int | None = None, origins=None, rp_id: str = RP_ID, counters: dict | None = None) -> dict:
+    """Verify the `approvals[]` bundle of an organisation-owned action: at least m approval/2.0 objects, each by a different
+    device in `of` (the kids the organisation's account service published), each approving this request_id and payload_digest
+    against the organisation's key log. Fails closed: one bad or duplicate approval refuses the bundle. Returns
+    {"ok": True, "kids", "counters"} (store the counters) or {"ok": False, "error", "message"}."""
+    def no(error, message):
+        return {"ok": False, "error": error, "message": message}
+    of = list(of) if isinstance(of, (list, tuple)) else None
+    if of is None or not isinstance(m, int) or isinstance(m, bool) or m < 1 or any(not isinstance(k, str) for k in of) or len(set(of)) != len(of) or m > len(of):
+        return no("bad_quorum", "m must be 1 or more and at most the number of distinct kids in of")
+    if not isinstance(approvals, list) or not approvals or len(approvals) > len(of):
+        return no("malformed", f"approvals must be 1 to {len(of)} approval/2.0 objects")
+    kids: list[str] = []
+    out: dict = {}
+    for a in approvals:
+        device = a.get("device_id") if isinstance(a, dict) and isinstance(a.get("device_id"), str) else ""
+        if device not in of:
+            return no("not_in_quorum" if device else "malformed", f"device {device or '?'} is not one of the quorum's approvers")
+        if device in kids:
+            return no("duplicate_device", f"device {device} approved twice")
+        r = verify_approval(a, key_log=key_log, verifier_did=verifier_did, owner_did=owner_did, request_id=request_id, payload_digest=payload_digest,
+                            now=now, decisions=("approve",), origins=origins, rp_id=rp_id, counter=(counters or {}).get(device, 0))
+        if not r["ok"]:
+            return r
+        kids.append(r["kid"])
+        out[r["kid"]] = r["counter"]
+    return {"ok": True, "kids": kids, "counters": out} if len(kids) >= m else no("quorum_not_met", f"{len(kids)} of {m} approvals")
 
 
 # ---- key log

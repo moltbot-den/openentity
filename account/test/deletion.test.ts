@@ -109,3 +109,49 @@ test("a deletion stopped after the log closed finishes with a fresh sign-in (a c
   expect((await call(app, "POST", "/v1/account/delete", undefined, bearer(fresh))).status).toBe(202);
   expect(events("owner.deleted").some((e) => e.body.data.owner_did === fresh.ownerDid)).toBe(true);
 });
+
+test("deletion removes the account's sessions and refresh token hashes, not only revokes them", async () => {
+  const o = await owner(d, { keyLog: false });
+  await call(app, "POST", "/v1/account/delete", undefined, bearer(o));
+  expect(await d.db.first("SELECT 1 FROM sessions WHERE account_id = $1", [o.accountId])).toBeNull();
+  expect(await d.db.first("SELECT 1 FROM refresh_tokens r JOIN sessions s ON s.id = r.session_id WHERE s.account_id = $1", [o.accountId])).toBeNull();
+});
+
+test("jobs drop sign-in rows a day after they expire, and rate counters a day old (minute and hour windows)", async () => {
+  const { runJobs } = await import("../src/jobs.ts");
+  const t = Math.floor(Date.now() / 1000), old = t - 2 * 86_400;
+  await d.db.run("INSERT INTO email_codes (id, email, code_mac, created_at, expires_at) VALUES ('eml_old', 'old@example.com', 'x', $1, $1), ('eml_new', 'new@example.com', 'x', $2, $3)", [old, t, t + 600]);
+  await d.db.run("INSERT INTO auth_nonces (hash, platform, flow, created_at, expires_at) VALUES ('h_old', 'ios', 'native', $1, $1)", [old]);
+  await d.db.run("INSERT INTO passkey_challenges (id, challenge, mode, created_at, expires_at) VALUES ('pkc_old', 'c', 'authenticate', $1, $1)", [old]);
+  const minute = Math.floor(t / 60), hour = Math.floor(t / 3600);
+  await d.db.run("INSERT INTO rate_events (key, window_start, count) VALUES ('ip:a', $1, 1), ('ip:a', $2, 1), ('attest:a', $3, 1), ('attest:a', $4, 1)",
+    [String(minute - 2000), String(minute), String(hour - 100), String(hour)]);
+  await runJobs(d);
+  expect((await d.db.all<{ id: string }>("SELECT id FROM email_codes WHERE id IN ('eml_old', 'eml_new')")).map((r) => r.id)).toEqual(["eml_new"]);
+  expect(await d.db.first("SELECT 1 FROM auth_nonces WHERE hash = 'h_old'")).toBeNull();
+  expect(await d.db.first("SELECT 1 FROM passkey_challenges WHERE id = 'pkc_old'")).toBeNull();
+  expect((await d.db.all<{ window_start: string }>("SELECT window_start FROM rate_events WHERE key IN ('ip:a', 'attest:a') ORDER BY window_start")).map((r) => r.window_start).sort())
+    .toEqual([String(minute), String(hour)].sort());
+});
+
+test("staging purges test owners older than a day with all their rows; production never does", async () => {
+  const { purgeTestAccounts } = await import("../src/deletion.ts");
+  const old = Math.floor(Date.now() / 1000) - 2 * 86_400;
+  const mk = async (email: string, age: number) => {
+    const o = await owner(d, { email });
+    await d.db.run("UPDATE accounts SET created_at = $2 WHERE id = $1", [o.accountId, age]);
+    await d.db.run("INSERT INTO methods (id, account_id, type, subject, email, created_at) VALUES ($1, $2, 'email', $3, $3, $4)", [`mth_${o.accountId.slice(5)}`, o.accountId, email, age]);
+    await d.db.run("INSERT INTO deletion_requests (id, account_id, requested_at, effective_at, state) VALUES ($1, $2, 1, 2, 'pending')", [`del_${o.accountId.slice(5)}`, o.accountId]);
+    return o;
+  };
+  const test1 = await mk("ass-e2e-1@test.openentity.org", old), young = await mk("ass-e2e-2@test.openentity.org", Math.floor(Date.now() / 1000)), real = await mk("person@example.com", old);
+  const prod = { ...d, stage: "production" as const };
+  expect(await purgeTestAccounts(prod)).toBe(0);
+  expect(await d.db.first("SELECT 1 FROM accounts WHERE id = $1", [test1.accountId])).not.toBeNull();
+  expect(await purgeTestAccounts(d)).toBe(1);
+  for (const [table, col, v] of [["accounts", "id", test1.accountId], ["methods", "account_id", test1.accountId], ["sessions", "account_id", test1.accountId], ["deletion_requests", "account_id", test1.accountId], ["keylog_entries", "owner_id", test1.ownerDid.split(":o:")[1]]] as const) {
+    expect(await d.db.first(`SELECT 1 FROM ${table} WHERE ${col} = $1`, [v]), table).toBeNull();
+  }
+  expect(await d.db.first("SELECT 1 FROM accounts WHERE id = $1", [young.accountId])).not.toBeNull(); // under a day
+  expect(await d.db.first("SELECT 1 FROM accounts WHERE id = $1", [real.accountId])).not.toBeNull(); // not a test address
+});

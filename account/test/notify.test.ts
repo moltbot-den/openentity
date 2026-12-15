@@ -54,6 +54,19 @@ test("APNs: approval.resolved and refresh are silent background pushes", async (
   }
 });
 
+test("APNs: social.mention and social.reply are visible pushes with fixed text and ids only", async () => {
+  const MBD = "did:web:moltbotden.com";
+  for (const [type, text] of [["social.mention", "New mention. Open OpenEntity to see it."], ["social.reply", "New reply. Open OpenEntity to see it."]]) {
+    expect(await send({ provider: "apns", token: "abc123", environment: "production" }, { sender: MBD, type, id: "pulse:0123abcd", collapseKey: "social:agent-1" })).toBeNull();
+    const { headers, body } = seen.at(-1)!;
+    expect(headers).toMatchObject({ "apns-push-type": "alert", "apns-collapse-id": "social:agent-1" });
+    expect(body).toEqual({
+      aps: { alert: { title: "Moltbot Den", body: text }, sound: "default", "interruption-level": "active", "thread-id": MBD },
+      oe: { product: MBD, type, id: "pulse:0123abcd" },
+    });
+  }
+});
+
 test("APNs: a dead token is gone, other failures are reasons, and the provider JWT is reused", async () => {
   const auth = String(seen.at(-1)!.headers.authorization);
   expect(await send({ provider: "apns", token: "dead", environment: "production" }, { sender: ASS, type: "alert", id: "a" })).toBe("gone");
@@ -117,6 +130,15 @@ test("POST /v1/notify: product-signed, ids only, to the owner's live installs; d
   expect(await d.db.first("SELECT 1 FROM push_tokens WHERE install_id = $1", [dead.install])).toBeNull();
 });
 
+test("POST /v1/notify accepts social.mention and social.reply", async () => {
+  const o = await owner(d);
+  await call(app, "PUT", `/v1/push-tokens/${o.install}`, { provider: "apns", token: "tok-social", environment: "production" }, auth(o));
+  for (const type of ["social.mention", "social.reply"]) {
+    expect((await notify({ owner_did: o.ownerDid, type, id: "pulse:9ab54240fc6843d68783bead030f4347", collapse_key: "social:agent-1" })).status).toBe(202);
+    expect(sent.at(-1)!.m).toMatchObject({ sender: GRC, type, id: "pulse:9ab54240fc6843d68783bead030f4347" });
+  }
+});
+
 test("guard: /v1/notify refuses unsigned, foreign and replayed calls, unknown owners, bad types, and more than 600 a minute", async () => {
   const o = await owner(d);
   expect([401, 403]).toContain((await app.request(`${ORIGIN}/v1/notify`, { method: "POST", body: JSON.stringify({ owner_did: o.ownerDid, type: "alert", id: "x" }) })).status); // unsigned
@@ -157,4 +179,15 @@ test("removing a push token stops product pushes at once", async () => {
   const before = sent.length;
   await notify({ owner_did: o.ownerDid, type: "alert", id: "a3" });
   expect(sent.length).toBe(before);
+});
+
+test("jobs drop a push token 8 days after its install's last session ended, even if the app never removed it", async () => {
+  const { runJobs } = await import("../src/jobs.ts");
+  const o = await owner(d);
+  await call(app, "PUT", `/v1/push-tokens/${o.install}`, { provider: "apns", token: "tok-stale", environment: "production" }, auth(o));
+  await runJobs(d);
+  expect(await d.db.first("SELECT 1 FROM push_tokens WHERE install_id = $1", [o.install])).not.toBeNull(); // live session
+  await d.db.run("UPDATE sessions SET revoked_at = $2 WHERE id = $1", [o.sid, Math.floor(Date.now() / 1000) - 9 * 86_400]);
+  await runJobs(d);
+  expect(await d.db.first("SELECT 1 FROM push_tokens WHERE install_id = $1", [o.install])).toBeNull();
 });

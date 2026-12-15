@@ -18,8 +18,7 @@ export const PROJECTS = {
       { name: "Web /", host: "moltbotden.com", path: "/", noPolicy: true },
       { name: "openentity-registry /v1/stats", host: "openentity.org", path: "/v1/stats" },
       { name: "securemyagent-site /", host: "securemyagent.ai", path: "/" }, // ponytail: SMA has no health route yet; swap the path when it ships one
-      // account.openentity.org does not resolve yet. Policy stays disabled until the Account lane deploys it.
-      { name: "account-service jwks", host: "account.openentity.org", path: "/.well-known/jwks.json", disabled: true },
+      { name: "account-service jwks", host: "account.openentity.org", path: "/.well-known/jwks.json" },
     ],
   },
   "agent-secret-store": {
@@ -28,7 +27,7 @@ export const PROJECTS = {
     checks: [
       { name: "ass-api-uptime", host: "api.agentsecretstore.com", path: "/v1/health" },
       { name: "ass-frontend-uptime", host: "agentsecretstore.com", path: "/" },
-      { name: "ass-mcp-uptime", host: "mcp.agentsecretstore.com", path: "/sse" },
+      { name: "ass-mcp-uptime", host: "mcp.agentsecretstore.com", path: "/health" },
     ],
   },
   clawgrc: {
@@ -39,8 +38,8 @@ export const PROJECTS = {
 };
 
 const token = () => execFileSync("gcloud", ["auth", "print-access-token"], { encoding: "utf8" }).trim();
-async function api(method, url, body) {
-  const r = await fetch(`https://monitoring.googleapis.com/v3/${url}`, {
+async function api(method, url, body, base = "https://monitoring.googleapis.com/v3") {
+  const r = await fetch(`${base}/${url}`, {
     method, headers: { authorization: `Bearer ${token()}`, "content-type": "application/json" }, body: body && JSON.stringify(body),
   });
   const j = await r.json();
@@ -53,6 +52,10 @@ const tile = (title, filter, aligner, reducer, unit) => ({
   title,
   xyChart: { dataSets: [{ plotType: "LINE", timeSeriesQuery: { timeSeriesFilter: { filter, aggregation: { alignmentPeriod: "60s", perSeriesAligner: aligner, crossSeriesReducer: reducer, groupByFields: ["resource.label.service_name"] } } } }], yAxis: { label: unit } },
 });
+const uptimeTile = () => ({
+  title: "Uptime checks (fraction passing)",
+  xyChart: { dataSets: [{ plotType: "LINE", timeSeriesQuery: { timeSeriesFilter: { filter: 'metric.type="monitoring.googleapis.com/uptime_check/check_passed" resource.type="uptime_url"', aggregation: { alignmentPeriod: "300s", perSeriesAligner: "ALIGN_FRACTION_TRUE", crossSeriesReducer: "REDUCE_MEAN", groupByFields: ["resource.label.host"] } } } }], yAxis: { label: "passing" } },
+});
 export const dashboard = (title) => ({
   displayName: title,
   gridLayout: {
@@ -60,6 +63,7 @@ export const dashboard = (title) => ({
     widgets: [
       tile("Request latency p95 (ms)", 'metric.type="run.googleapis.com/request_latencies" resource.type="cloud_run_revision"', "ALIGN_PERCENTILE_95", "REDUCE_PERCENTILE_95", "ms"),
       tile("5xx requests per minute", 'metric.type="run.googleapis.com/request_count" resource.type="cloud_run_revision" metric.label.response_code_class="5xx"', "ALIGN_RATE", "REDUCE_SUM", "req/s"),
+      uptimeTile(),
       tile("Container instances", 'metric.type="run.googleapis.com/container/instance_count" resource.type="cloud_run_revision"', "ALIGN_MEAN", "REDUCE_SUM", "instances"),
     ].map((w) => ({ ...w })),
   },
@@ -80,13 +84,26 @@ export const policy = (c, checkId, channel) => ({
 
 const svc = (names) => `resource.label.service_name=one_of(${names.map((n) => `"${n}"`).join(",")})`;
 const RUN = 'resource.type="cloud_run_revision"';
-/** p95 request latency above 800 ms for 5 minutes (PLAN 13.3: account service p95 target, applied to every API). */
+/**
+ * Latency of the requests a caller waits on, from the request log: Cloud Run's own request_latencies also counts cron and internal
+ * jobs (seconds by design) and event streams (as long as the connection), which have no 800 ms target.
+ */
+export const LATENCY_METRIC = "user_request_latency";
+export const latencyMetric = () => ({
+  name: LATENCY_METRIC, description: "Cloud Run request latency in seconds without cron, internal and stream routes",
+  filter: `${RUN} AND logName:"run.googleapis.com%2Frequests" AND NOT httpRequest.requestUrl=~"^https?://[^/]+/(cron|internal)/" AND NOT httpRequest.requestUrl=~"/(stream|sse|ws)([/?]|$)"`,
+  valueExtractor: "EXTRACT(httpRequest.latency)",
+  bucketOptions: { exponentialBuckets: { numFiniteBuckets: 64, growthFactor: 1.2, scale: 0.01 } }, // 10 ms to about 20 minutes
+  metricDescriptor: { metricKind: "DELTA", valueType: "DISTRIBUTION", unit: "s" },
+});
+/** p95 of those requests above 800 ms for 5 minutes (PLAN 13.3: account service p95 target, applied to every API). One series per service: per revision, one slow request on a draining revision is its whole p95. */
 export const latencyPolicy = (names, channel) => ({
   displayName: `p95 latency above 800 ms: ${names.join(", ")}`, combiner: "OR", enabled: true, notificationChannels: [channel],
   conditions: [{ displayName: "p95 above 800 ms", conditionThreshold: {
-    filter: `metric.type="run.googleapis.com/request_latencies" AND ${RUN} AND ${svc(names)}`,
-    aggregations: [{ alignmentPeriod: "300s", perSeriesAligner: "ALIGN_PERCENTILE_95" }],
-    comparison: "COMPARISON_GT", thresholdValue: 800, duration: "300s", trigger: { count: 1 } } }],
+    filter: `metric.type="logging.googleapis.com/user/${LATENCY_METRIC}" AND ${RUN} AND ${svc(names)}`,
+    aggregations: [{ alignmentPeriod: "300s", perSeriesAligner: "ALIGN_DELTA", crossSeriesReducer: "REDUCE_PERCENTILE_95", groupByFields: ["resource.label.service_name"] }],
+    comparison: "COMPARISON_GT", thresholdValue: 0.8, duration: "300s", trigger: { count: 1 } } }],
+  alertStrategy: { autoClose: "1800s" }, // without it an incident whose series goes quiet stays open 7 days
 });
 /** 5xx responses above 1% of requests for 5 minutes. */
 export const errorRatePolicy = (names, channel) => {
@@ -101,8 +118,23 @@ export const errorRatePolicy = (names, channel) => {
   };
 };
 
-async function ensure(project, kind, key, displayName, make, label) {
+// Each product's log line when an owner's key log forks and that owner's approvals stop (gate re-verify N2):
+// ClawGRC "key log fork", Agent Secret Store "key_log_diverged", Moltbot Den "key_log_fork".
+export const FORK_LINES = ["key log fork", "key_log_fork", "key_log_diverged"];
+/** Emails the moment any product logs a key log fork: that owner cannot approve until the logs agree. */
+export const forkPolicy = (channel) => ({
+  displayName: "Owner key log fork", combiner: "OR", enabled: true, notificationChannels: [channel],
+  conditions: [{ displayName: "key log fork logged", conditionMatchedLog: {
+    filter: `${RUN} AND (${FORK_LINES.flatMap((s) => [`textPayload:"${s}"`, `jsonPayload.message:"${s}"`]).join(" OR ")})` } }],
+  alertStrategy: { notificationRateLimit: { period: "300s" }, autoClose: "1800s" }, // a log-match condition requires the rate limit
+});
+
+async function ensure(project, kind, key, displayName, make, label, update = false) {
   const found = (await list(project, kind, key)).find((x) => x.displayName === displayName);
+  if (found && update) {
+    console.log(`${project}: update ${label} "${displayName}"`);
+    return dry ? found : api("PATCH", `${found.name}?updateMask=conditions,alertStrategy`, make());
+  }
   if (found) { console.log(`${project}: ${label} "${displayName}" exists`); return found; }
   console.log(`${project}: create ${label} "${displayName}"`);
   return dry ? { name: `${project}/dry`, displayName } : api("POST", `projects/${project}/${kind}`, make());
@@ -118,20 +150,28 @@ if (process.argv[1] === new URL(import.meta.url).pathname) {
     }
     // Dashboards live on the v1 endpoint.
     const dl = await fetch(`https://monitoring.googleapis.com/v1/projects/${project}/dashboards`, { headers: { authorization: `Bearer ${token()}` } }).then((r) => r.json());
-    if ((dl.dashboards ?? []).some((d) => d.displayName === cfg.dashboard)) console.log(`${project}: dashboard exists`);
-    else if (!dry) {
-      const r = await fetch(`https://monitoring.googleapis.com/v1/projects/${project}/dashboards`, { method: "POST", headers: { authorization: `Bearer ${token()}`, "content-type": "application/json" }, body: JSON.stringify(dashboard(cfg.dashboard)) });
+    // One dashboard per product, kept in step with this file (created, or updated in place).
+    const have = (dl.dashboards ?? []).find((d) => d.displayName === cfg.dashboard);
+    const url = `https://monitoring.googleapis.com/v1/${have ? have.name : `projects/${project}/dashboards`}`;
+    if (dry) console.log(`${project}: ${have ? "update" : "create"} dashboard`);
+    else {
+      const r = await fetch(url, { method: have ? "PATCH" : "POST", headers: { authorization: `Bearer ${token()}`, "content-type": "application/json" }, body: JSON.stringify(have ? { ...dashboard(cfg.dashboard), etag: have.etag } : dashboard(cfg.dashboard)) });
       if (!r.ok) throw new Error(`dashboard ${project}: ${await r.text()}`);
-      console.log(`${project}: created dashboard`);
-    } else console.log(`${project}: create dashboard`);
+      console.log(`${project}: ${have ? "updated" : "created"} dashboard`);
+    }
     if (cfg.api) {
+      console.log(`${project}: log metric ${LATENCY_METRIC}`);
+      // PUT creates or updates; the policy needs the metric to exist first.
+      if (!dry) await api("PUT", `projects/${project}/metrics/${LATENCY_METRIC}`, latencyMetric(), "https://logging.googleapis.com/v2");
       const lp = latencyPolicy(cfg.api.services, ch.name);
-      await ensure(project, "alertPolicies", "alertPolicies", lp.displayName, () => lp, "alert policy");
+      await ensure(project, "alertPolicies", "alertPolicies", lp.displayName, () => lp, "alert policy", true);
       if (cfg.api.errors) {
         const ep = errorRatePolicy(cfg.api.services, ch.name);
         await ensure(project, "alertPolicies", "alertPolicies", ep.displayName, () => ep, "alert policy");
       }
     }
+    const fp = forkPolicy(ch.name);
+    await ensure(project, "alertPolicies", "alertPolicies", fp.displayName, () => fp, "alert policy");
     for (const c of cfg.checks) {
       const check = await ensure(project, "uptimeCheckConfigs", "uptimeCheckConfigs", c.name, () => uptimeCheck(c), "uptime check");
       const checkId = check.name.split("/").pop();

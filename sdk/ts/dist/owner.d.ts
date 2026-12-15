@@ -1,3 +1,11 @@
+/** @internal */
+export declare const RP_ID = "account.openentity.org";
+/** @internal */
+export declare const DAY = 86400;
+/** @internal */
+export declare const HEX64: RegExp;
+/** @internal */
+export declare const DID: RegExp;
 /** A key in an owner key log: a device P-256 key (`p256`) or a passkey (`webauthn`). Descriptive fields (label, platform, attestation) pass through. */
 export interface Credential {
     kid: string;
@@ -51,6 +59,46 @@ export type ApprovalResult = {
     error: ApprovalError;
     message: string;
 };
+/** @internal shared with commerce.ts */
+export declare class Fail {
+    code: string;
+    message: string;
+    constructor(code: string, message: string);
+}
+/** @internal */
+export declare const fail: (code: string, message: string) => never;
+type Obj = Record<string, unknown>;
+/** @internal */
+export declare const isObj: (v: unknown) => v is Obj;
+/** @internal */
+export declare const exactKeys: (o: Obj, keys: string[]) => boolean;
+/** @internal */
+export declare const isUint: (v: unknown) => v is number;
+/** Strict base64url: no padding, and only the one encoding of the bytes (re-encoding gives the same string). */
+/** @internal */
+export declare function b64u(s: unknown): Uint8Array | null;
+/** Only safe integers (unless `ints` is false), well-formed strings and at most 64 nested containers, so all four SDKs read an entry, a summary or client data the same way. */
+/** @internal */
+export declare function plainJson(v: unknown, ints?: boolean, depth?: number): string | null;
+/** @internal */
+export interface SigOptions {
+    origins: string[];
+    rpId: string;
+    lowS: boolean;
+}
+/** @internal */
+export interface Signed {
+    form: unknown;
+    signature: unknown;
+    authenticator_data?: unknown;
+    client_data_json?: unknown;
+}
+/** Checks a p256 or webauthn signature by `cred` over `digest`; returns the WebAuthn signature counter (0 for p256). */
+/** @internal */
+export declare function checkSignature(cred: Credential, s: Signed, digest: Uint8Array, o: SigOptions): number;
+/** Shape of the signature fields shared by approvals and key log `auth`. */
+/** @internal */
+export declare function signedShape(s: Obj): string | null;
 /** ADR 0008: SHA-256 of `approval/2.0|verifier_did|owner_did|request_id|payload_digest|decision|expires_at`. Takes the approval object or the request fields. */
 export declare function approvalDigest(a: {
     verifier_did: string;
@@ -86,6 +134,30 @@ export interface ApprovalOptions {
 }
 /** Verifies an approval/2.0 object against the owner's key log. Rejects approval/1.0. */
 export declare function verifyApproval(approval: unknown, o: ApprovalOptions): ApprovalResult;
+export type QuorumError = ApprovalError | "bad_quorum" | "quorum_not_met" | "duplicate_device" | "not_in_quorum";
+export type QuorumResult = {
+    ok: true;
+    kids: string[];
+    counters: Record<string, number>;
+} | {
+    ok: false;
+    error: QuorumError;
+    message: string;
+};
+export interface QuorumOptions extends Omit<ApprovalOptions, "counter" | "decisions"> {
+    /** Approvals needed, and the kids that may count: the policy the organisation's account service published (GET /o/<id>/policy). */
+    m: number;
+    of: string[];
+    /** Stored WebAuthn counters by kid; the result returns the new ones. */
+    counters?: Record<string, number>;
+}
+/**
+ * Verifies the `approvals[]` bundle of an organisation-owned action: at least `m` approval/2.0 objects, each by a different
+ * device in `of`, each approving this request_id and payload_digest against the organisation's key log. Fails closed: one
+ * bad or duplicate approval refuses the bundle, so a client cannot pad it. Devices, not people: the account service lists
+ * one device per member in `of`, which is what makes m devices m members.
+ */
+export declare function verifyQuorum(approvals: unknown, o: QuorumOptions): QuorumResult;
 export interface KeyLogOptions {
     /** Unix seconds; defaults to the clock. Pending operations whose 24 hours have run by `now` take effect. */
     now?: number;
@@ -106,3 +178,4 @@ export interface KeyLogOptions {
  * runs from it, never from the entry's `ts`. Returns the state as of `now`, or the first failing entry's seq and rule.
  */
 export declare function verifyKeyLog(did: string, lines: string[], firstSeenAt: number[], opts?: KeyLogOptions): KeyLogResult;
+export {};

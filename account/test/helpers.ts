@@ -1,4 +1,4 @@
-import { X509Certificate, createHash, generateKeyPairSync, randomUUID, sign as nodeSign, type KeyObject } from "node:crypto";
+import { X509Certificate, createHash, generateKeyPairSync, randomBytes, randomUUID, sign as nodeSign, type KeyObject } from "node:crypto";
 import { isoCBOR } from "@simplewebauthn/server/helpers";
 import { readFile } from "node:fs/promises";
 import { canonicalize } from "@openentity/sdk";
@@ -30,7 +30,8 @@ export async function account(db: Db, id = `acct_${Math.random().toString(36).sl
   return id;
 }
 
-export const HOST = "staging.account.openentity.org", ORIGIN = `https://${HOST}`, SERVICE_DID = `did:web:${HOST}`;
+// OE_TEST_HOST: the cross-product org e2e (oneentity scripts/e2e-org.sh) runs this service under the production host name, which the products pin.
+export const HOST = process.env.OE_TEST_HOST ?? "staging.account.openentity.org", ORIGIN = `https://${HOST}`, SERVICE_DID = `did:web:${HOST}`;
 const jwkOf = (k: KeyObject) => k.export({ format: "jwk" }) as any;
 
 /** Throwaway stand-ins for the KMS keys (never real keys) and Deps for a test app. `codes` collects sent email codes. */
@@ -53,8 +54,10 @@ export async function testDeps(over: Partial<Deps> = {}): Promise<Deps & { codes
 }
 
 export type Call = (method: string, path: string, body?: unknown, headers?: Record<string, string>) => Promise<{ status: number; body: any; text: string; headers: Headers }>;
+/** The viewer address CloudFront's viewer-request function sets (a documentation address). */
+export const VIEWER = "203.0.113.7";
 export const caller = (app: Hono): Call => async (method, path, body, headers = {}) => {
-  const res = await app.request(`${ORIGIN}${path}`, { method, headers: { "content-type": "application/json", ...headers }, body: body === undefined ? undefined : typeof body === "string" ? body : JSON.stringify(body) });
+  const res = await app.request(`${ORIGIN}${path}`, { method, headers: { "content-type": "application/json", "x-oe-viewer-address": VIEWER, ...headers }, body: body === undefined ? undefined : typeof body === "string" ? body : JSON.stringify(body) });
   const text = await res.text();
   let json: any = null;
   try { json = JSON.parse(text); } catch { /* not JSON */ }
@@ -95,7 +98,8 @@ const utc = (t: Date) => der(0x17, Buffer.from(`${t.toISOString().replace(/[-:T]
 
 /** An X.509 v3 certificate signed with ECDSA SHA-256 by `signer`. */
 export function testCert(o: { subject: string; issuer: string; key: KeyObject; signer: KeyObject; ca?: boolean; extensions?: Buffer[]; from?: Date; to?: Date }): Buffer {
-  const exts = [...(o.ca ? [der(0x30, hex("0603551d13"), hex("0101ff"), der(0x04, der(0x30, hex("0101ff"))))] : []), ...(o.extensions ?? [])];
+  // A CA: basicConstraints CA, and keyUsage keyCertSign and cRLSign, as Apple's and Google's issuers carry.
+  const exts = [...(o.ca ? [der(0x30, hex("0603551d13"), hex("0101ff"), der(0x04, der(0x30, hex("0101ff")))), der(0x30, hex("0603551d0f"), hex("0101ff"), der(0x04, hex("03020106")))] : []), ...(o.extensions ?? [])];
   const tbs = der(0x30,
     der(0xa0, hex("020102")), hex("020101"), ECDSA_SHA256, cn(o.issuer),
     der(0x30, utc(o.from ?? new Date(Date.now() - 3_600_000)), utc(o.to ?? new Date(Date.now() + 86_400_000))), cn(o.subject),
@@ -222,3 +226,34 @@ export function approval(by: Key, a: { verifier_did: string; owner_did: string; 
     : { ...fields, form: "p256", signature: by.sign(preimage) };
 }
 export const approvalHeader = (a: unknown) => ({ "x-oe-approval": Buffer.from(JSON.stringify(a)).toString("base64url") });
+
+const sha256 = (b: Uint8Array | string) => new Uint8Array(createHash("sha256").update(b).digest());
+const b64u = (b: Uint8Array) => Buffer.from(b).toString("base64url");
+const u32 = (n: number) => { const b = new Uint8Array(4); new DataView(b.buffer).setUint32(0, n); return b; };
+const cat = (...p: Uint8Array[]) => { const o = new Uint8Array(p.reduce((n, x) => n + x.length, 0)); let i = 0; for (const x of p) { o.set(x, i); i += x.length; } return o; };
+
+/** A software platform authenticator: P-256, user verification, fmt "none". Fresh throwaway keys per run. */
+export function authenticator(rpId = "account.openentity.org") {
+  const { privateKey, publicKey } = generateKeyPairSync("ec", { namedCurve: "P-256" });
+  const jwk = publicKey.export({ format: "jwk" });
+  const credId = new Uint8Array(randomBytes(32));
+  let counter = 0;
+  const client = (type: string, challenge: string, origin: string) => new TextEncoder().encode(JSON.stringify({ type, challenge, origin, crossOrigin: false }));
+  return {
+    jwk,
+    register(challenge: string, origin = `https://${rpId}`, flags = 0x45) {
+      const coseKey = isoCBOR.encode(new Map<number, number | Uint8Array>([[1, 2], [3, -7], [-1, 1], [-2, Buffer.from(jwk.x!, "base64url")], [-3, Buffer.from(jwk.y!, "base64url")]]));
+      const authData = cat(sha256(rpId), Uint8Array.of(flags), u32(0), new Uint8Array(16), Uint8Array.of(0, credId.length), credId, coseKey);
+      const attestationObject = isoCBOR.encode(new Map<string, unknown>([["fmt", "none"], ["attStmt", new Map()], ["authData", authData]]) as never);
+      return { id: b64u(credId), rawId: b64u(credId), type: "public-key" as const, clientExtensionResults: {}, authenticatorAttachment: "platform" as const,
+        response: { clientDataJSON: b64u(client("webauthn.create", challenge, origin)), attestationObject: b64u(attestationObject), transports: ["internal" as const] } };
+    },
+    assert(challenge: string, o: { origin?: string; flags?: number; count?: number } = {}) {
+      const c = client("webauthn.get", challenge, o.origin ?? `https://${rpId}`);
+      const authData = cat(sha256(rpId), Uint8Array.of(o.flags ?? 0x05), u32(o.count ?? ++counter));
+      const signature = nodeSign("sha256", cat(authData, sha256(c)), privateKey);
+      return { id: b64u(credId), rawId: b64u(credId), type: "public-key" as const, clientExtensionResults: {},
+        response: { clientDataJSON: b64u(c), authenticatorData: b64u(authData), signature: b64u(signature), userHandle: b64u(new TextEncoder().encode("acct_x")) } };
+    },
+  };
+}

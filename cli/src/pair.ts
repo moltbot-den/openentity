@@ -24,14 +24,15 @@ export const KEY_HOME: Record<string, string> = {
   "did:web:api.clawgrc.com": "ClawGRC (its MCP server): set CLAW_GRC_API_KEY",
 };
 
-const accountOf = (v: Ctx["v"]): string => v.account ?? process.env.OPENENTITY_ACCOUNT ?? ACCOUNT;
+export const accountOf = (v: Ctx["v"]): string => v.account ?? process.env.OPENENTITY_ACCOUNT ?? ACCOUNT;
 const exists = (p: string) => stat(p).then(() => true, () => false);
 
 /** An SDK or network failure as a CLI error with the matching exit code. */
-function cliError(e: any): CliError {
+export function cliError(e: any): CliError {
   if (e instanceof CliError) return e;
   const code = e?.code === "invalid_input" ? EXIT.USAGE
     : e?.code === "verification_failed" ? EXIT.VERIFY
+    : e?.code === "discovery_failed" ? EXIT.NETWORK
     : !(e instanceof OpenEntityError) || (e.status ?? 0) >= 500 ? EXIT.NETWORK
     : EXIT.REJECTED;
   return new CliError(code, e?.code && e instanceof OpenEntityError ? `${e.code}: ${e.message}` : String(e?.message ?? e));

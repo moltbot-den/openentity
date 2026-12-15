@@ -175,3 +175,31 @@ Verification
 - [ ] Pin the OpenEntity Android app's `android:apk-key-hash:` origin in the four SDKs once `assetlinks.json` carries the Play app signing fingerprint
 - [ ] Day 5 release batch: `@openentity/sdk`, `openentity` (PyPI), CLI and MCP with `pair()` and the owner tools (PLAN 8.5)
 - [x] Day 5 batch prepared (2026-11-12): SDK 1.1.0 in both languages, CLI 0.7.0, `@openentity/mcp` 0.3.0, every bridge one minor up on SDK 1.1.0; versions, `publish.yml` input and the steps in `CHANGELOG.md`. `@openentity/mcp` goes out first from the npm CLI, because npm adds a trusted publisher only to a package that exists
+
+## Agent Commerce Check (2026-11-14, oneentity docs/commerce/PLAN.md C3.1, C3.2, C4.3)
+- [x] G-2026-050: `POST /v1/commerce/check` (allow, step_up, deny; evidence hash chain kept 400 days; per-IP limit; no key), `GET /v1/commerce/evidence/{id}`, `GET /v1/commerce/head`, `POST /v1/commerce/mandate`
+- [x] MCP `openentity_commerce_check`, `openentity_mandate_verify`, `openentity_mandate_covers` on mcp.openentity.org and `@openentity/mcp`; `mcp/server.json` 0.3.0
+- [x] `@openentity/commerce-check` (Express, Hono and Workers, Next.js) and `openentity.commerce` (FastAPI, Django) with example apps; guide `/guides/commerce-check`
+- [x] G-2026-061 (C3.4): `integrations/commerce-check/proof.mjs` independent-agent proof, live deny and step_up, local allow, evidence fetched back and hash-checked (`proof/report-*.json`); guide and package README gaps fixed. Allow on openentity.org waits for the production account's sign-in (SIGNIN_OPEN) and an owner device
+- [ ] Release batch: `@openentity/commerce-check` 0.1.0 and `openentity` (PyPI) with the middleware; the middleware reads no SDK function, so no pin to swap
+- [ ] `assetlinks.json` fingerprints: the check already adds the Android app origin to key log verification once the account publishes them
+## Agentic commerce C5: organisations, shared budgets, multi-approver (2026-11-14, G-2026-060, oneentity docs/commerce/specs/enterprise-orgs.md)
+- [x] Orgs as owners: key log, admin, approver and viewer members, one registered quorum device per approver member, org pause, team and cost centre tags, budgets as org-signed mandate/1, CSV export, the org dashboard in the web app (`account/src/orgs.ts`, `account/src/web/home-client.ts`)
+- [x] `verifyQuorum` (TS and Python), `quorum` in `verifyAgentForCheckout`, `test-vectors/quorum-1`, commerce profile section 8
+- [x] Tests: `account/test/orgs.test.ts`, `account/e2e/org-flow.e2e.ts` (merchant over HTTP: one budget limits both agents, 2 of 2 approvals, pause), `account/e2e/org.e2e.ts` (the dashboard in Chrome with a passkey)
+- [ ] Apps: org switcher, org approvals with the quorum, signing as the org's owner DID, adding a device to the org key log (iOS and Android lanes)
+- [ ] Product duties of the brief: Moltbot Den org-owned agents and org approvals in `/dashboard/billing`, Agent Secret Store tenant budgets to org mandates, Secure My Agent org view, ClawGRC org as tenant and spend by cost centre (each product's lane reads `GET /o/<id>/policy` and the agent.* events)
+## Agentic commerce C6 second wave and C7.3 (G-2026-063, oneentity docs/commerce/CONTENT.md)
+- [x] Guides `/guides/know-your-agent`, `/guides/mandates`; `/guides/commerce-check` retitled; sidebar, guides index, `llms.txt`, skill commerce section; Commerce Profile served at `/spec/commerce-profile.md`
+- [x] `docs/outreach/DESIGN-PARTNERS-COMMERCE.md` and `STANDARDS-COMMERCE.md` drafted, not sent (owner sends)
+- [x] LISTINGS.md commerce section
+## Kotlin RFC 9421 request verification (G-2026-064, oneentity docs/commerce/PLAN.md C1.3)
+- [x] `verifyRequest` (did:key, did:web under `authentication`, signer pin), `request` on `verifyAgentForCheckout`, `HttpSigTest`, README
+- [ ] Ships with the next Kotlin release batch (no version bump here)
+
+## Agentic commerce production closeout (G-2026-066)
+- [x] Prod check: deploy.yml runs for #201 to #222 green; `/v1/commerce/check` deny and step_up (proof.mjs live), mandate status route, MCP tools (`openentity_commerce_check`, `openentity_mandate_*`) answer correctly
+- [x] (a) receipt/1 EIP-712 for did:pkh parties: Python hashes without `proofs`, `receiptEip712Digest` and `addReceiptEip712Proof` in TS and Python, `test-vectors/receipt-1/pkh.json`
+- [x] (b) checkout-1 vectors: WebAuthn counter advances, repeats and regresses inside `verifyAgentForCheckout` (TS, Python, Kotlin, Swift)
+- [x] (c) mandate status `exhausted` and spend: `PUT /v1/mandates/{id}/spend` by the enforcing product; spec section 2 states it
+- [ ] Moltbot Den lifts its did:pkh countersign guard and calls the spend report after the next SDK release batch
