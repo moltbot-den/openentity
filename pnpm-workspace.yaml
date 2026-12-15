@@ -10,8 +10,10 @@ packages:
   - integrations/langchain/js
   - integrations/adk/js
   - integrations/vercel-ai
+  - integrations/commerce-check
   - integrations/mastra
   - redirects
+  - social-video
   - infra
   - account/analytics
 onlyBuiltDependencies:

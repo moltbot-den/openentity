@@ -25,6 +25,8 @@ export type AccountServiceMonitoringProps = {
   functions: lambda.IFunction[];
   /** HTTP API id (API Gateway v2). Without it, latency and 5xx fall back to the Lambda metrics. */
   httpApiId?: string;
+  /** functions[0] serves a function URL: p95 reads that URL's latency, so cron runs on the same Lambda do not count. */
+  functionUrl?: boolean;
   /** Queues that must stay empty (dead-letter queues). */
   dlqs?: sqs.IQueue[];
   /** Alarms made elsewhere (for example AnalyticsForwarder.dlqAlarm) to route to the same topic. */
@@ -87,7 +89,7 @@ export class AccountServiceMonitoring extends Construct {
         metric: new cloudwatch.MathExpression({ expression: "IF(c > 0, 100 * e / c, 0)", usingMetrics: { e: api("5xx", "Sum"), c: api("Count", "Sum") }, period: Duration.minutes(1) }) }));
     } else if (props.functions.length) {
       // ponytail: Lambda duration and errors stand in for API metrics; pass httpApiId for the real ones.
-      add("P95", new cloudwatch.Alarm(this, "P95", { ...base, evaluationPeriods: 3, metric: props.functions[0].metricDuration({ period: Duration.minutes(1), statistic: "p95" }), threshold: 800, alarmDescription: "Account service p95 duration above 800 ms" }));
+      add("P95", new cloudwatch.Alarm(this, "P95", { ...base, evaluationPeriods: 3, metric: props.functions[0].metric(props.functionUrl ? "UrlRequestLatency" : "Duration", { period: Duration.minutes(1), statistic: "p95" }), threshold: 800, alarmDescription: "Account service p95 duration above 800 ms" }));
       add("Rate5xx", new cloudwatch.Alarm(this, "Rate5xx", { ...base, evaluationPeriods: 5, threshold: 1, alarmDescription: "Account service error rate above 1% for 5 minutes",
         metric: new cloudwatch.MathExpression({ expression: "IF(c > 0, 100 * e / c, 0)", usingMetrics: { e: agg("metricErrors", "Sum", "e"), c: agg("metricInvocations", "Sum", "c") }, period: Duration.minutes(1) }) }));
     }

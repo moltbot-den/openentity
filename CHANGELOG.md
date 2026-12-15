@@ -2,15 +2,61 @@
 
 Package releases from this repository, one section per release batch: the version of every package in the batch, what changed for its users, and the `packages` input that stages the batch with `.github/workflows/publish.yml`. The registry, the sites and the remote MCP server deploy on every merge and are not listed here.
 
-## 2026-11-12 batch
+## 2026-12-12 batch
 
-Pairing with the owner's OpenEntity app and the owner channel, in both SDKs, both CLIs, a new local MCP server and every framework bridge; plus the owner key log and approval/2.0 verifiers, signed service responses and did:web keys for RFC 9421 signatures. Every change adds to the 1.0 API or brings a check in line with the spec, so nothing is breaking.
+Workload Authorization Grants, one call from every Open Entity client: both SDKs, both CLIs and the local MCP server sign in to a service that accepts grants with only the entity's own key, and verify grants for services that accept them. WAG is the IETF Internet-Draft draft-carleton-workload-authz-grant by Paul Carleton (Anthropic), Nick Steele (OpenAI), Aaron Parecki (Okta), Arndt Schwenkschuster (Defakto Security) and Brian Campbell (Ping Identity); Open Entity did not write it. Everything adds to the 1.x API, so nothing is breaking. No bridge changes: none calls a WAG function, and their `@openentity/sdk` `^1.1.0` and `openentity>=1.1.0,<2` ranges already admit this batch.
+
+| Package | Registry | Directory | Live before | This batch |
+| --- | --- | --- | --- | --- |
+| `@openentity/sdk` | npm | `sdk/ts` | 1.1.0 | 1.2.0 |
+| `openentity` (CLI) | npm | `cli` | 0.7.0 | 0.8.0 |
+| `@openentity/mcp` | npm | `mcp` | never published | 0.4.0 |
+| `openentity` | PyPI | `sdk/python` | 1.1.0 | 1.2.0 |
+
+### @openentity/sdk 1.2.0 and openentity 1.2.0 (PyPI)
+
+The two SDKs keep the same surface (snake_case in Python).
+
+- `wagToken` / `wag_token` asks the OpenEntity Account (`POST /wag/token`) for a Workload Authorization Grant for the entity: one request signed with its key (RFC 9421), for one audience (the relying authorization server's issuer), with optional `scope` and `audTenant` / `aud_tenant`. It returns `{grant, issued_token_type, expires_in, issuer, subject, audience}`; a refusal carries the Account's code (`invalid_audience`, `signature_invalid`, `signature_replayed`, `agent_paused`, `rate_limited`).
+- `wagExchange` / `wag_exchange` does the whole sign-in to a service from its URL: it finds the authorization server (a 401 `resource_metadata`, else the RFC 9728 well-known documents, then RFC 8414 or OpenID configuration), requires the metadata `issuer` to equal the server's identifier and the protected resource to sit on the URL's origin, gets a grant for that issuer and posts it to the token endpoint with `resource`. It returns the token answer with the issuer, token endpoint and resource. The signature headers go to the Account only; https only (http for localhost), no redirect is followed, 10 seconds per request, 1 MiB per answer; an OAuth refusal is raised with its `error` as the code and its `error_description` as the message.
+- `verifyWag` / `verify_wag` and `wagEntity` / `wag_entity` (WAG Profile, `spec/wag-profile.md`) are the other side: the checks an authorization server runs on a grant, and the link between a grant and the `openentity:wag` list in an Entity Document.
+- Also in this release since 1.1.0 (Commerce Profile): `receiptEip712Digest` / `receipt_eip712_digest` and `addReceiptEip712Proof` / `add_receipt_eip712_proof` let a did:pkh party countersign a receipt with its wallet.
+- TypeScript only: the signed Agent API calls (`pair`, `Owner`) no longer follow a redirect, so the signature headers cannot reach another host.
+- Python only: the `openentity` command gains `wag token` and `wag exchange`, the same as the npm CLI below.
+
+### openentity 0.8.0 (npm CLI)
+
+- `openentity wag token --aud <issuer> [--scope "a b"] [--tenant <id>]` prints a grant for the entity; `--json` prints the Account's whole answer.
+- `openentity wag exchange <url> [--scope "a b"] [--tenant <id>]` signs in to a service that accepts grants and prints the access token; `--json` prints the issuer, token endpoint, resource and the whole token answer. Exit codes: 3 on a metadata mismatch, 2 when the service cannot be reached, 4 when the Account or the service refuses.
+- Built on SDK 1.2.0. The help text credits the draft and its authors.
+
+### @openentity/mcp 0.4.0 (first publish)
+
+- The local server gains `wag_token` (`audience`, `scope?`, `aud_tenant?`) and `wag_exchange` (`url`, `scope?`, `aud_tenant?`), signed with the agent's own key like the owner tools. The remote server at mcp.openentity.org holds no key and makes no signed calls, so it has neither.
+- Nothing from 0.3.0 has been published: the package does not exist on npm yet, so its first version is 0.4.0.
+
+### Staging
+
+`packages` input for `publish.yml`:
+
+```
+sdk/ts cli sdk/python
+```
+
+`mcp` is left out for the reason given in the 2026-11-15 batch below: npm adds a trusted publisher only to a package that exists, so its first version goes out from a signed-in npm CLI (the steps there, with `openentity-mcp-0.4.0.tgz` in place of 0.3.0).
+
+Released 2026-12-13. The 2026-11-15 npm versions were approved first (`@openentity/sdk` 1.1.0, `openentity` 0.7.0 and the bridges), then `publish.yml` ran with the input above: PyPI `openentity` 1.2.0 went live in the run, and `@openentity/sdk` 1.2.0 and `openentity` 0.8.0 were staged and approved. `@openentity/mcp` 0.4.0 and `@openentity/commerce-check` 0.1.0 had their first publish staged from a signed-in npm CLI and were approved the same day. Check before the next batch whether those two packages have a trusted publisher; without one the workflow cannot stage them.
+
+## 2026-11-15 batch
+
+The Commerce Profile and the Agent Commerce Check, and pairing with the owner's OpenEntity app and the owner channel, in both SDKs, both CLIs, a new local MCP server and every framework bridge; plus the owner key log and approval/2.0 verifiers, signed service responses and did:web keys for RFC 9421 signatures. Every change adds to the 1.0 API or brings a check in line with the spec, so nothing is breaking.
 
 | Package | Registry | Directory | Live before | This batch |
 | --- | --- | --- | --- | --- |
 | `@openentity/sdk` | npm | `sdk/ts` | 1.0.0 | 1.1.0 |
 | `openentity` (CLI) | npm | `cli` | 0.6.0 | 0.7.0 |
 | `@openentity/mcp` | npm | `mcp` | never published | 0.3.0 |
+| `@openentity/commerce-check` | npm | `integrations/commerce-check` | never published | 0.1.0 |
 | `@openentity/langchain` | npm | `integrations/langchain/js` | 0.3.0 | 0.4.0 |
 | `@openentity/adk` | npm | `integrations/adk/js` | 0.3.0 | 0.4.0 |
 | `@openentity/vercel-ai` | npm | `integrations/vercel-ai` | 0.2.0 | 0.3.0 |
@@ -48,6 +94,13 @@ The two SDKs keep the same surface (snake_case in Python).
 - `openentity owner message | status | inbox | ask` uses the owner channel once paired, every request signed with the entity's key.
 - Built on SDK 1.1.0.
 
+### Commerce Profile and Agent Commerce Check (`@openentity/sdk` 1.1.0, `openentity` 1.1.0, `@openentity/commerce-check` 0.1.0)
+
+- Both SDKs gain the Commerce Profile (`spec/commerce-profile.md`): verifiers for `mandate/1`, `cart/1` and `receipt/1` objects, `mandateCovers`, `cartDigest`, a receipt signer and `verifyAgentForCheckout`, the one-call Agent Commerce Check that answers `allow`, `step_up` or `deny` with reasons and evidence. Python: `openentity.commerce`, plus `openentity.commerce_check` with middleware for FastAPI and Django.
+- `@openentity/commerce-check` 0.1.0 (first publish) is the same check as middleware for Express, Hono, Cloudflare Workers and Next.js, one line before you accept an agent purchase.
+- `@openentity/mcp` 0.3.0 also carries the commerce tools.
+- Swift (`OpenEntityKit`) and Kotlin (`org.openentity:sdk`) carry the same verifiers; neither is published, the apps pin a checkout.
+
 ### @openentity/mcp 0.3.0 (first publish)
 
 `npx -y @openentity/mcp` runs a local MCP server over stdio for the agent whose key the CLI keeps in `~/.openentity` (`claude mcp add openentity -- npx -y @openentity/mcp`). Tools: `openentity_pair` (the first call returns the match items, a second call with `wait: true` returns the result), `owner_message`, `owner_status`, `owner_inbox` and `owner_ask_approval`. The package is one bundled file with no runtime dependencies. The remote server at mcp.openentity.org stays stateless and has no owner tools.
@@ -69,11 +122,11 @@ Each bridge gains `pair(code)`, called once from your code, and the four owner t
 sdk/ts cli integrations/langchain/js integrations/adk/js integrations/vercel-ai integrations/mastra sdk/python integrations/langchain/python integrations/adk/python integrations/crewai/python integrations/openai-agents/python
 ```
 
-`mcp` is left out on purpose. A trusted publisher can only be added to a package that already exists on npm, so the workflow cannot stage the first version of `@openentity/mcp`: the OIDC exchange fails, the npm job goes red and stops before the packages after it. Its first version goes out from a signed-in npm CLI, as `@openentity/vercel-ai` and `@openentity/mastra` 0.1.0 did. It has to go live with this batch: `pair --openclaw` in CLI 0.7.0 and in the Python CLI registers `npx -y @openentity/mcp`, and the live skill already tells agents to run it.
+`mcp` and `integrations/commerce-check` are left out on purpose. A trusted publisher can only be added to a package that already exists on npm, so the workflow cannot stage the first version of `@openentity/mcp` or `@openentity/commerce-check`: the OIDC exchange fails, the npm job goes red and stops before the packages after it. Its first version goes out from a signed-in npm CLI, as `@openentity/vercel-ai` and `@openentity/mastra` 0.1.0 did. It has to go live with this batch: `pair --openclaw` in CLI 0.7.0 and in the Python CLI registers `npx -y @openentity/mcp`, and the live skill already tells agents to run it.
 
 1. Check that https://www.npmjs.com/settings/willcybertron/staged-packages holds no unapproved version of these packages: npm refuses a version that is already staged.
 2. Run `publish.yml` on `main` with the input above. The PyPI versions go live in this run; the npm versions are staged.
-3. First publish of `@openentity/mcp`, from a checkout of `main` at the merged release commit:
+3. First publish of `@openentity/mcp` and `@openentity/commerce-check` (the steps below name `mcp`; repeat them in `integrations/commerce-check` with its tarball), from a checkout of `main` at the merged release commit:
    1. Sign the npm CLI in as `willcybertron`: run `npm login` and open the link it prints (owner sign-in).
    2. `pnpm install --frozen-lockfile`, then in `mcp/`: `pnpm pack --pack-destination "$TMPDIR/oe-mcp"` (`prepack` builds `dist/stdio.js`) and `npm stage publish "$TMPDIR/oe-mcp/openentity-mcp-0.3.0.tgz" --access public`. Staging needs no 2FA, and npm creates the package with a `0.0.0-stage` placeholder.
 4. Approve every staged version, `@openentity/mcp` 0.3.0 included, at https://www.npmjs.com/settings/willcybertron/staged-packages (one 2FA session).

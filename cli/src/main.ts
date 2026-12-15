@@ -9,6 +9,7 @@ import { conformance } from "./conformance";
 import { logCmd, resolveCmd, verifyCmd } from "./log";
 import { dispute, find, verifyPresentationCmd } from "./peers";
 import { ownerCmd, pairCmd } from "./pair";
+import { wagCmd } from "./wag";
 import { record } from "./record";
 import type { Ctx, Result } from "./store";
 import pkg from "../package.json";
@@ -22,13 +23,13 @@ const OPTIONS = {
   type: str, reason: str, cost: str, context: str, "will-not-ref": str, topic: str, from: str, to: str, evidence: str, id: str, title: str, outcome: str,
   with: str, role: str, ref: str, event: str, link: str, out: str, key: str, previous: str, via: str, proof: str, audience: str, nonce: str,
   subject: str, object: str, statement: str, capability: str, capabilities: str, "alias-type": str, level: str, q: str,
-  account: str, framework: str, progress: str, summary: str, risk: str, "expires-in": str,
+  aud: str, scope: str, tenant: str, account: str, framework: str, progress: str, summary: str, risk: str, "expires-in": str,
 } as const;
 
 const COMMANDS: Record<string, (c: Ctx) => Promise<Result>> = {
   adopt, whoami, self, anchor, document: documentCmd, record, alias, verify: verifyCmd, resolve: resolveCmd, log: logCmd, stats,
   export: exportCmd, import: importCmd, rotate: (c) => link(c, "rotation"), migrate: (c) => link(c, "migration"), recover, withdraw, present,
-  dispute, find, card, "verify-presentation": verifyPresentationCmd, conformance, pair: pairCmd, owner: ownerCmd,
+  dispute, find, card, "verify-presentation": verifyPresentationCmd, conformance, pair: pairCmd, owner: ownerCmd, wag: wagCmd,
 };
 
 const HELP = `openentity ${pkg.version}: adopt and keep an Open Entity identity (OEIS-1)
@@ -58,6 +59,16 @@ Usage: openentity <command> [options]   (also: oe)
                              --openclaw also writes IDENTITY.md and SOUL.md, installs the skill and registers the MCP server)
   owner message "<text>" | status <running|idle|blocked|error|done> "<summary>" [--progress 0..1] | inbox
         | ask --title T --summary S [--risk low|medium|high] [--expires-in 60..600] [--wait]
+  wag token --aud <issuer> [--scope "a b"] [--tenant <id>] [--account URL]
+                            (a Workload Authorization Grant for this entity, from the OpenEntity Account: prints the grant, which is good
+                             for 5 minutes at that one authorization server; --json prints the whole answer)
+  wag exchange <url> [--scope "a b"] [--tenant <id>] [--account URL]
+                            (sign in to a service that accepts grants, with only this entity's key: finds its authorization server from
+                             <url>, gets a grant for it, exchanges it at its token endpoint and prints the access token; --json prints
+                             the issuer, token endpoint, resource and the whole token answer. The key never leaves this machine and the
+                             service sees only the grant. WAG is the IETF Internet-Draft draft-carleton-workload-authz-grant by Paul
+                             Carleton (Anthropic), Nick Steele (OpenAI), Aaron Parecki (Okta), Arndt Schwenkschuster (Defakto Security)
+                             and Brian Campbell (Ping Identity). Open Entity did not write it; see https://openentity.org/spec/wag-profile.md)
 
 Global: --json  --registry <url>  --eid <eid>   Env: OPENENTITY_HOME, OPENENTITY_REGISTRY, OPENENTITY_NAME, OPENENTITY_OPERATOR, OPENENTITY_ACCOUNT
 Exit codes: 0 ok, 1 usage, 2 network, 3 verification failed, 4 registry rejected, 5 local state.

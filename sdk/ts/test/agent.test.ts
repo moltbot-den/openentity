@@ -10,7 +10,7 @@ const CODE = "OE-7K4M-Q2XP";
 type Req = { method: string; path: string; body: any };
 type Route = (r: Req) => Response | { status?: number; json?: unknown; headers?: Record<string, string> };
 let calls: Req[] = [];
-const real = globalThis.fetch;
+const real = globalThis.fetch, realTick = globalThis.setImmediate; // before the fake timers replace it
 
 /** The fake service: verifies the signature (the signer must be this agent), records the call, answers from `routes`. */
 function serve(routes: Record<string, Route>) {
@@ -34,11 +34,11 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-/** Advance fake time until `p` settles. */
+/** Advance fake time until `p` settles, only while a timer waits: signing is real work, and a clock running through it ages the Presentation past its 300 s. */
 async function settle<T>(p: Promise<T>): Promise<T> {
   let done = false;
   p.then(() => (done = true), () => (done = true));
-  for (let i = 0; !done && i < 2000; i++) await vi.advanceTimersByTimeAsync(1000);
+  while (!done) await (vi.getTimerCount() ? vi.advanceTimersByTimeAsync(1000) : new Promise((r) => realTick(r)));
   return p;
 }
 

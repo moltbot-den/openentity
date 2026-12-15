@@ -16,14 +16,17 @@ import type { QueuedEvent } from "./events.ts";
 import { HttpError, bearer, fail, ipOf, json, str } from "./http.ts";
 import type { SigningKey } from "./keys.ts";
 import * as keylog from "./keylog.ts";
+import * as mandates from "./mandates.ts";
 import * as methods from "./methods.ts";
 import * as notify from "./notify.ts";
+import * as orgs from "./orgs.ts";
 import * as pairing from "./pairing.ts";
 import type { Rp } from "./passkey.ts";
 import { COOKIE, accessToken, me, openSession, revoke, rotate, sessionOf } from "./sessions.ts";
 import * as signin from "./signin.ts";
 import * as stepup from "./stepup.ts";
 import * as store from "./store.ts";
+import * as wag from "./wag.ts";
 import type { WebConfig } from "./web/config.ts";
 import type { WsClient } from "./ws.ts";
 import type { Blobs } from "./blobs.ts";
@@ -166,7 +169,7 @@ export function createApp(d: Deps) {
     return c.body(null, 204);
   });
 
-  for (const m of [signin, methods, deletion, notify, store, approve, keylog, stepup, pairing, agents, events]) m.routes(app, d);
+  for (const m of [signin, methods, deletion, notify, store, approve, keylog, stepup, pairing, agents, mandates, orgs, events, wag]) m.routes(app, d);
   return app;
 }
 

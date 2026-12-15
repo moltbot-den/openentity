@@ -68,7 +68,7 @@ export class RegistryMonitoring extends Construct {
     });
 
     this.monitoring = new AccountServiceMonitoring(this, "Monitoring", {
-      alertEmail: props.alertEmail, stage: props.stage, alarms: extra,
+      alertEmail: props.alertEmail, stage: props.stage, alarms: extra, functionUrl: true,
       functions: [lambda.Function.fromFunctionName(this, "Registry", props.functionName)],
     });
   }

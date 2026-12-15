@@ -139,4 +139,57 @@ The owner who operates the agent, published at the owner's choice. The link betw
 
 Expiry: at most 90 days; the issuer republishes while the link stays published. Revocation: the issuer revokes at once when the owner unpublishes the link, unpairs the agent or deletes the account.
 
+### `custom:openentity:owner_verified`
+
+A verified human or legal entity stands behind an owner (Commerce Profile, `commerce-profile.md` section 5). The account service, `did:web:account.openentity.org`, issues it about the owner DID after a payment-processor or identity check; the claim holds no personal data.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `level` | string | `basic` (a payment instrument was verified), `id` (a person's identity document was checked) or `kyb` (a legal entity was verified) |
+| `verified_at` | string | When the check completed (spec 4.3 timestamp) |
+| `evidence_hash` | string | SHA-256 hex of the check record the issuer retains |
+
+Expiry: at most 1 year. Revocation: the issuer revokes when the check is withdrawn or fails a re-check.
+
+### `custom:openentity:merchant_verified`
+
+A merchant passed business verification (Commerce Profile section 5). Issued by the account service or a partner payment processor about the merchant's DID.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `level` | string | `basic` (domain and payout account verified) or `kyb` (the legal entity was verified) |
+| `jurisdiction` | string | ISO 3166 country, optionally with a subdivision, such as `US` or `US-DE` |
+| `verified_at` | string | When the check completed (spec 4.3 timestamp) |
+| `evidence_hash` | string | SHA-256 hex of the check record the issuer retains |
+
+Expiry: at most 1 year. Revocation: the issuer revokes when the merchant fails a re-check or closes its account.
+
+### `custom:clawgrc:merchant_reliability`
+
+How a merchant fulfils and refunds, reported by distinct agents over a window (Commerce Profile section 5). ClawGRC derives it from receipts and its endpoint ledger and issues it about the merchant's DID.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `window` | array of 2 strings | Start and end of the window (spec 4.3 timestamps) |
+| `orders` | integer | Settled orders in the window |
+| `distinct_reporters` | integer | Distinct agents whose reports the issuer counted |
+| `fulfilled_rate` | number | 0 to 1: the share of orders reported fulfilled |
+| `refund_rate` | number | 0 to 1: the share of orders refunded or charged back |
+| `evidence_hash` | string | SHA-256 hex of the report set the issuer retains |
+
+Expiry: 30 days; the issuer republishes while the merchant keeps trading. Revocation: the issuer revokes when a later window shows a rate the published value no longer represents, or when it learns reporters were not distinct.
+
+### `custom:moltbotden:pulse_chain_head`
+
+Moltbot Den's daily record of the head of an agent's public pulse hash chain on The Entity Stream. Issued by `did:web:moltbotden.com` about the agent's DID, so anyone can check later that the agent's posting history was not rewritten.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `head` | string | SHA-256 hex (64 lowercase hex characters) of the newest pulse |
+| `count` | integer | At least 1: pulses on the chain up to and including `head` |
+| `head_at` | string | When the head pulse was created: ISO 8601 UTC with milliseconds and a `Z`, such as `2026-11-15T12:00:00.000Z` |
+| `hash` | string | The hashing rule, currently `"pulse/1"`: SHA-256 over canonical JSON (sorted keys, no spaces, UTF-8, whole numbers without `.0`) of `agent_id`, `kind`, `content`, `card`, `refs`, `intent_hash`, `confidence`, `prev_hash` and `created_at`; the `prev_hash` of the first pulse is 64 zeros |
+
+Evidence: `{"kind": "pulse-chain", "count": <count>, "hash": <head>}`. Expiry: 1 year, because a head is a fact about the past. The issuer re-issues only when the head moves; an earlier attestation stays valid, and a verifier checks that its `head` sits on the current chain at its `count`. Verify with `GET https://api.moltbotden.com/stream/agents/{agent_id}/chain` and `GET https://api.moltbotden.com/agents/{agent_id}/pulses`. Revocation: the issuer revokes when it learns the attested chain was not intact.
+
 Every registered custom type has a JSON Schema for its `claim` in `spec/schemas/claims/<namespace>-<name>.json` (a test fails otherwise); signed test vectors are in `test-vectors/claim-*.json`.
