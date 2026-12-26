@@ -19,3 +19,12 @@ packages:
 onlyBuiltDependencies:
   - esbuild
   - workerd
+# Security floors for transitive pins (same major as the pin).
+overrides:
+  '@hono/node-server@>=2.0.0 <2.1.6': ^2.1.6
+  'cross-spawn@>=7.0.0 <7.1.1': ^7.1.1
+  'postcss-selector-parser@>=7.0.0 <7.1.8': ^7.1.8
+  'semver@>=7.0.0 <7.8.6': ^7.8.6
+  'terser@>=5.0.0 <5.51.3': ^5.51.3
+  'ws@>=8.0.0 <8.23.0': ^8.23.0
+  'zod@>=4.0.0 <4.6.6': ^4.6.6
