@@ -3,7 +3,12 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
+# Part: all (default, the pre-push hook), or node / native (test.yml runs these two as parallel jobs; together they are all).
+part="${1:-all}"
+case "$part" in all|node|native) ;; *) echo "verify: unknown part $part (all, node, native)"; exit 1 ;; esac
 fail=0
+
+if [ "$part" != native ]; then
 
 # No em dashes anywhere in tracked or staged text.
 if git grep -n -I --untracked "$(printf '\xe2\x80\x94')" ; then
@@ -29,6 +34,9 @@ fi
 
 # Every runnable code block in the guides, skill, SDK and integration docs runs against a throwaway local registry (needs the builds above).
 node scripts/doc-snippets.mjs || fail=1
+fi
+
+if [ "$part" != node ]; then
 
 # uv projects run with --locked: a stale uv.lock fails here instead of being rewritten (fix: `uv lock` in that directory and commit it).
 # Independent Python implementation: its own tests, and every TS-generated vector must verify.
@@ -75,6 +83,7 @@ fi
 # The skill passes the official Agent Skills validator (PRD Appendix B).
 if [ -d skill/openentity ]; then
   uvx --quiet --from skills-ref==0.1.1 agentskills validate skill/openentity || fail=1
+fi
 fi
 
 exit $fail
