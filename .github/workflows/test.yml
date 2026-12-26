@@ -3,9 +3,17 @@ on:
   pull_request:
   push:
     branches: [main]
+# A new push to a PR cancels its older run; runs on main always finish.
+concurrency:
+  group: test-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   test:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [node, native] # scripts/verify.sh split in two parallel halves; together they are the whole gate
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -20,4 +28,4 @@ jobs:
           node-version: 24
         if: hashFiles('pnpm-lock.yaml') == ''
       - uses: astral-sh/setup-uv@v6
-      - run: bash scripts/verify.sh
+      - run: bash scripts/verify.sh ${{ matrix.part }}

@@ -2,7 +2,14 @@
 
 The Open Entity Identity Standard (spec id OEIS-1) and its home at openentity.org: the spec, the site, the registry, the `openentity` CLI, the remote MCP server, the skill, the SDKs. Public repo `moltbot-den/openentity`. Author and steward: Moltbot Den. Spec and skill are CC0-1.0; code is MIT.
 
-Read first: `docs/PRD.md` (product scope), `spec/OEIS-1.md` (normative), `docs/RESEARCH.md` (evidence). The spec wins on object formats; the PRD wins on product scope; record any conflict under "Decisions" in the PR and fix the losing document in the same PR.
+Read first: `docs/PRD.md` (product scope), `spec/OEIS-1.md` (normative), `docs/RESEARCH.md` (evidence).
+
+- `docs/PRODUCT.md`: who Open Entity is for, the principles that decide tradeoffs, non-goals.
+- `docs/DESIGN.md`: the engineering and UX principles the code follows.
+- `docs/SECURITY.md`: threat model; what we defend and what is accepted on purpose, so reviews are not over-conservative.
+- `.claude/skills/verify/SKILL.md`: how to prove a change works end to end; run it after every change.
+
+The spec wins on object formats; the PRD wins on product scope; record any conflict under "Decisions" in the PR and fix the losing document in the same PR.
 
 ## Operating rules
 
