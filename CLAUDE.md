@@ -32,6 +32,7 @@ The spec wins on object formats; the PRD wins on product scope; record any confl
 
 - Nothing fails on GitHub. `scripts/verify.sh` is the single definition of a good commit and runs in the pre-push hook and in `test.yml`. Never `git push --no-verify`. New checks go into `verify.sh`, never straight into a workflow.
 - Ship every PR yourself: `scripts/verify.sh` green, local review and fixes in the same commit, push, `gh pr create`, `gh pr checks <n> --watch`, `gh pr merge <n> --squash --delete-branch`, confirm `deploy.yml` (`wrangler deploy` on merge to `main`) is green, clean up.
+- PR review is local via the `reviewer` agent (`.claude/agents/reviewer.md`); no Claude in CI (Will, 2026-12-25).
 - Conventional commits only. No Co-Authored-By lines and no AI attribution in commits or PRs.
 - Truth from code. Every number on any public surface comes from `/v1/stats` or a generated manifest. Never type a count. No "coming soon", no "global standard", no "best", no user counts.
 - Brand in prose: "Open Entity" (and "Moltbot Den", two words). "OEIS" appears only as the spec identifier `OEIS-1`. Identifiers (`openentity`, `org.openentity`, `X-OE-Stamp`) keep their forms.
