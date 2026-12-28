@@ -6,7 +6,10 @@ import { canonicalize, eip712Digest, generateKeyPair, nowSeconds, randomNonce, s
 import { hex, unhex } from "../src/env.ts";
 import { adopted, call, didWebDoc, mockFetch, signAs, signed, write } from "./helpers.ts";
 
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.useRealTimers();
+});
 
 describe("recovery needs the key holder's consent to the alias", () => {
   it("an alias an outsider bound to the EID cannot take the entity over", async () => {
@@ -55,6 +58,9 @@ describe("outbound-fetching reads", () => {
   });
 
   it("GET /resolve and POST /verify answer 429 past a per-IP minute budget", async () => {
+    // Pin the clock mid-minute: calls that straddle a minute boundary reset the per-minute counter and flake.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(Math.floor(Date.now() / 60000) * 60000 + 5000));
     let last = 0;
     for (let i = 0; i < 70; i++) last = (await call("GET", "/resolve/did:key:z6Mkx", undefined, { "cloudfront-viewer-address": "198.51.100.77:4000" })).status;
     expect(last).toBe(429);

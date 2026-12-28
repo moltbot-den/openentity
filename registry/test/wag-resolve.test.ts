@@ -1,10 +1,12 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { signObject } from "../src/sdk.ts";
 import { adopted, call, later, write } from "./helpers.ts";
 
 const ISS = "https://account.openentity.org/wag";
 const ext = (...identities: { iss: string; sub: string }[]) => ({ extensions: { "openentity:wag": { version: 1, identities } } });
 const find = async (iss: string, sub: string) => call("GET", `/resolve/wag?iss=${encodeURIComponent(iss)}&sub=${encodeURIComponent(sub)}`);
+
+afterEach(() => vi.useRealTimers());
 
 describe("GET /resolve/wag (spec/wag-profile.md section 5)", () => {
   it("lists the entities whose own document names the pair, as unconfirmed statements, and follows document updates", async () => {
@@ -37,6 +39,9 @@ describe("GET /resolve/wag (spec/wag-profile.md section 5)", () => {
   });
 
   it("shares the resolve rate limit and does not shadow /resolve/:did", async () => {
+    // Pin the clock mid-minute: calls that straddle a minute boundary reset the per-minute counter and flake.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(Math.floor(Date.now() / 60000) * 60000 + 5000));
     const { kp } = await adopted();
     expect((await call("GET", `/resolve/${kp.did}`)).body.didDocument.id).toBe(kp.did);
     let limited = 0;

@@ -13,6 +13,9 @@ const app = createApp(d), call = caller(app);
 afterEach(() => vi.useRealTimers());
 
 test("gate M3: ipOf refuses a request without the viewer address, and each address has its own bucket", async () => {
+  // Pin the clock mid-minute: calls that straddle a minute boundary reset the per-minute counter and flake.
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date(Math.floor(Date.now() / 60000) * 60000 + 5000));
   const install = () => JSON.stringify({ install_id: randomUUID(), platform: "ios" });
   const bare = await app.request(`${ORIGIN}/v1/installs`, { method: "POST", headers: { "content-type": "application/json" }, body: install() });
   expect([bare.status, (await bare.json()).error]).toEqual([503, "unavailable"]);

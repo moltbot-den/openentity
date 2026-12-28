@@ -4,10 +4,16 @@ import { scheduled } from "../src/index.ts";
 import { E, adopted, call, later, mockFetch, signed, write } from "./helpers.ts";
 
 const base = { spec: "openentity/1.0" };
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.useRealTimers();
+});
 
 describe("guards that had no test (conformance matrix rows 8, 33, 35, 36, 41, 46, 47)", () => {
   it("caps a record at 1,000 entries per EID per day (spec 10.4)", async () => {
+    // Pin the clock to midday UTC: a seed and a write that straddle midnight land in two daily windows.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(Math.floor(Date.now() / 86_400_000) * 86_400_000 + 43_200_000));
     const { kp } = await adopted();
     const day = new Date().toISOString().slice(0, 10);
     await E.db.run("INSERT INTO rate_events (key, window_start, count) VALUES ($1, $2, $3)", [`rec:${kp.did}`, day, 1000]);

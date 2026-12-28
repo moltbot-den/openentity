@@ -1,6 +1,8 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { buildDeclaration, generateKeyPair, mintStamp, nowSeconds, signObject } from "../src/sdk.ts";
 import { E, adopted, call, signed, stamp, write } from "./helpers.ts";
+
+afterEach(() => vi.useRealTimers());
 
 describe("adopt", () => {
   it("lists a new entity at L0 with a log index and receipt", async () => {
@@ -120,6 +122,9 @@ describe("stamp (spec 10.4)", () => {
   });
 
   it("caps writes per IP per day, summed over the IP's counter shards", async () => {
+    // Pin the clock to midday UTC: writes that straddle midnight land in two daily windows.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(Math.floor(Date.now() / 86_400_000) * 86_400_000 + 43_200_000));
     // 8 allowed, the 9th refused: an IP's counter is split over 8 rows, so this passes only if the shards are summed.
     const e = { ...E, IP_DAILY_LIMIT: "8" }, ip = { "cloudfront-viewer-address": `203.0.113.${Math.floor(Math.random() * 250)}:443` };
     const statuses: unknown[] = [];

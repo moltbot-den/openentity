@@ -2,7 +2,7 @@
 // The owner is the published throwaway owner of test-vectors/keylog-1/add-approver.json; its iPhone approver key signs the mandates.
 import { readFileSync } from "node:fs";
 import { p256 } from "@noble/curves/nist.js";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { E, adopted, call } from "./helpers.ts";
 import { approvalDigest, cartDigest, generateKeyPair, mandateDigest, signRequest, type KeyPair } from "../src/sdk.ts";
 import { evidenceIntact, sweepCommerce, type CommerceEnv } from "../src/commerce.ts";
@@ -48,6 +48,8 @@ async function check(kp: KeyPair, o: { cart: unknown; mandate?: unknown; policy?
   return { ...r, headers: sig };
 }
 const POLICY = { require_mandate: true, require_owner: true };
+
+afterEach(() => vi.useRealTimers());
 
 describe("Agent Commerce Check", () => {
   it("allows a cart a live mandate covers and returns evidence the merchant can check", async () => {
@@ -216,6 +218,9 @@ describe("Agent Commerce Check", () => {
   });
 
   it("rate limits per IP, needs no key or stamp, and rejects a malformed body", async () => {
+    // Pin the clock mid-minute: calls that straddle a minute boundary reset the per-minute counter and flake.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(Math.floor(Date.now() / 60000) * 60000 + 5000));
     expect((await call("POST", "/commerce/check", { nope: 1 }, { "x-forwarded-for": "10.9.9.9" }, CE)).body.error).toBe("bad_request");
     let last = 0;
     for (let i = 0; i < 31; i++) last = (await call("POST", "/commerce/check", { nope: 1 }, { "x-forwarded-for": "10.8.8.8" }, CE)).status;

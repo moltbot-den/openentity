@@ -2,7 +2,7 @@ import { generateKeyPairSync } from "node:crypto";
 import { createServer, type IncomingHttpHeaders } from "node:http2";
 import type { AddressInfo } from "node:net";
 import { jwtVerify } from "jose";
-import { afterAll, expect, test } from "vitest";
+import { afterAll, afterEach, expect, test, vi } from "vitest";
 import { apnsBody, apnsSender, fcmDisabled, pushData } from "../src/notify.ts";
 
 // A local cleartext HTTP/2 server stands in for APNs; the key is a throwaway P-256 key, not the team's.
@@ -24,6 +24,7 @@ const server = createServer((req, res) => {
 await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
 const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 afterAll(() => server.close());
+afterEach(() => vi.useRealTimers());
 
 const send = apnsSender({
   keyPem: key.privateKey.export({ format: "pem", type: "pkcs8" }).toString(), keyId: "KEY1234567", teamId: "7R835D5LDZ", topic: "org.openentity.app",
@@ -140,6 +141,9 @@ test("POST /v1/notify accepts social.mention and social.reply", async () => {
 });
 
 test("guard: /v1/notify refuses unsigned, foreign and replayed calls, unknown owners, bad types, and more than 600 a minute", async () => {
+  // Pin the clock mid-minute: a seeded count and the call after it that straddle a minute boundary land in two windows of the per-minute counter and flake.
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date(Math.floor(Date.now() / 60000) * 60000 + 5000));
   const o = await owner(d);
   expect([401, 403]).toContain((await app.request(`${ORIGIN}/v1/notify`, { method: "POST", body: JSON.stringify({ owner_did: o.ownerDid, type: "alert", id: "x" }) })).status); // unsigned
   expect((await notify({ owner_did: o.ownerDid, type: "alert", id: "x" }, { did: "did:web:evil.example#key-1" })).status).toBe(403);
