@@ -1,5 +1,4 @@
 import json
-import time
 
 import pytest
 from conftest import SCHEMAS, load
@@ -37,12 +36,13 @@ def test_report_is_signed_scrubbed_and_complete():
 
 def test_unregistered_route_gets_id_template_and_dedupes():
     posts = []
-    r = reporter(posts)
+    # Duplicates are dropped within a batch: batch=2 with a long interval holds both reports for one batch. With a
+    # 10 ms interval a stall between the two calls split them into two batches and both were posted.
+    r = LedgerReporter(url="https://ledger.test/v1", keypair=KP, batch=2, interval=30, post=lambda u, b: posts.append((u, json.loads(b))))
     g = RuthlessSchemaGuard(ledger=r, scope="all")
     violate(g)
     violate(g)
     r.flush()
-    time.sleep(0.05)
     assert [p[1]["path_template"] for p in posts] == ["/repos/{id}/pulls"]
 
 

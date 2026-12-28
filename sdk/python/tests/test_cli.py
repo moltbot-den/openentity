@@ -303,7 +303,6 @@ def test_verify_checks_continuity_link_proofs(capsys, tmp_path):
 @pytest.fixture
 def real_registry():
     """The real registry app (in-memory PGlite), not the stub. Skipped when the workspace is not installed."""
-    import shutil
     import socket
     import subprocess
     import time
@@ -311,12 +310,15 @@ def real_registry():
     from pathlib import Path
 
     root = Path(__file__).resolve().parents[3]
-    if not shutil.which("pnpm") or not (root / "registry/node_modules").exists():
+    tsx = root / "registry/node_modules/.bin/tsx"
+    if not tsx.exists():
         pytest.skip("registry workspace not installed")
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
         port = s.getsockname()[1]
-    p = subprocess.Popen(["pnpm", "--filter", "@openentity/registry", "local", str(port)], cwd=root, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    # tsx directly, as scripts/doc-snippets.mjs does: `pnpm run` does not pass SIGTERM on to the server, so the
+    # teardown timed out and left a registry running after every test.
+    p = subprocess.Popen([str(tsx), "scripts/local.ts", str(port)], cwd=root / "registry", stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     base = f"http://127.0.0.1:{port}"
     try:
         for _ in range(120):

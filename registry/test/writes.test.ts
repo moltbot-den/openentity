@@ -2,10 +2,16 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { generateKeyPair, nowSeconds, randomNonce, recordEntryHash, signObject, signProof, type KeyPair } from "../src/sdk.ts";
 import { E, adopted, call, didWebDoc, later, mockFetch, signAs, signed, write } from "./helpers.ts";
 
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.useRealTimers();
+});
 
 describe("document updates (spec 5.5)", () => {
   it("needs seq exactly previous plus one and a later updated", async () => {
+    // Pin the clock mid-minute: an update and its retry that straddle a minute boundary land in two windows of the one-per-minute limit.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(Math.floor(Date.now() / 60000) * 60000 + 5000));
     const { kp, document } = await adopted();
     const { proof: _p, ...base } = document as any;
     const skip = await signObject({ ...base, seq: 3, updated: later(60) }, kp);

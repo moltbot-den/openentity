@@ -282,6 +282,9 @@ test("gate lead: each pairing is a new link_epoch on agent.paired, and agent.unl
 });
 
 test("gate R5: an agent renews its product keys at most 6 times a day, then 429 until the next day", async () => {
+  // Pin the clock to midday UTC: renewals that straddle midnight land in two daily windows.
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date(Math.floor(Date.now() / 86_400_000) * 86_400_000 + 43_200_000));
   const o = await owner();
   const { kp } = await paired(o);
   for (let i = 0; i < 6; i++) expect((await asAgent(kp, "POST", "/v1/agent/credentials/renew")).status).toBe(200);

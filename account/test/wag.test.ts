@@ -1,6 +1,6 @@
 import { buildDocument, generateKeyPair, signObject, signRequest, verifyWag, wagEntity, type KeyPair } from "@openentity/sdk";
 import { jwtVerify, importJWK } from "jose";
-import { expect, test } from "vitest";
+import { afterEach, expect, test, vi } from "vitest";
 import { createApp } from "../src/app.ts";
 import { HOST, ORIGIN, caller, testDeps } from "./helpers.ts";
 
@@ -17,6 +17,8 @@ const ask = async (kp: KeyPair, body: unknown, o: { nonce?: string; headers?: Re
 const jwks = async () => (await call("GET", "/wag/jwks.json")).body.keys;
 const claimsOf = (jws: string) => JSON.parse(Buffer.from(jws.split(".")[1], "base64url").toString());
 const headerOf = (jws: string) => JSON.parse(Buffer.from(jws.split(".")[0], "base64url").toString());
+
+afterEach(() => vi.useRealTimers());
 
 test("discovery: the issuer is /wag, equal to iss in both metadata locations, and the key set is the token key", async () => {
   const a = (await call("GET", "/wag/.well-known/openid-configuration")).body;
@@ -125,6 +127,9 @@ test("a paused agent gets no grant, an unlinked or unknown one does", async () =
 });
 
 test("rate limit: 120 grants an hour per agent, then 429 with Retry-After; another agent is unaffected", async () => {
+  // Pin the clock mid-hour: a seeded hour and a grant that straddle the hour boundary land in two windows.
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date(Math.floor(Date.now() / 3600_000) * 3600_000 + 1800_000));
   const kp = await generateKeyPair(), other = await generateKeyPair();
   await d.db.run("DELETE FROM rate_events");
   const hour = String(Math.floor(Date.now() / 3600_000));
