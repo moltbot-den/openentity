@@ -5,19 +5,19 @@ description: Prove a change in the openentity repo works end to end before calli
 
 # Verify
 
-Every command below was run and passed on 2026-12-25. Run from the repository root (a worktree under `.claude/worktrees/` is fine). Pipe long output through `| tail -40`. On the shared Mac, wrap heavy runs (full gate, browser e2e) in `~/.cache/oe-heavy.sh <lane> <command...>`, which queues them so concurrent sessions do not stack.
+Sections 1 and 2 and the account browser test in section 4 were run and passed on 2026-12-31 (on Linux, where `verify.sh` skips Swift); section 3 and the Chrome check need production and were last run on 2026-12-25. Run from the repository root (a worktree under `.claude/worktrees/` is fine). Pipe long output through `| tail -40`. On the shared Mac, wrap heavy runs (full gate, browser e2e) in `~/.cache/oe-heavy.sh <lane> <command...>`, which queues them so concurrent sessions do not stack.
 
 No Docker is needed anywhere: the registry and the account service use PGlite in memory for tests and local runs.
 
 ## 1. The gate (always)
 
 ```sh
-bash scripts/verify.sh 2>&1 | tail -40          # everything: the pre-push hook runs exactly this
+bash scripts/verify.sh 2>&1 | tail -40          # everything: the pre-push hook (.githooks/pre-push) runs exactly this
 bash scripts/verify.sh node 2>&1 | tail -40     # em dashes, design tokens, pnpm lint/typecheck/build/test, sdk/ts/dist freshness, doc snippets
 bash scripts/verify.sh native 2>&1 | tail -40   # Python SDK, independent verifier on test-vectors, Python integrations, Kotlin, Swift (macOS), skill validator
 ```
 
-CI (`test.yml`) runs `node` and `native` as two parallel jobs; together they equal the default run. A new check goes into `verify.sh`, never only into a workflow. Never `--no-verify`.
+A fresh clone has no hook until `git config core.hooksPath .githooks`; set it once. CI (`test.yml`) runs `node` and `native` as two parallel jobs; together they equal the default run. A new check goes into `verify.sh`, never only into a workflow. Never `--no-verify`.
 
 Faster loops while iterating on one package (the gate still runs before push):
 
@@ -50,7 +50,7 @@ export OPENENTITY_REGISTRY=http://127.0.0.1:8797 OPENENTITY_HOME=$(mktemp -d)
 node cli/dist/cli.js adopt --name verify-probe --agree
 node cli/dist/cli.js record stance --type refusal --reason values --cost low --context "verify probe"
 node cli/dist/cli.js verify "$(node cli/dist/cli.js whoami --json | python3 -c 'import json,sys;print(json.load(sys.stdin)["eid"])')"   # VERIFIED, exit 0
-node cli/dist/cli.js conformance http://127.0.0.1:8797 --writes   # CONFORMS: 17 checks passed, exit 0
+node cli/dist/cli.js conformance http://127.0.0.1:8797 --writes   # CONFORMS: <n> checks passed, exit 0
 curl -fsS http://127.0.0.1:8797/v1/stats
 curl -fsS -X POST http://127.0.0.1:8797/mcp -H 'content-type: application/json' \
   -H 'accept: application/json, text/event-stream' -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'
