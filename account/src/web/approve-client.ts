@@ -27,7 +27,7 @@ export function approveClient(cfg: { products: Record<string, string> }) {
     for (const [k, val] of Object.entries(v.payload as Record<string, unknown>)) {
       const dt = document.createElement("dt"), dd = document.createElement("dd");
       dt.textContent = k.replace(/_/g, " ");
-      dd.textContent = typeof val === "string" ? val : JSON.stringify(val);
+      dd.textContent = (typeof val === "string" ? val : JSON.stringify(val)).replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]+/gu, " "); // no hidden or reordering characters in what the owner signs
       $("summary").append(dt, dd);
     }
     $("request-id").textContent = v.request_id;
