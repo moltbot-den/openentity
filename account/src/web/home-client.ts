@@ -327,10 +327,10 @@ export function homeClient(cfg: { serviceDid: string; rpId: string; turnstile: s
         const name = plain(a.label || `${a.framework ?? "agent"}${a.host ? ` on ${a.host}` : ""}`) || short;
         names.set(a.did, name);
         // First what this service knows, then the name the agent gave itself and what it says it is doing.
-        agentRow("agents", [part("line", `${a.state === "paused" ? "Paused" : "Active"}, ${ago(a.last_seen_at)}. ${short}`), part("said", name), ...(a.status ? [part("said", `${a.status.state}: ${a.status.summary}`)] : [])], name, [
-          a.state === "paused"
+        agentRow("agents", [part("line", `${a.identity ? `Stopped for good: this identity was ${a.identity === "recovered" ? "recovered to a new key. Pair the agent again with the new one" : "withdrawn"}` : a.stopping ? "Pausing, not finished yet. We keep trying; you can tap Pause again" : a.state === "paused" ? "Paused" : "Active"}, ${ago(a.last_seen_at)}. ${short}`), part("said", name), ...(a.status ? [part("said", `${a.status.state}: ${a.status.summary}`)] : [])], name, [
+          ...(a.identity ? [] : [a.state === "paused"
             ? ["Resume", async () => api("POST", `${url}/resume`, {}, await stepUp("agent.resume", { agent_did: a.did }))]
-            : ["Pause", () => api("POST", `${url}/pause`, { source: "web" })],
+            : ["Pause", () => api("POST", `${url}/pause`, { source: "web" })]] as [string, () => Promise<unknown>][]),
           ["Remove", async () => { if (confirm(`Remove ${short}? Its messages here are deleted and every product is told it is no longer yours. You can pair it again.`)) await api("DELETE", url); }],
         ]);
       }

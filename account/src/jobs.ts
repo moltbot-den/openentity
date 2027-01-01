@@ -1,6 +1,7 @@
 // Scheduled work (EventBridge, account-stack.ts): lambda.ts calls runJobs on every tick. Both lanes add their jobs to
 // JOBS; each must be quick, idempotent and safe to run twice at once.
 import type { Deps } from "./app.ts";
+import { finishStops, pauseEnded } from "./agents.ts";
 import { now } from "./db.ts";
 import { purgeTestAccounts, runDueDeletions } from "./deletion.ts";
 import { emitMetrics } from "./metrics.ts";
@@ -42,6 +43,8 @@ const JOBS: [string, (d: Deps) => Promise<unknown>][] = [
   // Push tokens removed 8 days ago, and tokens of installs with no session alive or ended in the last 8 days.
   ["push_tokens", (d) => d.db.run(`DELETE FROM push_tokens p WHERE p.removed_at < $1 OR NOT EXISTS (SELECT 1 FROM sessions s
     WHERE s.account_id = p.account_id AND s.install_id = p.install_id AND COALESCE(s.revoked_at, s.expires_at) > $1)`, [now() - 8 * 86_400])],
+  ["half_stopped", finishStops], // mandates a pause or an unlink could not end
+  ["ended_identities", pauseEnded], // paired agents whose identity was withdrawn or recovered
   ["identity_state", (d) => d.db.run("DELETE FROM identity_state WHERE state = 'active' AND checked_at < $1", [now() - 86_400])],
   ["sig_nonces", (d) => d.db.run("DELETE FROM sig_nonces WHERE expires_at < $1", [now() - 60])],
   // Agent channel rows past any use: acknowledged items after 7 days, pairings and step-up requests after a day, and

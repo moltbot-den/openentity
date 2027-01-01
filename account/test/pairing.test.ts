@@ -2,6 +2,7 @@ import { createPublicKey, verify as nodeVerify } from "node:crypto";
 import { buildPresentation, generateKeyPair, pairSas, signRequest, verifyResponse, type KeyPair } from "@openentity/sdk";
 import { afterEach, expect, test, vi } from "vitest";
 import { createApp } from "../src/app.ts";
+import { resume } from "../src/agents.ts";
 import { runJobs } from "../src/jobs.ts";
 import { wsEvent } from "../src/ws.ts";
 import { HOST, SERVICE_DID, approval, approvalHeader, caller, entry, ownerId, p256Key, registerRoot, signIn, testDeps } from "./helpers.ts";
@@ -251,6 +252,18 @@ test("GET /v1/paused: product-signed, signed back by the service, cursor-based, 
   const step = await poll(start.cursor);
   expect(step).toMatchObject({ since: start.cursor, changes: [{ agent_did: kp.did, state: "paused", seq: 1 }] });
   expect((await poll(step.cursor)).changes).toEqual([]);
+  // An identity that ended (current.ts) is paused by the job, on the feed, and nobody can lift it: not by resuming, not by removing the agent.
+  const other = await paired(o);
+  await d.db.run("INSERT INTO identity_state (did, state, checked_at) VALUES ($1, 'withdrawn', 1) ON CONFLICT (did) DO UPDATE SET state = 'withdrawn'", [other.kp.did]);
+  const before = (await poll()).cursor;
+  await runJobs(d);
+  await runJobs(d); // once, however often the job runs
+  expect((await poll(before)).changes).toMatchObject([{ agent_did: other.kp.did, state: "paused", seq: 1 }]);
+  const row = await d.db.first<any>("SELECT * FROM agents WHERE did = $1", [other.kp.did]);
+  await expect(resume(d, row)).rejects.toMatchObject({ status: 403, code: "withdrawn" });
+  expect((await call("GET", `/v1/agents/${other.kp.did}`, undefined, o.auth)).body).toMatchObject({ state: "paused", identity: "withdrawn" });
+  expect((await call("DELETE", `/v1/agents/${other.kp.did}`, undefined, o.auth)).status).toBeLessThan(300);
+  expect((await poll()).changes.map((c: any) => c.agent_did)).toContain(other.kp.did);
   expect((await call("GET", "/v1/paused?since=x", undefined, await signRequest({ method: "GET", url: `https://${HOST}/v1/paused?since=x`, privateKey: den, did: `${PRODUCTS[0]}#k1` }))).body.error).toBe("cursor_invalid");
   expect((await call("GET", "/v1/paused", undefined, await signRequest({ method: "GET", url: `https://${HOST}/v1/paused`, privateKey: kp, did: kp.did }))).body.error).toBe("unknown_signer");
 });

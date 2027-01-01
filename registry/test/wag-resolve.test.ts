@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { signObject } from "../src/sdk.ts";
-import { adopted, call, later, write } from "./helpers.ts";
+import { E, adopted, call, later, write } from "./helpers.ts";
 
 const ISS = "https://account.openentity.org/wag";
 const ext = (...identities: { iss: string; sub: string }[]) => ({ extensions: { "openentity:wag": { version: 1, identities } } });
@@ -27,6 +27,12 @@ describe("GET /resolve/wag (spec/wag-profile.md section 5)", () => {
     const next = await signObject({ ...base, seq: 2, updated: later(60), extensions: undefined }, kp);
     expect((await write("PUT", `/entities/${kp.did}/document`, kp.did, next)).status).toBe(200);
     expect((await find(ISS, sub)).body.entities).toEqual([]);
+  });
+
+  it("leaves out an identity that was replaced: its successor answers for the pair", async () => {
+    const { kp } = await adopted("Wag Rosa", ext({ iss: ISS, sub: "moved" })), next = await adopted("Wag Rosa", ext({ iss: ISS, sub: "moved" }));
+    await E.db.run("UPDATE entities SET successor_eid = $1 WHERE eid = $2", [next.kp.did, kp.did]);
+    expect((await find(ISS, "moved")).body.entities).toEqual([{ eid: next.kp.did }]);
   });
 
   it("indexes nothing from a malformed extension, needs no auth, and refuses bad queries", async () => {

@@ -12,7 +12,7 @@
 import { createHash } from "node:crypto";
 import type { Context, Hono } from "hono";
 import { type Mandate, mandateDigest } from "@openentity/sdk";
-import { type AgentRow, agentView, approvalView, pause, resume, setPermissions, signedJson, unlink, type ApprovalRow } from "./agents.ts";
+import { type AgentRow, agentView, approvalView, pause, pauseAll, resume, setPermissions, signedJson, unlink, type ApprovalRow } from "./agents.ts";
 import type { Deps } from "./app.ts";
 import { bump, newId, now } from "./db.ts";
 import { deliver } from "./ws.ts";
@@ -256,9 +256,9 @@ export function routes(app: Hono, d: Deps) {
     const { org } = await me(c, "approver"), src = source(await json(c));
     if (org.state === "active") await d.db.run("UPDATE orgs SET state = 'paused', seq = seq + 1 WHERE id = $1 AND state = 'active'", [org.id]);
     const active = (await orgAgents(org)).filter((a) => a.state === "active");
-    const done = await Promise.all(active.map((a) => pause(d, a, src)));
+    const paused = await pauseAll(d, active, src);
     await track(d, "org_paused", { source: src }, { owner: org.owner_did });
-    return c.json({ state: "paused", paused: done.filter(Boolean).length });
+    return c.json({ state: "paused", paused });
   });
 
   app.post("/v1/orgs/:id/resume", async (c) => {
