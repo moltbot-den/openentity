@@ -7,6 +7,7 @@ import type { Hono } from "hono";
 import { normalizeEid, pairSas, payloadDigest, trust, verifyPresentation } from "@openentity/sdk";
 import { type AgentRow, agentView, pause, productKeys } from "./agents.ts";
 import type { Deps } from "./app.ts";
+import { requireCurrent } from "./current.ts";
 import { bump, newId, now } from "./db.ts";
 import { bearer, fail, ipOf, json } from "./http.ts";
 import { track } from "./events.ts";
@@ -196,6 +197,7 @@ export function routes(app: Hono, d: Deps) {
     if (state === "expired" || state === "cancelled") fail(410, "code_expired", "this code expired; ask the owner for a new one");
     if (state !== "waiting") fail(409, "code_used", "this code was already used");
     const linkedTo = await d.db.first<{ account_id: string; org_id: string | null }>("SELECT account_id, org_id FROM agents WHERE did = $1 AND state <> 'unlinked'", [did]);
+    await requireCurrent(d, did); // pairing ends in product keys, and the account that shows the code can be the thief's own
     // An organisation's agent moves only by the org unlinking it: its pairer cannot take it back as a person's, nor into another org.
     if (linkedTo && (linkedTo.account_id !== p.account_id || linkedTo.org_id !== p.org_id)) fail(409, "agent_linked", "this agent is paired with another owner, who must unlink it first");
     const t = now();

@@ -8,6 +8,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import type { Hono } from "hono";
 import type { Deps } from "./app.ts";
+import { requireCurrent } from "./current.ts";
 import { bump, now } from "./db.ts";
 import { fail, ipOf, json } from "./http.ts";
 import { signJwt } from "./keys.ts";
@@ -62,6 +63,7 @@ export function routes(app: Hono, d: Deps) {
     // An agent its owner paused gets no new grant; one this service does not know is still allowed (the grant says only that this key holder controls this DID).
     const known = await d.db.first<{ state: string }>("SELECT state FROM agents WHERE did = $1 AND state <> 'unlinked'", [did]);
     if (known?.state === "paused") fail(423, "agent_paused", "the owner paused this agent");
+    await requireCurrent(d, did);
     const t = now();
     const grant = await signJwt(d.keys.token, { typ: "oauth-wag+jwt" }, {
       iss: issuer, sub: did, entity: did, aud, iat: t, nbf: t, exp: t + GRANT_TTL, jti: randomBytes(24).toString("base64url"),

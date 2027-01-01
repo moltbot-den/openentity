@@ -7,6 +7,7 @@ import { OpenEntityError, payloadDigest } from "@openentity/sdk";
 import type { Deps } from "./app.ts";
 import { bump, newId, now } from "./db.ts";
 import { bearer, fail, json } from "./http.ts";
+import { requireCurrent } from "./current.ts";
 import { type OrgRow, quorumOf } from "./orgbase.ts";
 import { track } from "./events.ts";
 import { covered, revokeFor } from "./mandates.ts";
@@ -298,6 +299,9 @@ export function routes(app: Hono, d: Deps) {
   app.post("/v1/agent/credentials/renew", async (c) => {
     const a = await pairedAgent(c, d);
     notPaused(a);
+    // The registry check comes before the day's count: an outage must not use up an honest agent's renewals. Its own limit bounds the reads.
+    await limit(d, `renew-check:${a.did}`, 30);
+    await requireCurrent(d, a.did); // these keys last 30 days
     await limit(d, `renew:${a.did}`, RENEWS_PER_DAY, "rate_limited", 86_400); // a renew loop cannot race the owner's narrowing (gate R5)
     const b = (await c.req.text()) ? await json(c) : {};
     const held = await productsOf(d, a.did);
