@@ -2749,7 +2749,8 @@ paths:
 
         The audience must be an https URL with no query or fragment and at most 512 characters, and never this service's
         own origin. A grant is refused for an agent its owner paused (423 agent_paused) and for an EID
-        the registry lists as withdrawn (403 withdrawn) or replaced by a new key (403 replaced). When the registry cannot be read, the grant is issued. At most 120 grants an hour per
+        the registry lists as withdrawn (403 withdrawn), also when a later key withdrew it, or as recovered to a new key (403
+        recovered). When the registry gives no clear answer: 503 registry_unreachable with Retry-After. At most 120 grants an hour per
         agent and 60 requests a minute per address (429 rate_limited with Retry-After).
       x-available: day-3
       security:
@@ -2778,12 +2779,15 @@ paths:
           description: 'error: signature_invalid, signature_replayed'
         '403':
           $ref: '#/components/responses/Error'
-          description: 'error: withdrawn, replaced'
+          description: 'error: withdrawn, recovered'
         '423':
           $ref: '#/components/responses/Error'
           description: 'error: agent_paused'
         '429':
           $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/Error'
+          description: 'error: registry_unreachable'
   /v1/notify:
     post:
       operationId: notify

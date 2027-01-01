@@ -7,6 +7,7 @@ import { OpenEntityError, payloadDigest } from "@openentity/sdk";
 import type { Deps } from "./app.ts";
 import { bump, newId, now } from "./db.ts";
 import { bearer, fail, json } from "./http.ts";
+import { requireCurrent } from "./current.ts";
 import { type OrgRow, quorumOf } from "./orgbase.ts";
 import { track } from "./events.ts";
 import { covered, revokeFor } from "./mandates.ts";
@@ -299,6 +300,7 @@ export function routes(app: Hono, d: Deps) {
     const a = await pairedAgent(c, d);
     notPaused(a);
     await limit(d, `renew:${a.did}`, RENEWS_PER_DAY, "rate_limited", 86_400); // a renew loop cannot race the owner's narrowing (gate R5)
+    await requireCurrent(d, a.did); // these keys last 30 days
     const b = (await c.req.text()) ? await json(c) : {};
     const held = await productsOf(d, a.did);
     const want: string[] = Array.isArray(b.products) ? b.products : held;

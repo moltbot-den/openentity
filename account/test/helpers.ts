@@ -35,6 +35,14 @@ export async function account(db: Db, id = `acct_${Math.random().toString(36).sl
 export const HOST = process.env.OE_TEST_HOST ?? "staging.account.openentity.org", ORIGIN = `https://${HOST}`, SERVICE_DID = `did:web:${HOST}`;
 const jwkOf = (k: KeyObject) => k.export({ format: "jwk" }) as any;
 
+/** The stand-in `inner`, with a registry that lists nobody: current.ts asks it about every agent that wants a grant, keys or a pairing. What `inner` answers wins. */
+const unlisted = (inner: typeof fetch) => (async (url: RequestInfo | URL, init?: RequestInit) => {
+  if (!/^https:\/\/openentity\.org\/v1\/entities\/[^/]+$/.test(String(url))) return inner(url, init);
+  const r = await inner(url, init).catch(() => null);
+  const e = r?.ok ? await r.json().catch(() => null) as object | null : null;
+  return e ? Response.json({ withdrawn: false, lineage: { successor: null }, ...e }) : Response.json({ error: "entity_not_found" }, { status: 404 });
+}) as typeof fetch;
+
 /** Throwaway stand-ins for the KMS keys (never real keys) and Deps for a test app. `codes` collects sent email codes. */
 export async function testDeps(over: Partial<Deps> = {}): Promise<Deps & { codes: string[] }> {
   const token = generateKeyPairSync("ec", { namedCurve: "P-256" }), did = generateKeyPairSync("ed25519"), close = generateKeyPairSync("ec", { namedCurve: "P-256" });
@@ -49,8 +57,7 @@ export async function testDeps(over: Partial<Deps> = {}): Promise<Deps & { codes
     sendCode: async (_e, code) => { codes.push(code); },
     apple: { native: ["org.openentity.app"], web: [] }, google: [], androidFingerprints: [], signinOpen: true,
     // Tests never reach the network: product calls, the registry and did:web lookups need a stand-in fetch.
-    fetch: (async (url: RequestInfo | URL) => { throw new Error(`no network in tests: ${String(url)}`); }) as typeof fetch,
-    codes, ...over,
+    codes, ...over, fetch: unlisted(over.fetch ?? ((async (url: RequestInfo | URL) => { throw new Error(`no network in tests: ${String(url)}`); }) as typeof fetch)),
   };
 }
 

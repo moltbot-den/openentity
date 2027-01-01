@@ -8,6 +8,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import type { Hono } from "hono";
 import type { Deps } from "./app.ts";
+import { requireCurrent } from "./current.ts";
 import { bump, now } from "./db.ts";
 import { fail, ipOf, json } from "./http.ts";
 import { signJwt } from "./keys.ts";
@@ -31,31 +32,6 @@ export function audienceOf(v: unknown, host: string): string {
   // This service's own origin (any spelling of the host: case, a trailing dot, the default port) is never an audience.
   if (u.hostname.replace(/\.$/, "") === host && (u.port === "" || u.port === "443")) fail(400, "invalid_audience", "a grant for this service's own origin would be confusable with an account token");
   return v as string;
-}
-
-const REGISTRY = "https://openentity.org";
-
-/**
- * Why the registry says this key no longer speaks for its identity, or null: the EID was withdrawn, or it was replaced by a new key
- * (rotation, migration or recovery). Both can mean the key was stolen, so its holder gets no more grants: only the current key does.
- * Refuses only on a clear answer: an EID the registry does not know may still sign in, and when the registry cannot be read the
- * grant is issued and the miss is logged, so a registry outage never locks every agent out of every product.
- */
-async function retired(d: Deps, did: string): Promise<{ code: "withdrawn" | "replaced"; message: string } | null> {
-  let why: string;
-  try {
-    const r = await (d.fetch ?? fetch)(`${REGISTRY}/v1/entities/${did}`, { headers: { accept: "application/json" }, redirect: "error", signal: AbortSignal.timeout(2000) });
-    if (r.status === 404) return null;
-    if (r.ok) {
-      const e = await r.json() as { withdrawn?: unknown; lineage?: { successor?: unknown } };
-      if (e.withdrawn === true) return { code: "withdrawn", message: "this identity was withdrawn and gets no more sign-in grants; adopt a new one" };
-      if (typeof e.lineage?.successor === "string") return { code: "replaced", message: "this identity moved to a new key; ask with the key of its successor, which the registry names" };
-      if (e.withdrawn === false) return null;
-    }
-    why = `answered ${r.status}`;
-  } catch (e) { why = (e as Error).name; }
-  console.warn(JSON.stringify({ wag: "registry state not checked", why }));
-  return null;
 }
 
 /** An optional scope or aud_tenant: absent, or a short printable string without control characters. */
@@ -87,8 +63,7 @@ export function routes(app: Hono, d: Deps) {
     // An agent its owner paused gets no new grant; one this service does not know is still allowed (the grant says only that this key holder controls this DID).
     const known = await d.db.first<{ state: string }>("SELECT state FROM agents WHERE did = $1 AND state <> 'unlinked'", [did]);
     if (known?.state === "paused") fail(423, "agent_paused", "the owner paused this agent");
-    const gone = await retired(d, did);
-    if (gone) fail(403, gone.code, gone.message);
+    await requireCurrent(d, did);
     const t = now();
     const grant = await signJwt(d.keys.token, { typ: "oauth-wag+jwt" }, {
       iss: issuer, sub: did, entity: did, aud, iat: t, nbf: t, exp: t + GRANT_TTL, jti: randomBytes(24).toString("base64url"),

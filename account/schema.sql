@@ -91,6 +91,13 @@ CREATE TABLE IF NOT EXISTS passkey_challenges (
   used_at bigint
 );
 
+-- What the registry last said about an identity (current.ts). 'withdrawn' and 'recovered' are final and kept; 'active' rows go after a day.
+CREATE TABLE IF NOT EXISTS identity_state (
+  did text PRIMARY KEY,
+  state text NOT NULL,
+  checked_at bigint NOT NULL
+);
+
 -- Fixed-window counters: key + window start; the primary key makes each increment atomic.
 CREATE TABLE IF NOT EXISTS rate_events (
   key text NOT NULL,
