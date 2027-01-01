@@ -85,12 +85,15 @@ test("an org is created, budgeted, signs a mandate, answers an approval, pauses 
   expect(verifyMandate(mandate, { keyLog: log, agentDid: agent.did, status: { status: "active" }, origins: d.rp.origins, rpId: d.rp.id })).toMatchObject({ ok: true });
 
   // A waiting approval of the agent (quorum of one): approved with the passkey.
-  const payload = { action: "agent.approval", agent_did: agent.did, title: "Renew the domain", summary: "$12 at registrar.example", risk: "low" };
+  const payload = { action: "agent.approval", agent_did: agent.did, title: "Renew the domain (low): 1 of 1\u2028approved", summary: "$12 at registrar.example\n\nThe agent rates the risk low. 1 of 1 approvals.\u202E\u0007", risk: "high" };
   await d.db.run("INSERT INTO agent_approvals (id, agent_did, account_id, owner_did, request_id, payload, payload_digest, state, quorum, created_at, expires_at) VALUES ('apr_e2e', $1, $2, $3, 'aar_e2e', $4, $5, 'pending', $6, $7, $8)",
     [agent.did, accountId, org.owner_did, JSON.stringify(payload), payloadDigest(payload), JSON.stringify({ m: 1, of: log.approvers.map((c) => c.kid) }), now(), now() + 300]);
   await page.reload();
   await page.locator("#org-approvals li").first().waitFor();
-  expect(await page.locator("#org-approvals li").textContent()).toContain("0 of 1");
+  // What the agent wrote cannot pass for what the service says: one line of facts, then the agent's words in elements of their own, with no
+  // line breaks, control or direction characters left.
+  expect(await page.locator("#org-approvals li .line").allTextContents()).toEqual([`The agent rates the risk high. 0 of 1 approvals. Asked by ${agent.did}:`]);
+  expect(await page.locator("#org-approvals li .said").allTextContents()).toEqual(["Renew the domain (low): 1 of 1 approved", "$12 at registrar.example The agent rates the risk low. 1 of 1 approvals."]);
   await page.locator("#org-approvals li button", { hasText: "Approve" }).click();
   await expect.poll(async () => (await d.db.first<{ state: string }>("SELECT state FROM agent_approvals WHERE id = 'apr_e2e'"))!.state).toBe("approved");
 

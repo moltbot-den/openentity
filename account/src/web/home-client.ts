@@ -4,6 +4,10 @@
 export function homeClient(cfg: { serviceDid: string; rpId: string; turnstile: string | null; google: string | null; error: string | null; testSignIn: boolean }) {
   const $ = (id: string) => document.getElementById(id) as HTMLElement & HTMLInputElement & HTMLButtonElement;
   const show = (id: string, on = true) => { $(id).hidden = !on; };
+  // Text an agent or another person wrote: control, direction and line-break characters go, and every value gets an element of its own, so
+  // one value cannot pass for the line next to it. `said` marks what the agent wrote; `line` is what this service knows.
+  const plain = (v: unknown) => String(v ?? "").replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]+/gu, " ").trim();
+  const part = (cls: "line" | "said", v: unknown) => Object.assign(document.createElement("span"), { className: cls, textContent: plain(v) });
   const say = (id: string, text: string) => { $(id).textContent = text; show(id, !!text); };
   const b64u = (b: ArrayBuffer | Uint8Array) => btoa(String.fromCharCode(...new Uint8Array(b instanceof Uint8Array ? b : new Uint8Array(b)))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
   const bytes = (s: string) => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/")), (ch) => ch.charCodeAt(0));
@@ -261,9 +265,10 @@ export function homeClient(cfg: { serviceDid: string; rpId: string; turnstile: s
         if (!Number.isSafeInteger(n) || n < 1) throw new Error("Enter an amount like 25 or 25.50.");
         return n;
       };
-      const row = (list: string, text: string, ...buttons: [string, () => Promise<unknown>][]) => {
+      const row = (list: string, text: string | HTMLElement[], ...buttons: [string, () => Promise<unknown>][]) => {
         const li = document.createElement("li"), span = document.createElement("span");
-        span.textContent = text;
+        if (typeof text === "string") span.textContent = plain(text);
+        else { li.className = "wide"; span.append(...text); }
         li.append(span);
         for (const [label, run] of buttons) {
           const b = document.createElement("button");
@@ -331,7 +336,7 @@ export function homeClient(cfg: { serviceDid: string; rpId: string; turnstile: s
             await api("POST", `/v1/orgs/${org.id}/mandates`, { ...draft.mandate, signature: { device_id: kid, form: "webauthn", signature: sig.signature, authenticator_data: sig.authenticator_data, client_data_json: sig.client_data_json } });
           };
           const resume = async () => api("POST", `${url}/resume`, {}, await orgStepUp("agent.resume", { agent_did: a.did }));
-          row("org-agents", `${a.label ?? a.did.slice(0, 24)}: ${a.state}${a.team ? `, team ${a.team}` : ""}${a.cost_centre ? `, ${a.cost_centre}` : ""}`,
+          row("org-agents", `${a.state === "paused" ? "Paused" : "Active"}: ${a.label ?? a.did.slice(0, 24)}${a.team ? `, team ${a.team}` : ""}${a.cost_centre ? `, ${a.cost_centre}` : ""}`,
             ...(approver && a.state === "active" ? ([["Pause", async () => api("POST", `${url}/pause`, { source: "web" })]] as [string, () => Promise<unknown>][]) : []),
             ...(admin && a.state === "paused" ? ([["Resume", resume]] as [string, () => Promise<unknown>][]) : []),
             ...(admin ? ([["Team and cost centre", tags], ["Sign a mandate", mandate]] as [string, () => Promise<unknown>][]) : []));
@@ -341,7 +346,7 @@ export function homeClient(cfg: { serviceDid: string; rpId: string; turnstile: s
         }
         for (const r of (await api("GET", `/v1/orgs/${org.id}/approvals`)).approvals) {
           const decide = (decision: string) => async () => api("POST", `/v1/orgs/${org.id}/approvals/${r.id}/decision`, {}, await approvalFor(r.approval_request, decision));
-          row("org-approvals", `${r.title} (${r.risk}): ${r.votes.filter((v: any) => v.decision === "approve").length} of ${r.quorum.m}, ${r.summary}`, ...(approver ? ([["Approve", decide("approve")], ["Deny", decide("deny")]] as [string, () => Promise<unknown>][]) : []));
+          row("org-approvals", [part("line", `The agent rates the risk ${r.risk}. ${r.votes.filter((v: any) => v.decision === "approve").length} of ${r.quorum.m} approvals. Asked by ${r.agent_did}:`), part("said", r.title), part("said", r.summary)], ...(approver ? ([["Approve", decide("approve")], ["Deny", decide("deny")]] as [string, () => Promise<unknown>][]) : []));
         }
       };
 

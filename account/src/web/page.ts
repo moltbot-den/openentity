@@ -30,6 +30,7 @@ input{display:block;width:100%;min-height:48px;margin:8px 0;padding:12px;border-
 ul.list{list-style:none;padding:0;margin:0}ul.list li{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}
 ul.list li button{width:auto;min-height:36px;margin:0;padding:6px 12px}
 header a,footer a{color:inherit}footer{margin-top:40px;display:flex;flex-wrap:wrap;gap:4px 20px;font-size:14px;color:var(--muted)}footer a{display:inline-block;padding:10px 0}
+.line,.said{display:block;overflow-wrap:anywhere}.said{margin-top:6px;padding-left:10px;border-left:3px solid var(--line)}ul.list li.wide{flex-wrap:wrap;justify-content:flex-start}ul.list li.wide>span{flex:1 0 100%}
 .error{color:var(--danger)}.note{color:var(--muted);font-size:14px}.warn{color:var(--warn)}
 .code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:32px;letter-spacing:6px;text-align:center;margin:12px 0}
 [hidden]{display:none!important}
