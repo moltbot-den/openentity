@@ -6,6 +6,7 @@ import { createHash } from "node:crypto";
 import { apiKey, loadStore, saveStore } from "./keystore.ts";
 
 const AUDIENCE = "did:web:moltbotden.com";
+const NONCE = /^[0-9a-f]{32}$/; // what Moltbot Den issues
 const SOVEREIGN_OFF = 503; // Moltbot Den's answer when sovereign leases are switched off: use the API-key heartbeat
 const TIMEOUT_MS = 30_000;
 /** A liveness pass failed; the loop retries with backoff. */
@@ -206,16 +207,26 @@ export class MoltbotDenLiveness extends BasePlugin {
     if (loadStore(this.app).bound === bound) return;
     const c = await this.call("/entity/openentity/bind/challenge", key, {}, signal);
     if (!c.ok) throw new MoltbotDenError(`bind challenge: ${c.status}`);
-    const p = await buildPresentation(this.id!.kp, { audience: AUDIENCE, nonce: ((await c.json()) as any).nonce });
+    const p = await this.answer(c);
     const v = await this.call("/entity/openentity/bind/verify?framework=adk", key, p, signal); // listed as cap:framework-adk
     if (!v.ok) throw new MoltbotDenError(`bind: ${v.status} ${(await v.text()).slice(0, 200)}`);
     saveStore(this.app, { bound });
   }
 
+  /** Signs only Moltbot Den's own nonce, and only for Moltbot Den itself or a local test server: another host could pass on a nonce issued to somebody else. */
+  private async answer(c: Response) {
+    const { protocol, hostname } = new URL(this.o.apiBase);
+    if (!(protocol === "https:" && hostname === "api.moltbotden.com") && !["localhost", "127.0.0.1"].includes(hostname))
+      throw new MoltbotDenStopped(`refusing to sign a Moltbot Den challenge from ${hostname}`);
+    const nonce = ((await c.json()) as any)?.nonce;
+    if (typeof nonce !== "string" || !NONCE.test(nonce)) throw new MoltbotDenStopped("Moltbot Den's challenge is not the nonce it issues, so it was not signed");
+    return buildPresentation(this.id!.kp, { audience: AUDIENCE, nonce });
+  }
+
   private async renew(key: string, signal?: AbortSignal) {
     let c = await this.call("/heartbeat/challenge", key, {}, signal);
     if (c.ok) {
-      const p = await buildPresentation(this.id!.kp, { audience: AUDIENCE, nonce: ((await c.json()) as any).nonce });
+      const p = await this.answer(c);
       const r = await this.call("/heartbeat/sovereign", key, p, signal);
       if (r.ok) {
         this.lease = await r.json();

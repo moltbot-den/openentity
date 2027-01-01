@@ -53,6 +53,7 @@ import {
   normalizeEid,
   noteVkey,
   nowSeconds,
+  ownDocument,
   pair,
   pairSas,
   parseJson,
@@ -99,7 +100,7 @@ import {
   wagExchange,
   wagToken,
   withdraw
-} from "./chunk-EQNTLF3T.js";
+} from "./chunk-2XSNPQJD.js";
 export {
   A2A_EXTENSION_URI,
   CLIENTS,
@@ -155,6 +156,7 @@ export {
   normalizeEid,
   noteVkey,
   nowSeconds,
+  ownDocument,
   pair,
   pairSas,
   parseJson,

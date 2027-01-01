@@ -293,11 +293,20 @@ def test_recover_two_steps(url, home, capsys):
     assert (home / "current").read_text().strip() == new and not (home / new / "pending-recovery.json").exists()
 
 
+def test_recover_signs_nothing_from_a_document_the_registry_changed(url, home, capsys, monkeypatch):
+    real = cli.Reg.get
+    monkeypatch.setattr(cli.Reg, "get", lambda self, p: {**real(self, p), "operator": {"kind": "human", "name": "Mallory", "custody": "operator", "can_change": []}} if p.endswith("/document") else real(self, p))
+    before = sorted(p.name for p in home.iterdir())
+    code, _, err = run(capsys, "recover", "--previous", KP.did, "--via", "did:web:example.com", "--registry", url)
+    assert code == 3 and "nothing was signed" in err
+    assert sorted(p.name for p in home.iterdir()) == before  # no successor key or document was written
+
+
 def test_verify_presentation_offline(home, capsys, tmp_path):
-    p = core.build_presentation(KP, "https://v.example", "n1")
+    p = core.build_presentation(KP, "https://v.example", "n1" * 8)
     f = tmp_path / "p.json"
     f.write_text(json.dumps(p))
-    code, out = j(capsys, "verify-presentation", str(f), "--audience", "https://v.example", "--nonce", "n1")
+    code, out = j(capsys, "verify-presentation", str(f), "--audience", "https://v.example", "--nonce", "n1" * 8)
     assert code == 0 and out["ok"]
     assert run(capsys, "verify-presentation", str(f), "--audience", "https://v.example", "--nonce", "other")[0] == 3
     assert run(capsys, "verify-presentation", str(f))[0] == 1

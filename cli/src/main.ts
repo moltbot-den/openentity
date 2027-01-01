@@ -46,6 +46,7 @@ Usage: openentity <command> [options]   (also: oe)
   alias add domain|wallet|erc8004|platform <value>
   verify <file|url|eid> | resolve <did>
   present --audience <verifier> --nonce <nonce> [--no-attestations]
+                            (audience is the service you meant to reach: type it yourself, never copy it from the reply)
   verify-presentation <file> --audience <a> --nonce <n>      (offline; exit 3 on failure)
   dispute --subject <eid> [--object <sha256>] --reason impersonation|illegal_content|inaccurate|other --statement <text>
   find --capability <c> [--q <text> --alias-type <type> --level L1]

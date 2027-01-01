@@ -143,6 +143,7 @@ def _migrate_legacy(args):
                 continue
             reg = Reg(k.get("registry") or _registry_url(args))
             ent = reg.get(f"/v1/entities/{kp.did}")
+            core.own_document(ent["document"], kp.did)  # a later `document push` signs a copy of it
             entries = _record_entries(reg, kp.did)
             d = _create_dir(kp, ent["document"], {"registry": reg.base, "docSeq": ent["document"].get("seq", 1), "recordPushed": len(entries),
                                                   **({"level": ent["level"]} if ent.get("level") else {})}, ent.get("declaration"))
@@ -1348,7 +1349,10 @@ def _recover(args):
     if not args.previous or not args.via:
         raise _usage("recover --previous <eid> --via <alias value>   (then recover --eid <new eid> --proof <file>)")
     reg = Reg(_registry_url(args))
-    prev = reg.get(f"/v1/entities/{args.previous}/document")
+    try:
+        prev = core.own_document(reg.get(f"/v1/entities/{args.previous}/document"), args.previous, _resolver)
+    except VerificationError as e:
+        raise CliError(EXIT_VERIFY, str(e))
     kp = _kp_from_jwk(_read_json(args.to)) if args.to else core.KeyPair()
     created = core.now_seconds()
     doc = core.sign_object(_successor_doc(prev, kp, args, created), kp, created)

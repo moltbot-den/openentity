@@ -193,10 +193,31 @@ export async function checkStamp(header: string, bits: number, eid: string, now:
   return null;
 }
 
+/**
+ * The entity's own document as a registry served it, or a throw. Call it before building a new document from a fetched one: whatever a
+ * registry slips in (an operator, a sign-in identity, an alias) would otherwise be signed by the entity's key as its own words.
+ */
+export async function ownDocument<T = any>(doc: unknown, eid: string, resolver?: Resolver): Promise<T> {
+  const d = doc as any, r = d && typeof d === "object" ? await verifyObject(d, resolver) : { ok: false as const, error: "not an object", signer: undefined };
+  if (!r.ok || normalizeEid(r.signer ?? "") !== normalizeEid(eid) || normalizeEid(String(d.eid)) !== normalizeEid(eid))
+    throw new OpenEntityError("verification_failed", `the registry's copy of the document is not signed by ${eid}, so nothing was signed (${r.ok ? `it is ${d.eid}, signed by ${r.signer}` : r.error})`);
+  return d as T;
+}
+
 // ---------- presentations (spec 4.7) ----------
 
-/** Sign a proof of control of `kp`'s EID for one audience and one verifier-issued nonce, optionally carrying attestations. */
+/** What a nonce may look like: one token of 16 to 256 characters, no spaces, quotes or braces. Enough for base64, base64url, base58, hex and `pair:<code>`. */
+const NONCE = /^[A-Za-z0-9._~:+/=-]{16,256}$/;
+
+/**
+ * Sign a proof of control of `kp`'s EID for one audience and one verifier-issued nonce, optionally carrying attestations.
+ * This is the one safe way to answer a challenge with an identity key: never sign text a server sent (spec 4.7).
+ * `audience` is the service you meant to reach, from your own code or settings. Never take it from the server's reply:
+ * a hostile server can pass on another service's challenge and use your answer there. `nonce` is the only thing it may choose.
+ */
 export async function buildPresentation(kp: KeyPair, opts: { audience: string; nonce: string; attestations?: object[] }): Promise<object> {
+  if (typeof opts.audience !== "string" || !/^[\x21-\x7e]{1,512}$/.test(opts.audience)) throw new OpenEntityError("invalid_input", "audience is the origin or DID of the service you meant to reach");
+  if (typeof opts.nonce !== "string" || !NONCE.test(opts.nonce)) throw new OpenEntityError("invalid_input", "the nonce is not a plain token of 16 to 256 characters, so it was not signed");
   const created = nowSeconds();
   return signObject({ spec: SPEC, type: "Presentation", eid: kp.did, audience: opts.audience, nonce: opts.nonce, created, ...(opts.attestations?.length ? { attestations: opts.attestations } : {}) }, kp, created);
 }

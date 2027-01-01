@@ -115,7 +115,7 @@ def rotate(seed: bytes, registry: str = DEFAULT_REGISTRY, new_seed: bytes | None
     the successor and submits. Persists nothing: on success save `seed_hex` of the result, and only then retire the old seed."""
     registry = registry.rstrip("/")
     old, new = core.KeyPair(seed), core.KeyPair(new_seed)
-    prev_doc = _request(f"{registry}/v1/entities/{old.did}/document")
+    prev_doc = core.own_document(_request(f"{registry}/v1/entities/{old.did}/document"), old.did)
     body = core.build_rotation(old, new, core.successor_document(prev_doc, new), basis)
     bits = int(_request(f"{registry}/v1/spec")["stamp_bits"])
     out = _request(f"{registry}/v1/continuity", body, {"x-oe-stamp": core.mint_stamp(bits, new.did)})

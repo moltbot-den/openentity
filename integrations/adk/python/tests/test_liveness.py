@@ -2,6 +2,8 @@ import asyncio
 import types
 
 import httpx
+import openentity
+import pytest
 
 from openentity import core
 
@@ -47,12 +49,21 @@ async def test_first_run_adopts_registers_binds_then_renews(den, ident, registry
     await p.close()
 
 
+@pytest.mark.parametrize("nonce,base", [("POST https://account.openentity.org/wag/token", None), ('{"type":"Presentation"}', None), ("B" * 32, None), ("a" * 31, None), (None, None),
+                                        ("a" * 32, "https://api.moltbotden.com.evil.example"), ("a" * 32, "http://api.moltbotden.com"), ("a" * 32, "https://evil.example")])
+async def test_signs_only_moltbot_dens_own_nonce_for_moltbot_den(nonce, base, ident, monkeypatch):
+    monkeypatch.setattr(openentity, "present", lambda *a: pytest.fail("signed"))
+    p = MoltbotDenLiveness(identity=ident, **({"api_base": base} if base else {}))
+    with pytest.raises(MoltbotDenStopped):
+        await p._answer(httpx.Response(200, json={"nonce": nonce}))
+
+
 async def test_presentations_are_signed_for_moltbotden_with_the_nonce(den, ident, registry):
     p = plugin(den, ident)
     await p.before_run_callback(invocation_context=CTX)
     await settle(p)
     sent = {path: body for path, _, body in den.calls}
-    for path, nonce in (("/entity/openentity/bind/verify", "nonce-bind-0123456789"), ("/heartbeat/sovereign", "nonce-renew-0123456789")):
+    for path, nonce in (("/entity/openentity/bind/verify", "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"), ("/heartbeat/sovereign", "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee")):
         v = core.verify_presentation(sent[path], "did:web:moltbotden.com", nonce)
         assert v["ok"] and v["eid"] == ident.did, v["errors"]
         assert not core.verify_presentation(sent[path], "did:web:evil.example", nonce)["ok"]

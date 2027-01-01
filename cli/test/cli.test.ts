@@ -416,6 +416,18 @@ describe("document and continuity", () => {
     expect(fake.links).toHaveLength(0);
   });
 
+  it("recover copies a document only when the previous key signed it (guard: a hostile registry adds its own operator)", async () => {
+    const { eid } = await adopted(), ent = fake.entities.get(eid)!, real = ent.document;
+    ent.document = { ...real, operator: { kind: "human", name: "Mallory", custody: "operator", can_change: [] } };
+    const before = await readdir(home);
+    const bad = await cli("recover", "--previous", eid, "--via", "did:web:example.com", "--registry", fake.url);
+    expect(bad.code).toBe(3);
+    expect(bad.err).toMatch(/nothing was signed/);
+    expect(await readdir(home)).toEqual(before); // no successor key or document was written
+    ent.document = real;
+    expect((await cli("recover", "--previous", eid, "--via", "did:web:example.com", "--registry", fake.url)).code).toBe(0);
+  });
+
   it("rotate --dry-run prints a valid signed link and changes nothing", async () => {
     const { eid } = await adopted();
     const before = await readdir(home);

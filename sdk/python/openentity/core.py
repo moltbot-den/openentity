@@ -12,7 +12,7 @@ from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey, Ed25519PublicKey
 from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 
-from .errors import InvalidInputError
+from .errors import InvalidInputError, VerificationError
 
 # The public names. The old 0.5 names (last line of the file) stay importable from `openentity.core` but are not re-exported.
 __all__ = [
@@ -21,7 +21,7 @@ __all__ = [
     "did_key_from_public_key", "public_key_from_did_key", "verification_method_id", "normalize_eid",
     "generate_key_pair", "key_pair_from_seed", "now_seconds", "random_nonce", "check_timestamp",
     "sign_proof", "sign_object", "verify_object", "default_resolver", "successor_document", "build_rotation",
-    "eip712_digest", "recover_eip712", "build_presentation", "verify_presentation",
+    "eip712_digest", "recover_eip712", "build_presentation", "own_document", "verify_presentation",
     "mint_stamp", "check_stamp", "leaf_hash", "node_hash", "merkle_root", "inclusion_proof", "verify_inclusion",
     "verify_note", "log_leaf",
     "build_document", "build_declaration", "hash_data", "verify_proof", "key_pair_from_jwk", "consistency_proof", "verify_consistency",
@@ -371,12 +371,31 @@ def verify_proof(obj: dict, proof: dict, resolver=default_resolver) -> tuple[boo
         return False, f"{type(e).__name__}: {e}"
 
 
+def own_document(doc, eid: str, resolver=default_resolver) -> dict:
+    """The entity's own document as a registry served it, or VerificationError. Call it before building a new document from a fetched one:
+    whatever a registry slips in (an operator, a sign-in identity, an alias) would otherwise be signed by the entity's key as its own words."""
+    ok, signer = verify_object(doc, resolver) if isinstance(doc, dict) else (False, "not an object")
+    if not ok or normalize_eid(signer) != normalize_eid(eid) or normalize_eid(str(doc.get("eid"))) != normalize_eid(eid):
+        raise VerificationError(f"the registry's copy of the document is not signed by {eid}, so nothing was signed (" + (f"it is {doc.get('eid')}, signed by {signer}" if ok else signer) + ")")
+    return doc
+
+
 # ---- presentations (spec 4.7) ----
 def _ts(s: str) -> datetime:
     return datetime.strptime(s, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
 
 
+_NONCE = re.compile(r"[A-Za-z0-9._~:+/=-]{16,256}")  # base64, base64url, base58, hex and pair:<code>; no spaces, quotes or braces
+
+
 def build_presentation(kp: KeyPair, audience: str, nonce_: str, attestations: list | None = None) -> dict:
+    """The one safe way to answer a challenge with an identity key: never sign text a server sent (spec 4.7).
+    `audience` is the service you meant to reach, from your own code or settings, never from the server's reply: a hostile server
+    can pass on another service's challenge and use your answer there. The nonce is the only thing it may choose."""
+    if not isinstance(audience, str) or not re.fullmatch(r"[\x21-\x7e]{1,512}", audience):
+        raise InvalidInputError("audience is the origin or DID of the service you meant to reach")
+    if not isinstance(nonce_, str) or not _NONCE.fullmatch(nonce_):
+        raise InvalidInputError("the nonce is not a plain token of 16 to 256 characters, so it was not signed")
     created = now_seconds()
     obj = {"spec": SPEC, "type": "Presentation", "eid": kp.did, "audience": audience, "nonce": nonce_, "created": created}
     return sign_object({**obj, "attestations": attestations} if attestations else obj, kp, created)

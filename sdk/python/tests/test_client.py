@@ -8,6 +8,7 @@ from urllib.parse import parse_qs, urlparse
 import pytest
 
 from openentity import cli, client, core
+from openentity.errors import VerificationError
 
 SEED = bytes.fromhex("9d61b19deffd5a60ba844af492ec2cc44449c5697b326919703bac031cae7f60")  # RFC 8032 test 1, public
 SUBJECT = "did:key:z6MkhaXgBZDvotDkL5257faiztiGiC2QtKLGpbnnEGta2doK"
@@ -331,8 +332,8 @@ def test_cli_exit_codes(url, home, capsys, monkeypatch):
     code, _, err = run(capsys, "dispute", "--subject", SUBJECT, "--reason", "spite", "--statement", "x", "--json", *reg)
     assert code == 1 and json.loads(err)["code"] == 1
     assert run(capsys, "dispute", "--subject", SUBJECT, "--reason", "other", "--statement", "x", *reg)[0] == 0
-    assert run(capsys, "present", "--audience", "https://v.example", "--nonce", "n1", *reg)[0] == 0
-    assert json.loads(run(capsys, "present", "--audience", "a", "--nonce", "n", "--no-attestations", *reg)[1])["type"] == "Presentation"
+    assert run(capsys, "present", "--audience", "https://v.example", "--nonce", "n1" * 8, *reg)[0] == 0
+    assert json.loads(run(capsys, "present", "--audience", "a", "--nonce", "n" * 16, "--no-attestations", *reg)[1])["type"] == "Presentation"
     assert SUBJECT in run(capsys, "find", "--capability", "code-review", *reg)[1]
     assert run(capsys, "find", "--capability", "x", "--registry", "http://127.0.0.1:1")[0] == 2  # unreachable
     for bad in ("bogus", "record"):  # argparse usage errors exit 1, not argparse's 2
@@ -375,6 +376,20 @@ def test_rotate_signs_with_both_keys_stamps_for_the_successor_and_returns_the_ne
     assert [p["verificationMethod"].split("#")[0] for p in link["proofs"]] == [KP.did, new.did]
     assert body["document"]["eid"] == new.did and body["document"]["seq"] == 1 and body["document"]["continuity"]["previous"] == KP.did
     assert core.check_stamp([s for m, p, _, s in Stub.log if p == "/v1/continuity"][0], BITS, new.did) is None
+
+
+def test_a_document_the_registry_changed_is_never_signed(url, monkeypatch):
+    """A hostile registry adds an operator or a sign-in identity to the document a rotation copies."""
+    good, other = client._request(f"{url}/v1/entities/{KP.did}/document"), core.KeyPair()
+    bare = {k: v for k, v in good.items() if k != "proof"}
+    for forged in ({**good, "extensions": {"openentity:wag": {"version": 1, "identities": [{"iss": "https://evil.example", "sub": "x"}]}}},
+                   core.sign_object(bare, other), {**core.sign_object({**bare, "eid": other.did}, other)}, bare, [], None):
+        real = client._request
+        monkeypatch.setattr(client, "_request", lambda u, *a, **k: forged if u.endswith("/document") else real(u, *a, **k))
+        with pytest.raises(VerificationError, match="nothing was signed"):
+            client.rotate(SEED, registry=url)
+        monkeypatch.setattr(client, "_request", real)
+    assert not posts("/v1/continuity")
 
 
 def test_rotate_the_registry_refuses_raises_and_returns_nothing(url):
