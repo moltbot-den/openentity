@@ -29,7 +29,7 @@ button:disabled{opacity:.5;cursor:default}
 input{display:block;width:100%;min-height:48px;margin:8px 0;padding:12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--text);font:inherit}
 ul.list{list-style:none;padding:0;margin:0}ul.list li{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}
 ul.list li button{width:auto;min-height:44px;margin:0;padding:6px 12px}
-ul.list li.agent{flex-wrap:wrap;justify-content:flex-start}ul.list li.agent>span{flex:1 0 100%;overflow-wrap:anywhere;white-space:pre-line}
+.line,.said{display:block;overflow-wrap:anywhere}.said{margin-top:6px;padding-left:10px;border-left:3px solid var(--line)}ul.list li.wide{flex-wrap:wrap;justify-content:flex-start}ul.list li.wide>span{flex:1 0 100%}
 fieldset{border:0;margin:16px 0 8px;padding:0}legend{padding:0;font-weight:600}label{display:flex;align-items:center;gap:12px;min-height:44px}input[type=checkbox]{display:inline-block;width:22px;min-height:22px;margin:0;accent-color:var(--accent)}
 header a,footer a{color:inherit}footer{margin-top:40px;display:flex;flex-wrap:wrap;gap:4px 20px;font-size:14px;color:var(--muted)}footer a{display:inline-block;padding:10px 0}
 .line,.said{display:block;overflow-wrap:anywhere}.said{margin-top:6px;padding-left:10px;border-left:3px solid var(--line)}ul.list li.wide{flex-wrap:wrap;justify-content:flex-start}ul.list li.wide>span{flex:1 0 100%}

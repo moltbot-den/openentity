@@ -25,7 +25,17 @@ export function homeClient(cfg: { serviceDid: string; rpId: string; turnstile: s
   };
   const web = { platform: "web" };
   let token = "", renewing: Promise<unknown> | null = null;
-  const renew = async () => { token = (await api("POST", "/v1/token", { grant_type: "refresh_token", audience: [cfg.serviceDid] })).tokens[0].access_token; };
+  /** The session an access token belongs to. Read without checking the signature: it only decides whether this page is still the same sign-in. */
+  const sidOf = (t: string) => { try { return String(JSON.parse(new TextDecoder().decode(bytes(t.split(".")[1]))).sid ?? ""); } catch { return ""; } };
+  let sid = "";
+  const renew = async () => {
+    const t = (await api("POST", "/v1/token", { grant_type: "refresh_token", audience: [cfg.serviceDid] })).tokens[0].access_token;
+    // The cookie is shared by every tab. If someone signed in again elsewhere, this page shows another account than the cookie now names,
+    // and a repeated "Pause every agent" or "Delete" would hit that one. Start over instead of repeating anything.
+    if (sid && sidOf(t) !== sid) { location.replace("/"); await new Promise(() => {}); }
+    sid = sidOf(t);
+    token = t;
+  };
   const api = async (method: string, path: string, body?: unknown, headers: Record<string, string> = {}, retried = false): Promise<any> => {
     const sent = token;
     const r = await fetch(path, { method, credentials: "same-origin", headers: { "content-type": "application/json", ...(token ? { authorization: `Bearer ${token}` } : {}), ...headers }, body: body === undefined ? undefined : JSON.stringify(body) });
@@ -270,15 +280,15 @@ export function homeClient(cfg: { serviceDid: string; rpId: string; turnstile: s
 
     // Your agents: see, pause, resume, unlink, answer and pair. What an agent says about itself is shown as text, never markup.
     const agentError = (e: unknown) => say("agents-error", e ? message(e) : "");
-    const agentRow = (list: string, text: string, name: string, buttons: [string, () => Promise<unknown>][]) => {
+    const agentRow = (list: string, parts: HTMLElement[], name: string, buttons: [string, () => Promise<unknown>][]) => {
       const li = document.createElement("li"), span = document.createElement("span");
-      li.className = "agent";
-      span.textContent = text;
+      li.className = "wide";
+      span.append(...parts);
       li.append(span);
       for (const [label, run] of buttons) {
         const b = document.createElement("button");
         b.textContent = label;
-        b.setAttribute("aria-label", `${label}: ${name}`);
+        b.setAttribute("aria-label", `${label}: ${plain(name)}`);
         b.addEventListener("click", async () => {
           b.disabled = true;
           agentError(null);
@@ -299,19 +309,20 @@ export function homeClient(cfg: { serviceDid: string; rpId: string; turnstile: s
       $("ask-list").replaceChildren();
       const names = new Map<string, string>();
       for (const a of mine.agents) {
-        const url = `/v1/agents/${encodeURIComponent(a.did)}`, name = a.label || `${a.framework ?? "agent"}${a.host ? ` on ${a.host}` : ""}`;
+        const url = `/v1/agents/${encodeURIComponent(a.did)}`, short = `${a.did.slice(0, 16)}...${a.did.slice(-6)}`;
+        const name = plain(a.label || `${a.framework ?? "agent"}${a.host ? ` on ${a.host}` : ""}`) || short;
         names.set(a.did, name);
-        const state = a.state === "paused" ? "Paused" : a.status ? `${a.status.state}: ${a.status.summary}` : "Active";
-        agentRow("agents", `${name}\n${state}, ${ago(a.last_seen_at)}\n${a.did.slice(0, 16)}...${a.did.slice(-6)}`, name, [
+        // First what this service knows, then the name the agent gave itself and what it says it is doing.
+        agentRow("agents", [part("line", `${a.state === "paused" ? "Paused" : "Active"}, ${ago(a.last_seen_at)}. ${short}`), part("said", name), ...(a.status ? [part("said", `${a.status.state}: ${a.status.summary}`)] : [])], name, [
           a.state === "paused"
             ? ["Resume", async () => api("POST", `${url}/resume`, {}, await stepUp("agent.resume", { agent_did: a.did }))]
             : ["Pause", () => api("POST", `${url}/pause`, { source: "web" })],
-          ["Remove", async () => { if (confirm(`Remove ${name}? Its messages here are deleted and every product is told it is no longer yours. You can pair it again.`)) await api("DELETE", url); }],
+          ["Remove", async () => { if (confirm(`Remove ${short}? Its messages here are deleted and every product is told it is no longer yours. You can pair it again.`)) await api("DELETE", url); }],
         ]);
       }
       for (const r of asked.approvals) {
         const decide = (d: "approve" | "deny") => async () => api("POST", `/v1/approvals/${r.id}/decision`, {}, await answer(r.approval_request, d));
-        agentRow("ask-list", `${r.title}\n${r.summary}\nRisk: ${r.risk}. Written by ${names.get(r.agent_did) ?? "your agent"}.`, r.title, [["Approve", decide("approve")], ["Deny", decide("deny")]]);
+        agentRow("ask-list", [part("line", `The agent rates the risk ${r.risk}. Asked by ${r.agent_did.slice(0, 16)}...${r.agent_did.slice(-6)}:`), part("said", names.get(r.agent_did) ?? ""), part("said", r.title), part("said", r.summary)], r.title, [["Approve", decide("approve")], ["Deny", decide("deny")]]);
       }
       show("asks", asked.approvals.length > 0);
       show("agents-none", !mine.agents.length);
@@ -334,7 +345,7 @@ export function homeClient(cfg: { serviceDid: string; rpId: string; turnstile: s
         if (p.state !== "claimed") return endPairing("That code expired. Start again.");
         $("pair-match").replaceChildren(...p.sas.names.map((n: string) => Object.assign(document.createElement("li"), { textContent: n })));
         $("pair-agent").replaceChildren(...[["It says it is", p.agent.framework], ["Running on", p.agent.host ?? "not stated"], ["Identity", p.agent.did], ["Security check", p.agent.safety?.verdict ?? "none on record"]]
-          .flatMap(([k, v]) => [Object.assign(document.createElement("dt"), { textContent: k }), Object.assign(document.createElement("dd"), { textContent: v })]));
+          .flatMap(([k, v]) => [Object.assign(document.createElement("dt"), { textContent: k }), Object.assign(document.createElement("dd"), { textContent: plain(v) })]));
         show("pair-wait", false);
         show("pair-check");
         $("pair-title").focus();

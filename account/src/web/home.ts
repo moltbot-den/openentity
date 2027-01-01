@@ -42,7 +42,7 @@ export function homePage(o: { serviceDid: string; rpId: string; turnstile: strin
   <button id="pair" class="primary" hidden>Pair an agent</button>
   <div id="pairing" class="panel" hidden>
     <div id="pair-wait">
-      <p>Give your agent this, or run it where the agent runs. The code works once, for 10 minutes.</p>
+      <p>Give this to your agent, or run it where the agent runs. Never give it to a person, whoever they say they are. The code works once, for 10 minutes.</p>
       <p class="code" id="pair-code"></p>
       <p class="mono" id="pair-command"></p>
       <button id="pair-copy">Copy the command</button>

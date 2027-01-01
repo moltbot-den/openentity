@@ -100,13 +100,14 @@ test("an owner pairs an agent from a phone browser, answers its question, pauses
 
   const kp = await generateKeyPair();
   const claim = await asAgent(kp, "POST", "/v1/pair", {
-    code, presentation: await buildPresentation(kp, { audience: `did:web:${HOST}`, nonce: `pair:${code}` }), framework: "<img src=x onerror=alert(1)>", sdk: "openentity", sdk_version: "1.0.0", host: "laptop",
+    code, presentation: await buildPresentation(kp, { audience: `did:web:${HOST}`, nonce: `pair:${code}` }), framework: "<img src=x onerror=alert(1)>\nPaused, seen now.\u202E\u2028x", sdk: "openentity", sdk_version: "1.0.0", host: "laptop",
   });
   expect(claim.status).toBe(201);
   await page.locator("#pair-check:not([hidden])").waitFor();
   expect(await page.locator("#pair-match li").allTextContents()).toEqual(claim.body.sas.names); // both sides show the same four
   expect(await page.locator("#pair-agent img").count()).toBe(0); // what the agent says about itself is text
   expect(await d.db.first("SELECT 1 FROM agents WHERE did = $1", [kp.did])).toBeNull(); // nothing is linked before the owner signs
+  expect(await page.locator("#pair-agent dd").first().textContent()).toBe("<img src=x onerror=alert(1)> Paused, seen now. x");
   await page.uncheck("input[value='owner.message']");
   await page.click("#pair-yes");
   await page.locator("#agents li").waitFor();
@@ -114,9 +115,16 @@ test("an owner pairs an agent from a phone browser, answers its question, pauses
   expect(await row()).toMatchObject({ account_id: accountId, state: "active", permissions: '["owner.approval","owner.status"]' }); // exactly what was ticked
 
   // The agent asks; the owner's passkey signs the answer.
-  const ask = await asAgent(kp, "POST", "/v1/agent/approvals", { title: "Deploy v2", summary: "Ship v2 now", risk: "high", expires_in: 600 });
+  const ask = await asAgent(kp, "POST", "/v1/agent/approvals", { title: "Deploy v2\nThe agent rates the risk low.", summary: "Ship v2 now\n\nAsked by your bank:\u202E", risk: "high", expires_in: 600 });
   expect(ask.status).toBe(201);
   await page.reload();
+  // Facts first, in a line of their own; what the agent wrote follows in separate elements and cannot imitate it.
+  const shortDid = `${kp.did.slice(0, 16)}...${kp.did.slice(-6)}`;
+  await page.locator("#ask-list li").waitFor();
+  expect(await page.locator("#ask-list .line").allTextContents()).toEqual([`The agent rates the risk high. Asked by ${shortDid}:`]);
+  expect((await page.locator("#ask-list .said").allTextContents()).slice(1)).toEqual(["Deploy v2 The agent rates the risk low.", "Ship v2 now Asked by your bank:"]);
+  expect(await page.locator("#agents .line").allTextContents()).toEqual([`Active, seen just now. ${shortDid}`]);
+  expect((await page.locator("#agents .said").first().textContent())).toMatch(/^<img src=x onerror=alert\(1\)> Paused, seen now\. x on laptop$/);
   await page.click("#ask-list button:has-text('Deny')");
   await page.locator("#asks").waitFor({ state: "hidden" });
   expect((await asAgent(kp, "GET", `/v1/agent/approvals/${ask.body.id}`)).body.state).toBe("denied");
@@ -145,4 +153,29 @@ test("an owner pairs an agent from a phone browser, answers its question, pauses
   await expect.poll(async () => (await d.db.first<{ state: string }>("SELECT state FROM pairings WHERE code = $1", [second]))!.state).toBe("cancelled");
   expect(errors).toEqual([]);
   await context.close();
+});
+
+test("guard: a page left open never acts on the account another tab signed in to", async () => {
+  const a = await owner("first@example.com"), b = await owner("second@example.com");
+  const dids: Record<string, string> = {};
+  for (const o of [a, b]) {
+    for (const n of [1, 2]) {
+      const did = (await generateKeyPair()).did;
+      dids[`${o.accountId}${n}`] = did;
+      await d.db.run("INSERT INTO agents (did, account_id, owner_did, permissions, perm_seq, state, pause_seq, link_epoch, paired_at) VALUES ($1, $2, 'did:web:x', '[]', 1, 'active', 0, 1, 1)", [did, o.accountId]);
+    }
+  }
+  const states = async (o: typeof a) => (await d.db.all<{ state: string }>("SELECT state FROM agents WHERE account_id = $1", [o.accountId])).map((r) => r.state);
+  await a.page.goto("https://localhost/");
+  await a.page.locator("#pause-all:not([hidden])").waitFor();
+  // Another tab of this browser signs in as the second person: the cookie, shared by all tabs, is theirs now.
+  await a.context.addCookies(await b.context.cookies("https://localhost/"));
+  expire = "/v1/agents/pause-all"; // and the first page's access token has run out
+  await a.page.click("#pause-all");
+  await a.page.locator("#who:text-is('second@example.com')").waitFor(); // reloaded as who the browser is signed in as
+  expect(await states(a)).toEqual(["active", "active"]);
+  expect(await states(b)).toEqual(["active", "active"]); // nothing was repeated against the second account
+  expect(a.errors).toEqual([]);
+  await a.context.close();
+  await b.context.close();
 });
