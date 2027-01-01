@@ -71,6 +71,19 @@ export function splitSql(sql: string): string[] {
   return masked.split(/;\s*$/m).map((s) => s.replaceAll("\0", ";").trim()).filter(Boolean);
 }
 
+/**
+ * Tests only: run SQL on PGlite with each parameter typed as the RDS Data API types it (read from production with pg_typeof,
+ * 2027-01-01): text, bigint, double precision, boolean, and no type for null. Left alone, PGlite lets Postgres infer a type
+ * from the SQL, so `substr(x, $2)` passed every test and failed in production, where $2 is a bigint.
+ */
+const OID = { text: 25, bigint: 20, float8: 701, bool: 16, unknown: 0 };
+const typeOf = (p: SqlParameter) => p.value!.isNull ? OID.unknown : p.value!.booleanValue !== undefined ? OID.bool : p.value!.longValue !== undefined ? OID.bigint : p.value!.doubleValue !== undefined ? OID.float8 : OID.text;
+type Queryable = { query<T>(sql: string, params?: any[], options?: { paramTypes?: number[] }): Promise<{ rows: T[]; affectedRows?: number }> };
+export function typedQuery(q: Queryable, sql: string, params: unknown[] = []) {
+  const sent = params.map(param);
+  return q.query<any>(sql, sent.map((p) => (p.value!.isNull ? null : Object.values(p.value!)[0])), { paramTypes: sent.map(typeOf) });
+}
+
 /** Tests only: an in-memory Postgres with schema.sql applied. */
 export async function pgliteDb(): Promise<Db> {
   const { PGlite } = await import("@electric-sql/pglite");
@@ -80,9 +93,9 @@ export async function pgliteDb(): Promise<Db> {
   for (const s of splitSql(await readFile(new URL("../schema.sql", import.meta.url), "utf8"))) await pg.exec(s);
   type Q = Pick<InstanceType<typeof PGlite>, "query">;
   const make = (q: Q, inTx: boolean): Db => ({
-    all: async (sql, params) => (await q.query<any>(sql, params)).rows,
-    first: async (sql, params) => (await q.query<any>(sql, params)).rows[0] ?? null,
-    run: async (sql, params) => ({ changes: (await q.query(sql, params)).affectedRows ?? 0 }),
+    all: async (sql, params) => (await typedQuery(q, sql, params)).rows,
+    first: async (sql, params) => (await typedQuery(q, sql, params)).rows[0] ?? null,
+    run: async (sql, params) => ({ changes: (await typedQuery(q, sql, params)).affectedRows ?? 0 }),
     tx(fn) { return inTx ? fn(this) : pg.transaction((t) => fn(make(t, true))); },
   });
   return make(pg, false);
