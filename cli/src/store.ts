@@ -89,8 +89,19 @@ export async function loadEntity(v: Obj): Promise<Entity> {
   }
   const doc = await readJson(join(dir, "entity.json"));
   const declaration = await readJson(join(dir, "declaration.json")).catch(() => null);
-  const state: State = await readJson(join(dir, "state.json"));
+  const state: State = (await readFile(join(dir, "state.json")).catch(() => null)) ? await readJson(join(dir, "state.json")) : await rebuildState(eid, dir, v);
   return { eid, dir, kp, doc, declaration, state, registry: new Registry(regUrl(v, state)) };
+}
+
+/** The skill's scripts (adopt.sh) write no state.json and no record.jsonl: take both from the registry, once. */
+async function rebuildState(eid: string, dir: string, v: Obj): Promise<State> {
+  const reg = new Registry(regUrl(v));
+  const ent = await reg.get(`/v1/entities/${eid}`), { entries } = await reg.record(eid);
+  const state: State = { registry: reg.base, level: ent.level, docSeq: ent.document?.seq ?? 1, recordPushed: entries.length };
+  // Never over a record that is there: it can hold entries not pushed yet.
+  await writeFile(join(dir, "record.jsonl"), entries.map((e) => JSON.stringify(e) + "\n").join(""), { flag: "wx" }).catch((e) => { if (e.code !== "EEXIST") throw e; });
+  await saveState({ dir, state });
+  return state;
 }
 
 /** Create an entity directory: the key is mode 600, the directory 700. */

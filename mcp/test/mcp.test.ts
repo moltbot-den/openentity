@@ -55,8 +55,10 @@ describe("openentity MCP server", () => {
   it("lists the tools with short verb-first descriptions", async () => {
     const { tools } = await rpc("tools/list");
     expect(tools.map((t: any) => t.name).sort()).toEqual([
-      "openentity_adopt", "openentity_alias_add", "openentity_card", "openentity_commerce_check", "openentity_export_key", "openentity_find", "openentity_mandate_covers", "openentity_mandate_verify", "openentity_present", "openentity_read", "openentity_record", "openentity_resolve", "openentity_self", "openentity_stats", "openentity_verify", "openentity_withdraw",
+      "openentity_adopt", "openentity_alias_add", "openentity_card", "openentity_commerce_check", "openentity_find", "openentity_mandate_covers", "openentity_mandate_verify", "openentity_present", "openentity_read", "openentity_record", "openentity_resolve", "openentity_self", "openentity_stats", "openentity_verify", "openentity_withdraw",
     ]);
+    expect(tools.length).toBeLessThanOrEqual(15); // Agent Experience standard, point 4
+    for (const t of tools) expect(t.annotations?.readOnlyHint, t.name).toBeTypeOf("boolean");
     for (const t of tools) expect(t.description).toMatch(/^(Read|Add|Adopt|Resolve|Verify|Append|Withdraw|Find|Prove|Export)\b/);
   });
 
@@ -73,6 +75,28 @@ describe("openentity MCP server", () => {
     expect((await tool("openentity_mandate_covers", { mandate: m, cart: { ...cart, mandate_id: m.mandate_id, lines: [{ sku: "a", title: "A", qty: 1, unit: 6000 }], total: 6000 } })).json).toMatchObject({ ok: false, reason: "over_limit" });
     // An owner key log this registry cannot read is a refusal, not an exception.
     expect((await tool("openentity_mandate_verify", { mandate: { ...m, issuer_did: owner } })).json).toMatchObject({ ok: false, error: "no_key_log" });
+  });
+
+  it("a repeated adopt answers with the first identity; new=true makes another", async () => {
+    const a = (await tool("openentity_adopt", { name: "Retry Rae", agree: true })).json;
+    expect(a.unlocks[0].http[0]).toContain(a.eid);
+    expect(a.unlocks[0].cli).toBeUndefined(); // it needs a key file this client does not have
+    const b = await tool("openentity_adopt", { name: "Retry Rae", agree: true });
+    expect(b.isError).toBe(false);
+    expect(b.json).toMatchObject({ eid: a.eid, already_adopted: true });
+    expect(b.json.private_key_jwk).toBeUndefined();
+    expect(b.json.warning_record).toBeUndefined();
+    expect((await env.db.all("SELECT eid FROM entities WHERE name = 'Retry Rae'")).length).toBe(1);
+    const c = (await tool("openentity_adopt", { name: "Retry Rae", agree: true, new: true })).json;
+    expect(c.eid).not.toBe(a.eid);
+    // A withdrawn identity does not block a fresh one.
+    for (const x of [a, c]) await tool("openentity_withdraw", { eid: x.eid, private_key_jwk: x.private_key_jwk, confirm: true });
+    expect((await tool("openentity_adopt", { name: "Retry Rae", agree: true })).json.already_adopted).toBeUndefined();
+  });
+
+  it("bad arguments and unknown tools answer with an error code and the next step", async () => {
+    expect((await tool("openentity_self", {})).json).toMatchObject({ error: "invalid_arguments", next: expect.stringContaining("openentity_self") });
+    expect((await tool("nope", {})).json).toMatchObject({ error: "unknown_tool", next: expect.stringContaining("tools/list") });
   });
 
   it("reads llms.txt, the declaration and one spec section", async () => {

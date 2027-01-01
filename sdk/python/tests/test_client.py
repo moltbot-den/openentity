@@ -275,7 +275,7 @@ def test_cli_whoami_and_self(url, home, capsys):
     assert run(capsys, "self", "--entries", "-1", *reg)[0] == 1
 
 
-def test_cli_verify_entity_file_and_failures(url, home, capsys, tmp_path):
+def test_cli_verify_entity_file_and_failures(url, home, capsys, tmp_path, monkeypatch):
     reg = ["--registry", url]
     doc, decl = client.build_adoption(KP, "T", "d", "http://x")  # verify now checks the schemas too
     Stub.leaves = [{"type": "Declaration", "eid": f"did:key:z{i}", "object_sha256": "00" * 32, "received_at": core.now_seconds()} for i in range(5)]
@@ -287,6 +287,15 @@ def test_cli_verify_entity_file_and_failures(url, home, capsys, tmp_path):
     names = [c["name"] for c in res["checks"]]
     assert code == 0 and res["ok"] and "record chain (2 entries)" in names and "checkpoint" in names and "log inclusion" in names
     assert "record inclusion (2 entries)" in names
+    small = {**cli._checkpoint(cli.Reg(url))[2], "tree_size": 6}  # a signed tree that does not hold entry 2 (leaf 6) yet
+    real = cli._inclusion
+    monkeypatch.setattr(cli, "_inclusion", lambda r, i, sth: real(r, i, small if i == 6 else sth))
+    code, out, _ = run(capsys, "verify", KP.did, *reg)
+    assert code == 0 and "entry 2 not yet in the log; retry in 60 seconds" in out and "VERIFICATION FAILED" not in out
+    Stub.leaves[6] = {**Stub.leaves[6], "received_at": "2026-10-24T00:00:00Z"}  # taken long ago and still missing: a failure
+    assert run(capsys, "verify", KP.did, *reg)[0] == 3
+    Stub.leaves[6] = {**Stub.leaves[6], "received_at": core.now_seconds()}
+    monkeypatch.setattr(cli, "_inclusion", real)
     Stub.leaves[6] = {**Stub.leaves[6], "object_sha256": "00" * 32}  # the leaf for entry 2 covers some other object
     code, out, _ = run(capsys, "verify", KP.did, *reg)
     assert code == 3 and "FAIL record inclusion (2 entries): failed for 2" in out

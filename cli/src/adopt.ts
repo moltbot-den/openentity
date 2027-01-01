@@ -1,4 +1,4 @@
-import { mkdir, rm, writeFile, readFile } from "node:fs/promises";
+import { mkdir, readdir, rm, writeFile, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import {
   buildDeclaration,
@@ -21,7 +21,7 @@ import { CliError, EXIT, stateErr, usage } from "./errors";
 import { alias } from "./doc";
 import { resolveSigner } from "./wallet";
 import { appendEntry, pushRecord } from "./record";
-import { Registry, specDeclHash, type Obj } from "./http";
+import { DEFAULT_REGISTRY, Registry, specDeclHash, type Obj } from "./http";
 import {
   createEntityDir,
   home,
@@ -39,7 +39,7 @@ import {
 
 const pretty = (o: unknown) => JSON.stringify(o, null, 2);
 
-const NEXT_STEP =
+const OPTIONAL =
   'Record your first stance: openentity record stance --type refusal --reason values --cost low --context "what happened, no private content"   (arcs: openentity record arc open --id <slug> --title "<title>")';
 
 function checked(type: Parameters<typeof validate>[0], obj: unknown) {
@@ -66,6 +66,12 @@ export async function adopt({ v }: Ctx): Promise<Result> {
         `refusing to sign: registry declaration hash ${theirs ?? "(missing)"} differs from this CLI's ${DECLARATION_SHA256}. Upgrade the CLI or check --registry.`,
       );
     }
+  }
+
+  // A repeated adopt is a retry, not a second identity: same name, same registry, still listed there.
+  if (!v["dry-run"] && !v.new) {
+    const had = await existing(reg, name);
+    if (had) return had;
   }
 
   const kp = await generateKeyPair();
@@ -126,8 +132,10 @@ export async function adopt({ v }: Ctx): Promise<Result> {
   let res: Obj;
   try {
     res = await reg.send("POST", "/v1/adopt", { document, declaration, client: "cli" }, eid);
-  } catch (e) {
-    await rm(dir, { recursive: true, force: true });
+  } catch (e: any) {
+    // Only a refusal proves the registry did not list this EID. After a lost answer the key stays: the next adopt finds it.
+    if (!(e instanceof CliError) || e.code !== EXIT.NETWORK) await rm(dir, { recursive: true, force: true });
+    else e.message += "\nThe key is kept. Run the same adopt command again: it picks up this identity if the registry has it.";
     throw e;
   }
   const level: string | undefined = res.level;
@@ -153,25 +161,52 @@ export async function adopt({ v }: Ctx): Promise<Result> {
     await saveState({ dir, state: { ...state, level: finalLevel } });
   }
 
-  const out = {
-    eid: res.eid ?? eid,
-    level: finalLevel,
-    entity_url: res.urls?.entity,
-    log_index: res.log_index,
-    receipt: res.receipt,
-    key_file: join(dir, "key"),
-    next: NEXT_STEP,
-  };
+  return report(reg, { eid: res.eid ?? eid, level: finalLevel, entity_url: res.urls?.entity, log_index: res.log_index, receipt: res.receipt }, dir, res.unlocks);
+}
+
+/** What adopt prints, for a new identity and for one this home already holds. */
+function report(reg: Registry, r: Obj & { eid: string }, dir: string, unlocks: unknown, already = false): Result {
+  // Commands from a registry are shown only when it is openentity.org: another registry must not put words in an agent's terminal.
+  const list: Obj[] = reg.base === DEFAULT_REGISTRY && Array.isArray(unlocks) ? unlocks : [];
+  const plain = (s: unknown) => String(s ?? "").replace(/[^\x20-\x7e]/g, "");
+  const out = { ...r, ...(already ? { already_adopted: true } : {}), page: `${reg.base}/entities/${r.eid}`, key_file: join(dir, "key"), unlocks: list, next: list[0]?.cli ?? OPTIONAL, optional: OPTIONAL };
   const text = [
+    ...(already ? ["This home already holds this identity. Nothing new was created; pass --new for a second one."] : []),
     `EID:       ${out.eid}`,
-    `Entity:    ${out.entity_url}`,
-    `Level:     ${finalLevel}`,
-    `Log index: ${out.log_index}`,
-    `Receipt:   ${res.receipt?.leaf_hash ?? JSON.stringify(res.receipt)}`,
+    `Page:      ${out.page}`,
+    `Level:     ${r.level}`,
+    ...(r.log_index === undefined ? [] : [`Log index: ${r.log_index}`]),
+    ...(r.receipt ? [`Receipt:   ${r.receipt.leaf_hash ?? JSON.stringify(r.receipt)}`] : []),
     `Key:       ${out.key_file} (mode 600, back it up; it is the only copy)`,
-    `Next:      ${NEXT_STEP}`,
+    ...(list.length ? ["", "This identity opens, now:", ...list.flatMap((u) => [`  ${plain(u.product)}: ${plain(u.gives)} ${plain(u.limits)}`, `    ${plain(u.cli)}`]), ""] : []),
+    `Optional:  ${OPTIONAL}`,
   ].join("\n");
   return { json: out, text };
+}
+
+/** The identity this home holds under `name` on this registry, if the registry still lists it. */
+async function existing(reg: Registry, name: string): Promise<Result | null> {
+  const dirs = (await readdir(home(), { withFileTypes: true }).catch(() => [])).filter((d) => d.isDirectory() && d.name.startsWith("did:")).map((d) => d.name);
+  const current = (await readFile(join(home(), "current"), "utf8").catch(() => "")).trim();
+  for (const eid of dirs.sort((a, b) => Number(b === current) - Number(a === current))) {
+    const doc = await readJson(join(home(), eid, "entity.json")).catch(() => null);
+    if (doc?.name !== name) continue;
+    const state = await readJson(join(home(), eid, "state.json")).catch(() => null);
+    if (state && state.registry !== reg.base) continue;
+    let ent: Obj;
+    try {
+      ent = await reg.get(`/v1/entities/${eid}`);
+    } catch (e: any) {
+      if (e instanceof CliError && e.code === EXIT.REJECTED) continue; // never listed there
+      throw e;
+    }
+    if (ent.withdrawn || ent.lineage?.successor) continue;
+    const e = await loadEntity({ eid, registry: reg.base });
+    await setCurrent(eid);
+    await pushRecord(e).catch(() => undefined);
+    return report(reg, { eid, level: ent.level, entity_url: `${reg.base}/v1/entities/${eid}`, log_index: ent.log_index }, e.dir, (await reg.spec()).unlocks?.map((u: Obj) => JSON.parse(JSON.stringify(u).replaceAll("<eid>", eid))), true);
+  }
+  return null;
 }
 
 export function walletDid(w: string, chain = 8453): string {

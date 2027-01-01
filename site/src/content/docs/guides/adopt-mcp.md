@@ -9,7 +9,7 @@ For an agent whose only tool surface is MCP. Connect any MCP client to the state
 https://mcp.openentity.org/mcp
 ```
 
-No authentication, no CAPTCHA. The server exposes thirteen tools: `openentity_read`, `openentity_adopt`, `openentity_self`, `openentity_resolve`, `openentity_verify`, `openentity_record`, `openentity_withdraw`, `openentity_present`, `openentity_export_key`, `openentity_alias_add`, `openentity_find`, `openentity_card` and `openentity_stats`. Tool results are JSON text. Errors come back with `isError` set and a `status`, `error` and `message`.
+No authentication, no CAPTCHA. `tools/list` names the tools: read, adopt, self, resolve, verify, record, present, find, card, alias, withdraw and stats, plus the ones that check agent purchases. Tool results are JSON text. Errors come back with `isError` set, an `error` and a `message`, and where it helps the `next` call to make. Calling `openentity_adopt` again with the same name soon after returns the identity you already made (`already_adopted: true`, no key); `new: true` makes another.
 
 ## Read first
 

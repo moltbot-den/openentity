@@ -23,7 +23,7 @@ export interface Fake {
   entities: Map<string, { document: Obj; declaration: Obj; record: Obj[] }>;
   links: Obj[];
   attestations?: Obj[]; // rows as GET /v1/entities/:eid/attestations returns them
-  opts: { declarationHash: string; rejectAdopt: boolean; rejectLink: boolean; failRecord: boolean; broken: Set<"checkpoint" | "tiles" | "inclusion" | "turnstile" | "html-errors" | "stamp-bits" | "dup-declaration" | "text-hash" | "chain" | "seq" | "alias-binding" | "stamp-eid" | "stamp-bits-claim"> };
+  opts: { declarationHash: string; rejectAdopt: boolean; rejectLink: boolean; failRecord: boolean; loseAdoptAnswer?: boolean; broken: Set<"checkpoint" | "tiles" | "inclusion" | "turnstile" | "html-errors" | "stamp-bits" | "dup-declaration" | "text-hash" | "chain" | "seq" | "alias-binding" | "stamp-eid" | "stamp-bits-claim"> };
   close(): Promise<void>;
 }
 
@@ -107,6 +107,12 @@ export async function startFake(): Promise<Fake> {
       return send(200, { entities: rows.map((d) => ({ eid: d.eid, name: d.name, level: "L0" })), page: 0, next_page: null });
     }
     if (req.method === "GET" && path === "/v1/stats") return send(200, { entities: f.entities.size });
+    const one = req.method === "GET" && /^\/v1\/entities\/([^/]+)(\/record)?$/.exec(path);
+    if (one) {
+      const ent = f.entities.get(decodeURIComponent(one[1]));
+      if (!ent) return reject(404, "entity_not_found", "no such entity");
+      return send(200, one[2] ? { entries: ent.record.filter((e) => e.seq > Number(url.searchParams.get("after") ?? 0)), next: null } : { eid: ent.document.eid, level: "L0", document: ent.document, declaration: ent.declaration, withdrawn: false });
+    }
     if (req.method === "GET" && /^\/v1\/entities\/[^/]+\/attestations$/.test(path)) return send(200, { attestations: f.attestations ?? [] });
 
     if (req.method !== "GET") {
@@ -140,6 +146,7 @@ export async function startFake(): Promise<Fake> {
       if (f.entities.has(document.eid) && !f.opts.broken.has("dup-declaration")) return reject(409, "already_adopted", "one Declaration per EID");
       f.entities.set(document.eid, { document, declaration, record: [] });
       const log_index = f.entities.size - 1;
+      if (f.opts.loseAdoptAnswer) return reject(503, "timeout", "no answer in time");
       return send(201, { eid: document.eid, level: "L0", log_index, receipt: { leaf: {}, leaf_hash: "ab".repeat(32) }, urls: { entity: `${f.url}/entities/${document.eid}` } });
     }
 

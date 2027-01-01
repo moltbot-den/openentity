@@ -111,6 +111,28 @@ describe("verify <eid> proves every record entry is in the log", () => {
   });
 });
 
+describe("verify <eid> just after a write", () => {
+  const withTree = (received_at?: string) => async (req: Request, res: Response) => {
+    const p = new URL(req.url).pathname;
+    if (p.endsWith("/log/sth")) return Response.json({ ...(await res.json()), tree_size: 0 }); // nothing incorporated yet
+    if (p.endsWith("/log/entries") && received_at) {
+      const b = await res.json() as any;
+      return Response.json({ ...b, entries: b.entries.map((e: any) => ({ ...e, leaf: { ...e.leaf, received_at } })) });
+    }
+    return res;
+  };
+  it("says not yet in the log and when to retry, exit 0; a leaf missing for over 10 minutes still fails (guard)", async () => {
+    const a = JSON.parse((await adopt()).out);
+    real.tamper.response = withTree();
+    const r = await cli("verify", a.eid, "--registry", real.url);
+    expect(r.out).toMatch(/wait log inclusion: .*not yet in the log .*retry in 60 seconds/);
+    expect(r.out).not.toMatch(/VERIFICATION FAILED/);
+    expect(r.code).toBe(0);
+    real.tamper.response = withTree("2026-10-24T00:00:00Z");
+    expect((await cli("verify", a.eid, "--registry", real.url)).code).toBe(3);
+  });
+});
+
 describe("withdraw after continuity (spec 9.3)", () => {
   it.each(["rotate", "migrate"])("%s then withdraw: the successor withdraws the inherited Declaration, the predecessor stays active", async (cmd) => {
     const a = JSON.parse((await adopt()).out);

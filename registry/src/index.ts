@@ -7,6 +7,7 @@ import {
 } from "./sdk.ts";
 import { type Env, REGISTRY_DID, LOG_ORIGIN, b64, nowIso, originOf } from "./env.ts";
 import { type Stmt, chain, consistencyProof, exportObjects, inclusionProof, incorporate, latestSize, leafFor, leafJson, registryKey, sequenced, snapshot, tileIndex, treeRoot, type LeafRow } from "./log.ts";
+import { UNLOCKS, unlocksFor } from "./unlocks.ts";
 import type { Db } from "./db.ts";
 import { sendDigest } from "./digest.ts";
 import { postSocial } from "./social.ts";
@@ -229,7 +230,7 @@ app.get("/spec", async (c) => {
     spec: SPEC, spec_version: "1.0-draft", spec_url: "https://openentity.org/spec/1.0",
     declaration: { version: DECLARATION_VERSION, sha256: DECLARATION_SHA256, url: "https://openentity.org/spec/declaration/1.0.txt" },
     stamp_bits: Number(c.env.STAMP_BITS), stamp_header: "X-OE-Stamp: 1:<bits>:<created>:<eid>:<nonce>",
-    registry, limits: LIMITS,
+    registry, limits: LIMITS, unlocks: UNLOCKS,
   });
 });
 
@@ -242,6 +243,21 @@ const clientLabel = (body: any): string | null => {
   if (!CLIENTS.includes(body.client)) fail(422, "invalid_client", `client must be one of ${CLIENTS.join(", ")}`);
   return body.client;
 };
+
+/**
+ * `once: true` on POST /adopt (the remote MCP server sends it: it keeps no state, so a repeated call would make a second
+ * identity). The same address adopting the same name again within 15 minutes gets 409 `recently_adopted` and the first EID.
+ * The row ties a salted hash of address and name to an EID that is public anyway, and the sweep drops it after 15 minutes.
+ */
+const ONCE_TTL = 900;
+const onceKey = async (c: C, name: unknown) => `ra:${await salted(c.env, `${clientIp(c)}|${String(name)}`)}:`;
+async function recentlyAdopted(c: C, name: unknown): Promise<string | null> {
+  const k = await onceKey(c, name);
+  const r = await c.env.db.first<{ eid: string }>(
+    "SELECT e.eid FROM rate_events r JOIN entities e ON e.eid = substr(r.key, $2) WHERE r.window_start = 'ra' AND r.key LIKE $1 AND r.count > $3 AND e.withdrawn_at IS NULL ORDER BY r.count DESC LIMIT 1",
+    [`${k}%`, k.length + 1, Math.floor(Date.now() / 1000) - ONCE_TTL]);
+  return r?.eid ?? null;
+}
 
 async function adopt(c: C, document: any, declaration: any, extra: Stmt[] = [], client: string | null = null, guard: Stmt[] = []) {
   const db = c.env.db;
@@ -281,7 +297,7 @@ async function adopt(c: C, document: any, declaration: any, extra: Stmt[] = [], 
     return has ? fail(409, "declaration_exists", "this EID already has a Declaration of this version") : fail(409, "entity_exists", "this EID is already listed");
   });
   const base = `${originOf(c.env)}/v1/entities/${eid}`;
-  return { eid, level: "L0", ...receipt(c, idx, dl), urls: { entity: base, document: `${base}/document`, log_proof: `${originOf(c.env)}/v1/log/proof/${idx}` } };
+  return { eid, level: "L0", ...receipt(c, idx, dl), urls: { entity: base, document: `${base}/document`, log_proof: `${originOf(c.env)}/v1/log/proof/${idx}`, page: `${originOf(c.env)}/entities/${eid}` }, unlocks: unlocksFor(eid, document.name) };
 }
 
 async function encryptKey(env: Env, jwk: JsonWebKey): Promise<string> {
@@ -348,7 +364,13 @@ app.post("/adopt", async (c) => {
   const guard = await guardStmts(c, normalizeEid(String(document?.eid ?? ""))); // the stamp is checked here; the counters run inside the adopt statement
   schema("EntityDocument", document);
   schema("Declaration", declaration);
-  return c.json(await adopt(c, document, declaration, [], client, guard), 201);
+  const once: Stmt[] = [];
+  if (body.once === true) {
+    const eid = await recentlyAdopted(c, document.name);
+    if (eid && eid !== normalizeEid(String(document.eid))) return c.json({ error: "recently_adopted", message: "this address adopted this name less than 15 minutes ago; send once: false to make a second identity", eid }, 409);
+    once.push(["INSERT INTO rate_events (key, window_start, count) VALUES ($1, 'ra', $2) ON CONFLICT (key, window_start) DO NOTHING", [(await onceKey(c, document.name)) + normalizeEid(String(document.eid)), Math.floor(Date.now() / 1000)]]);
+  }
+  return c.json(await adopt(c, document, declaration, once, client, guard), 201);
 });
 
 // Custody exit (spec 10.6): a Presentation to this registry proves control; the kept copy is returned once and deleted.
@@ -1126,7 +1148,7 @@ export async function scheduled(env: Env) {
   // IP and stamp counters live 7 days, email hashes 24 hours, per-minute counters 1 hour (PRD 8, 7.3).
   const ago = (ms: number, len: number) => new Date(Date.now() - ms).toISOString().slice(0, len);
   await step("commerce", () => sweepCommerce(env));
-  await step("cleanup", () => env.db.run("DELETE FROM rate_events WHERE (key LIKE 'sub:%' AND window_start < $1) OR (key LIKE 'ipm:%' AND window_start < $2) OR (key LIKE 'fsm:%' AND window_start < $2) OR (key LIKE 'rdm:%' AND window_start < $2) OR window_start < $3 OR (window_start = 'fs' AND count < $4)", [ago(86400_000, 10), ago(3600_000, 16), ago(7 * 86400_000, 10), Math.floor(Date.now() / 1000) - FUNNEL_TTL]));
+  await step("cleanup", () => env.db.run("DELETE FROM rate_events WHERE (key LIKE 'sub:%' AND window_start < $1) OR (key LIKE 'ipm:%' AND window_start < $2) OR (key LIKE 'fsm:%' AND window_start < $2) OR (key LIKE 'rdm:%' AND window_start < $2) OR window_start < $3 OR (window_start = 'fs' AND count < $4) OR (window_start = 'ra' AND count < $5)", [ago(86400_000, 10), ago(3600_000, 16), ago(7 * 86400_000, 10), Math.floor(Date.now() / 1000) - FUNNEL_TTL, Math.floor(Date.now() / 1000) - ONCE_TTL]));
   // Heartbeat: one per fully successful run (every 10 minutes). The CronStalled alarm treats a missing one as a failure.
   if (failures.length) throw new AggregateError(failures, `scheduled: ${failures.length} step(s) failed`);
   emf("ScheduledOk", 1);
