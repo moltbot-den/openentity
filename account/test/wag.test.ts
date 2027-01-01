@@ -126,7 +126,7 @@ test("a paused agent gets no grant, an unlinked or unknown one does", async () =
   expect((await ask(unlinked, { audience: AUD })).status).toBe(200);
 });
 
-test("a withdrawn identity gets no grant; an unknown one does, and so does everyone when the registry cannot be read (logged)", async () => {
+test("a withdrawn or replaced identity gets no grant; an unknown one does, and so does everyone when the registry cannot be read (logged)", async () => {
   const kp = await generateKeyPair(), log = vi.spyOn(console, "warn").mockImplementation(() => {});
   const asked: string[] = [], before = d.fetch;
   const registry = (answer: () => Response | Promise<Response>) => { d.fetch = (async (u: RequestInfo | URL) => { asked.push(String(u)); return answer(); }) as typeof fetch; };
@@ -136,7 +136,10 @@ test("a withdrawn identity gets no grant; an unknown one does, and so does every
     expect(r).toMatchObject({ status: 403, body: { error: "withdrawn" } });
     expect(r.text).not.toContain("grant\":");
     expect(asked).toEqual([`https://openentity.org/v1/entities/${kp.did}`]);
-    registry(() => Response.json({ eid: kp.did, withdrawn: false }));
+    // After a recovery the old, possibly stolen key gets nothing; the new key does. A live entity has lineage too, with no successor.
+    registry(() => Response.json({ eid: kp.did, withdrawn: false, lineage: { previous: null, successor: "did:key:z6MkNew", successor_link: { basis: "recovery" } } }));
+    expect(await ask(kp, { audience: AUD })).toMatchObject({ status: 403, body: { error: "replaced" } });
+    registry(() => Response.json({ eid: kp.did, withdrawn: false, lineage: { previous: "did:key:z6MkOld", successor: null } }));
     expect((await ask(kp, { audience: AUD })).status).toBe(200);
     registry(() => Response.json({ error: "entity_not_found" }, { status: 404 }));
     expect((await ask(kp, { audience: AUD })).status).toBe(200);
@@ -145,7 +148,7 @@ test("a withdrawn identity gets no grant; an unknown one does, and so does every
       log.mockClear();
       registry(broken);
       expect((await ask(kp, { audience: AUD })).status).toBe(200);
-      expect(log.mock.calls.flat().join()).toContain("withdrawal not checked");
+      expect(log.mock.calls.flat().join()).toContain("registry state not checked");
       expect(log.mock.calls.flat().join()).not.toContain(kp.did); // logs hold no identifier
     }
   } finally { d.fetch = before; log.mockRestore(); }
