@@ -13,6 +13,8 @@ const param = (v: unknown, i: number): SqlParameter => {
   if (v === null || v === undefined) return { name, value: { isNull: true } };
   if (typeof v === "boolean") return { name, value: { booleanValue: v } };
   if (typeof v === "number") return { name, value: Number.isInteger(v) ? { longValue: v } : { doubleValue: v } };
+  // String([..]) would reach Postgres as "a,b" (#250): pass a list as JSON.stringify and read it with jsonb_array_elements_text.
+  if (typeof v === "object") throw new TypeError(`SQL parameter $${i + 1} is an ${Array.isArray(v) ? "array" : "object"}; the Data API takes only text, numbers, booleans and null`);
   return { name, value: { stringValue: String(v) } };
 };
 
