@@ -20,6 +20,8 @@ import { PARAM_NAMES, STAGE_SUFFIX, type Stage, paramNames, stageOf } from "./pa
 import { webConfig } from "./web/config.ts";
 import { apiGatewayWs, wsEvent } from "./ws.ts";
 import { BUNDLE_ID } from "./wellknown.ts";
+// Shared code, nothing shared at run time: each service writes to its own log group.
+import { logged } from "../../registry/src/reqlog.ts";
 
 const e = process.env;
 /** The SSM values (params.ts names): this stage's suffixed value wins over the shared one. */
@@ -95,7 +97,7 @@ const http = new Hono().all("*", async (c) => {
   const url = new URL(c.req.url);
   url.protocol = "https:";
   url.host = e.HOST!;
-  return app.fetch(new Request(url, c.req.raw));
+  return logged("account", c.req.raw, async () => app.fetch(new Request(url, c.req.raw)));
 });
 const onHttp = handle(http);
 

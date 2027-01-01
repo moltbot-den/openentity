@@ -8,6 +8,7 @@ import { type Db, dataApiDb } from "../../registry/src/db.ts";
 import type { Env } from "../../registry/src/env.ts";
 import { incorporate, app as registry, scheduled, socialTick, videoRun } from "../../registry/src/index.ts";
 import { backfillObjects } from "../../registry/src/log.ts";
+import { logged } from "../../registry/src/reqlog.ts";
 import { createSite, fsAssets } from "../../site/server/index.ts";
 import { createMcp } from "../../mcp/src/index.ts";
 
@@ -95,7 +96,10 @@ export function hubRoute(url: URL, registryHost: string): URL | null {
   return /^\/(v1|\.well-known)(\/|$)/.test(url.pathname) ? new URL(url.pathname + url.search, `https://${registryHost}`) : null;
 }
 
-const http = new Hono().all("*", (c) => withDeadline(route(c.req.raw, c.req.header.bind(c.req))));
+const http = new Hono().all("*", (c) => {
+  const door = { mcp: "mcp", dev: "hub" }[c.req.header("x-oe-site") ?? ""] ?? "site";
+  return logged(door, c.req.raw, () => withDeadline(route(c.req.raw, c.req.header.bind(c.req))));
+});
 async function route(raw: Request, header: (k: string) => string | undefined): Promise<Response> {
   const { site, mcp, hub, verify } = await boot();
   // Only CloudFront knows this header, so the raw function URL is not a way around the edge.
