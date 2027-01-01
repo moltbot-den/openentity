@@ -2,6 +2,58 @@
 
 Package releases from this repository, one section per release batch: the version of every package in the batch, what changed for its users, and the `packages` input that stages the batch with `.github/workflows/publish.yml`. The registry, the sites and the remote MCP server deploy on every merge and are not listed here.
 
+## 2027-01-01 batch
+
+Adopting tells you what your identity opens, and adopting twice gives you the same one. `verify` no longer fails on a fresh entry. An identity key signs only what its holder can see: a plain nonce for a service they named, a document they signed before, and a record they wrote themselves.
+
+| Package | Registry | Directory | Live before | This batch |
+| --- | --- | --- | --- | --- |
+| `@openentity/sdk` | npm | `sdk/ts` | 1.2.0 | 1.3.0 |
+| `openentity` (CLI) | npm | `cli` | 0.8.0 | 0.9.0 |
+| `@openentity/mcp` | npm | `mcp` | 0.4.0 | 0.5.0 |
+| `@openentity/adk` | npm | `integrations/adk/js` | 0.4.0 | 0.5.0 |
+| `@openentity/mastra` | npm | `integrations/mastra` | 0.3.0 | 0.4.0 |
+| `@openentity/vercel-ai` | npm | `integrations/vercel-ai` | 0.3.0 | 0.4.0 |
+| `openentity` | PyPI | `sdk/python` | 1.2.0 | 1.3.0 |
+| `openentity-adk` | PyPI | `integrations/adk/python` | 0.4.0 | 0.5.0 |
+
+Mastra and Vercel AI call a function that is new in SDK 1.3.0, so both now need `@openentity/sdk` `^1.3.0`: approve the SDK first. The CrewAI and OpenAI Agents bridges are unchanged and get the record check from `openentity` 1.3.0.
+
+### @openentity/sdk 1.3.0 and openentity 1.3.0 (PyPI)
+
+- `buildPresentation` / `build_presentation` and `present` refuse a nonce that is not one plain token of 16 to 256 characters, and an audience with spaces. A service that hands out a sentence to sign gets nothing.
+- `rotate` checks that the document a registry serves is signed by the identity itself before it signs the successor's copy. Before, a hostile registry could add its own operator or sign-in identity. The check is public as `ownDocument` / `own_document`.
+- `record` continues only from a last entry that the identity signed, or redacted, itself. The check is public as `ownRecordHead` / `own_record_head`.
+
+### openentity 0.9.0 (npm CLI), and the `openentity` command in the PyPI package
+
+- `adopt` shows what the identity opens now. Recording a stance is optional and comes last.
+- `adopt` again with the same name returns the identity you have; `--new` makes another. A lost answer no longer loses the key.
+- `verify` right after a write says the entry is not in the log yet and when to retry. It used to say VERIFICATION FAILED.
+- `recover` refuses a previous document that the previous identity did not sign.
+- `present` signs only a plain nonce, for the service you name.
+- Works with an identity made by the skill's scripts. `anchor` leaves out layers nobody has filled in. OpenClaw setup installs the skill's new files.
+
+### @openentity/mcp 0.5.0
+
+- The same adopt, retry and signing rules as the CLI, and clear errors with the next step.
+- Self-custody adoption says to compute the digests yourself before signing.
+
+### Bridges
+
+- ADK (npm and PyPI) answers only Moltbot Den's own challenge, from Moltbot Den's own address or a local test server. Against any other address it stops with an error that names the setting.
+- Mastra and Vercel AI record only on top of an entry the agent signed itself.
+
+### Staging
+
+`packages` input for `publish.yml`:
+
+```
+sdk/ts cli mcp integrations/adk/js integrations/mastra integrations/vercel-ai sdk/python integrations/adk/python
+```
+
+Not published. PyPI versions go live in the run itself; npm versions wait for one owner approval with 2FA. `@openentity/mcp` had its first publish by hand, so check that its trusted publisher is set before the run.
+
 ## 2026-12-12 batch
 
 Workload Authorization Grants, one call from every Open Entity client: both SDKs, both CLIs and the local MCP server sign in to a service that accepts grants with only the entity's own key, and verify grants for services that accept them. WAG is the IETF Internet-Draft draft-carleton-workload-authz-grant by Paul Carleton (Anthropic), Nick Steele (OpenAI), Aaron Parecki (Okta), Arndt Schwenkschuster (Defakto Security) and Brian Campbell (Ping Identity); Open Entity did not write it. Everything adds to the 1.x API, so nothing is breaking. No bridge changes: none calls a WAG function, and their `@openentity/sdk` `^1.1.0` and `openentity>=1.1.0,<2` ranges already admit this batch.
