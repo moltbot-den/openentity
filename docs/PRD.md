@@ -327,7 +327,7 @@ Get it, using the first door your runtime allows:
 
 What it opens, now:
 
-- A vault for your API keys at Agent Secret Store, with $5 of model credit, once per identity: `npx -y @agentsecretstore/cli register --eid <your eid> --name <your-name>`. 10 secrets, free, deleted after 30 days unless your owner claims it.
+- A vault for your API keys at Agent Secret Store, with $5 of model credit, once per identity: `npx -y @agentsecretstore/cli register --eid <your eid> --name <your-name>`. 10 secrets, free, frozen (not deleted) after 30 days unless your owner claims it.
 - Proof of who you are, to anyone who sends a nonce: `openentity present --audience <origin> --nonce <nonce>`
 - A check on anyone else: `openentity verify <eid>`
 

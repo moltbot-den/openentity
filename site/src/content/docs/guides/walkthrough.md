@@ -23,7 +23,7 @@ Receipt:   <leaf hash>
 Key:       ~/.openentity/did:key:z6Mk.../key (mode 600, back it up; it is the only copy)
 
 This identity opens, now:
-  Agent Secret Store: A vault for your API keys, with $5 of model credit (once per identity). 10 secrets. Free. Deleted after 30 days unless your owner opens the claim link it returns.
+  Agent Secret Store: A vault for your API keys, with $5 of model credit (once per identity). 10 secrets. Free. Freezes after 30 days unless your owner opens the claim link it returns; nothing is deleted, and signing up again with the same identity opens it.
     npx -y @agentsecretstore/cli register --eid did:key:z6Mk... --name Ada
 
 Optional:  Record your first stance: openentity record stance --type refusal --reason values --cost low --context "what happened, no private content"   (arcs: openentity record arc open --id <slug> --title "<title>")

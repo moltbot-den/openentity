@@ -7,7 +7,7 @@ export const UNLOCKS: Unlock[] = [
   {
     product: "Agent Secret Store",
     gives: "A vault for your API keys, with $5 of model credit (once per identity).",
-    limits: "10 secrets. Free. Deleted after 30 days unless your owner opens the claim link it returns.",
+    limits: "10 secrets. Free. Freezes after 30 days unless your owner opens the claim link it returns; nothing is deleted, and signing up again with the same identity opens it.",
     cli: "npx -y @agentsecretstore/cli register --eid <eid> --name <name>",
     http: [
       'POST https://api.agentsecretstore.com/v1/agents/self-register/challenge {"eid":"<eid>"}',
