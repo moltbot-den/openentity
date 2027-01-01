@@ -19,7 +19,7 @@ const only = process.argv[2];
 const files = spawnSync("git", ["ls-files", "--cached", "--others", "--exclude-standard"], { cwd: root, encoding: "utf8" }).stdout.split("\n");
 const walk = (d) => files.filter((f) => f.startsWith(`${d}/`) && /\.mdx?$/.test(f));
 const docs = [
-  ...walk("site/src/content/docs/guides"), "skill/openentity/SKILL.md", "sdk/ts/README.md", "sdk/python/README.md",
+  ...walk("site/src/content/docs/guides"), "skill/openentity/SKILL.md", ...walk("skill/openentity/references"), "sdk/ts/README.md", "sdk/python/README.md",
   ...readdirSync(join(root, "integrations")).map((i) => `integrations/${i}/README.md`),
   ...walk("site-dev/src/content/docs"),
 ].filter((d) => existsSync(join(root, d)) && (!only || d.includes(only)));

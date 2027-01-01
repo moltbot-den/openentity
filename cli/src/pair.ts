@@ -13,7 +13,7 @@ export const ACCOUNT = "https://account.openentity.org";
 const SITE = "https://openentity.org";
 const CODE = /^OE-[0-9A-HJKMNP-TV-Z]{4}-[0-9A-HJKMNP-TV-Z]{4}$/;
 /** Every file of skill/openentity, as openentity.org/skill/ serves them (a test keeps this list equal to the directory). */
-export const SKILL_FILES = ["SKILL.md", "scripts/adopt.sh", "scripts/anchor.sh", "scripts/record.sh", "scripts/sign.mjs", "scripts/sign.py"];
+export const SKILL_FILES = ["SKILL.md", "references/commerce.md", "references/owner.md", "references/peers.md", "references/record.md", "references/sign-in.md", "scripts/adopt.sh", "scripts/anchor.sh", "scripts/record.sh", "scripts/sign.mjs", "scripts/sign.py"];
 /** The local MCP server OpenClaw starts (stdio): the same identity store as this CLI. */
 export const MCP_SERVER = { command: "npx", args: ["-y", "@openentity/mcp"] };
 /** Where each product's tools read the bearer key pairing issues (PLAN 8.4), as each product's repository documents it. */

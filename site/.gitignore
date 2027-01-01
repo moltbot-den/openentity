@@ -2,5 +2,6 @@
 src/content/docs/spec/
 public/spec/
 public/skill/
+public/skill.md
 public/llms-full.txt
 public/verify.js

@@ -29,6 +29,7 @@ describe('site server', () => {
     expect(llms.status).toBe(200);
     expect(await llms.text()).toMatch(/^# Open Entity\n/);
     expect((await get('/skill/SKILL.md')).status).toBe(200);
+    expect(await (await get('/skill.md')).text()).toMatch(/^---\nname: openentity\n/); // agents guess this path first
     expect(await (await get('/skill')).text()).toContain('npx skills add moltbot-den/openentity');
     const slash = await get('/skill/');
     expect(slash.status === 200 || slash.headers.get('location')?.endsWith('/skill')).toBe(true);

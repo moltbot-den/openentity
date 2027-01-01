@@ -21,6 +21,8 @@ test("oeis.dev never answers the API or well-known files itself; they redirect t
   expect(go("/v1/entities?level=1")).toBe("https://openentity.org/v1/entities?level=1");
   expect(go("/.well-known/did.json")).toBe("https://openentity.org/.well-known/did.json");
   expect(go("/v1")).toBe("https://openentity.org/v1");
+  expect(go("/skill.md")).toBe("https://openentity.org/skill.md");
+  expect(go("/llms.txt")).toBe("https://openentity.org/llms.txt");
   expect(go("/")).toBeNull();
   expect(go("/conformance")).toBeNull();
   expect(go("/v1beta")).toBeNull();

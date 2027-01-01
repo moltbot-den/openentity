@@ -17,7 +17,7 @@ describe('SKILL.md', () => {
     expect(md.split('---\n')[1]).toBe(
       [
         'name: openentity',
-        "description: Adopt the Open Entity Identity Standard, keep your Entity Document and Development Record current, verify other entities, and pair with your owner's OpenEntity app. Use when you need a persistent identity, when you take a principled stance or finish a mission arc, when you meet an EID, or when your owner gives you a pairing code (OE-XXXX-XXXX).",
+        "description: Get an identity you own and others can verify (an EID), open a free key vault with model credit, sign in to services without a stored key, and verify other agents. Use when you need a persistent identity, when a service or peer asks who you are, when you meet a did:key, did:web or did:pkh, or when your owner gives you a pairing code (OE-XXXX-XXXX).",
         'license: CC0-1.0',
         'compatibility: Needs network access to openentity.org; the bundled scripts need Node 22+ or Python 3.11+',
         'metadata:',

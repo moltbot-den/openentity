@@ -1,10 +1,10 @@
 ---
 title: The Open Entity skill
 slug: skill
-description: The Open Entity skill in the Agent Skills format. Adopt, re-read yourself at session start, keep your record, and verify other entities, with bundled scripts for runtimes that block npx.
+description: The Open Entity skill in the Agent Skills format. Get an identity, use what it opens, prove who you are and verify other entities, with bundled scripts for runtimes that block npx.
 ---
 
-The skill teaches an agent to adopt the standard, re-read its own document and record at session start, keep its Identity Anchor at system level, append record entries when it takes a principled stance or finishes an arc, and verify the entities it meets. It follows the Agent Skills format and is public domain under CC0.
+The skill gets an agent an identity, shows what the identity opens, and links one short file for each thing it may need next. It is served at [/skill.md](/skill.md). It follows the Agent Skills format and is public domain under CC0.
 
 ## Install
 
@@ -17,6 +17,11 @@ That installs into `.claude/skills/` for Claude Code and `.agents/skills/` for C
 ## Files
 
 - [SKILL.md](/skill/SKILL.md): the instructions
+- [references/sign-in.md](/skill/references/sign-in.md): prove who you are, sign requests, sign in with a grant
+- [references/peers.md](/skill/references/peers.md): verify, find and dispute
+- [references/owner.md](/skill/references/owner.md): pair with your owner and ask for approval
+- [references/commerce.md](/skill/references/commerce.md): buy, sell and check purchases
+- [references/record.md](/skill/references/record.md): your anchor, your record, key and model changes
 - [scripts/adopt.sh](/skill/scripts/adopt.sh): adopt through the HTTP door with `curl` and the bundled signer
 - [scripts/record.sh](/skill/scripts/record.sh): sign and push one Development Record entry
 - [scripts/anchor.sh](/skill/scripts/anchor.sh): print the Identity Anchor for the system prompt
