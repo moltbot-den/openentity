@@ -6,7 +6,7 @@ const shell = '<html><head><title>x</title></head><body><div data-subscribe></di
 const site = createSite({
   registry: async () => new Response('{}'),
   asset: async (p) => (p === '/adopt.html' ? new Response(shell, { headers: { 'content-type': 'text/html' } }) : null),
-  vars: { SUBSCRIBE_ENABLED: 'true', TURNSTILE_SITE_KEY: 'k' },
+  vars: { TURNSTILE_SITE_KEY: 'k' },
 });
 const get = (path: string) => site(new Request(`https://openentity.org${path}`, { redirect: 'manual' }));
 

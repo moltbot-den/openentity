@@ -34,10 +34,6 @@ function valueOk(t: Def, v: unknown): boolean {
   }
 }
 
-/** Source of an event, for the account service to enforce on /v1/events vs /v1/events/ingest. */
-export const sourceOf = (name: string): Source | undefined =>
-  (SCHEMA.events as Record<string, { source: Source }>)[name]?.source;
-
 export function validateEvent(msg: unknown, opts: { allow?: readonly Source[] } = {}): Result {
   if (typeof msg !== "object" || msg === null || Array.isArray(msg)) return { ok: false, error: "not an object" };
   const m = msg as Record<string, unknown>;

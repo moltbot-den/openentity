@@ -1,7 +1,7 @@
 import json
 
 import pytest
-from conftest import SCHEMAS, load
+from conftest import SCHEMAS
 from openentity.core import KeyPair, verify_object
 
 from langchain_openentity import LedgerReporter, OpenEntitySchemaViolation, RuthlessSchemaGuard

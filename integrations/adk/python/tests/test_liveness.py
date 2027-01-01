@@ -3,7 +3,6 @@ import types
 
 import httpx
 
-import openentity
 from openentity import core
 
 from openentity_adk import MoltbotDenError, MoltbotDenLiveness, MoltbotDenStopped, _keystore

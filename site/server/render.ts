@@ -369,8 +369,8 @@ ${
 }`;
 }
 
-/** PRD 7.3: the form exists only once Customer.io is wired (SUBSCRIBE_ENABLED) and a Turnstile key is set; never a placeholder. */
-export const formEnabled = (env: { SUBSCRIBE_ENABLED?: string; TURNSTILE_SITE_KEY?: string }) => env.SUBSCRIBE_ENABLED === 'true' && !!env.TURNSTILE_SITE_KEY;
+/** PRD 7.3: the form exists only when a Turnstile key is set; never a placeholder. */
+export const formEnabled = (env: { TURNSTILE_SITE_KEY?: string }) => !!env.TURNSTILE_SITE_KEY;
 
 /** Human update form (PRD 7.3). */
 const SIGNUP_ERRORS: Record<string, string> = {
