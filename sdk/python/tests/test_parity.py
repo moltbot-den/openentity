@@ -3,7 +3,6 @@ import builtins
 import json
 import pathlib
 
-import pytest
 from test_client import KP, SEED, Stub, home, posts, run, url  # noqa: F401  (fixtures and the stub registry)
 
 from openentity import cli, client, core, schema

@@ -1,5 +1,5 @@
-// Web lane settings: the SSM parameter names its modules read (lambda.ts loads them with the core names) and the
-// WebConfig built from them, which reaches every module as Deps.web. A missing value turns its feature off; it never
+// Web lane settings: the WebConfig built from the SSM parameters named in WEB_PARAMS (../params.ts; lambda.ts loads them with the
+// core names), which reaches every module as Deps.web. A missing value turns its feature off; it never
 // falls back to a test value.
 import { createPrivateKey, createPublicKey, type KeyObject, type X509Certificate } from "node:crypto";
 import type { JWTVerifyGetKey } from "jose";
@@ -10,8 +10,6 @@ import { apnsSender, type Sender } from "../notify.ts";
 import type { PlayApi } from "../store.ts";
 import { open, seal } from "../seal.ts";
 import { APP_ID, BUNDLE_ID } from "../wellknown.ts";
-
-export { WEB_PARAMS } from "../params.ts"; // listed with the core names, so the stack grants exactly these
 
 export interface WebConfig {
   /** APNs through the team's auth key; absent: no iOS pushes (tokens are still stored). */

@@ -29,12 +29,10 @@ describe('live counts', () => {
 });
 
 describe('human form gate (PRD 7.3)', () => {
-  it('renders only when subscribe is enabled and a Turnstile key exists', () => {
+  it('renders only when a Turnstile key exists', () => {
     expect(formEnabled({})).toBe(false);
-    expect(formEnabled({ TURNSTILE_SITE_KEY: 'k' })).toBe(false);
-    expect(formEnabled({ TURNSTILE_SITE_KEY: 'k', SUBSCRIBE_ENABLED: 'false' })).toBe(false);
-    expect(formEnabled({ SUBSCRIBE_ENABLED: 'true' })).toBe(false);
-    expect(formEnabled({ TURNSTILE_SITE_KEY: 'k', SUBSCRIBE_ENABLED: 'true' })).toBe(true);
+    expect(formEnabled({ TURNSTILE_SITE_KEY: '' })).toBe(false);
+    expect(formEnabled({ TURNSTILE_SITE_KEY: 'k' })).toBe(true);
   });
   it('has the email field, operator checkbox, button and managed Turnstile widget, posting to /v1/subscribe', () => {
     const f = subscribeForm('0xKEY');

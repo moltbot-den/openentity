@@ -4,7 +4,7 @@ import pytest
 from langchain_core.messages import ToolMessage
 from langgraph.errors import GraphInterrupt
 
-from langchain_openentity import OpenEntityLoopDetected, OpenEntitySchemaViolation, RuthlessSchemaGuard, scrub
+from langchain_openentity import OpenEntitySchemaViolation, RuthlessSchemaGuard, scrub
 from langchain_openentity.core import Routes, compile_schema, stable_json
 
 JSON = ("application/json", "")

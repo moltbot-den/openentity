@@ -63,7 +63,7 @@ async function init(): Promise<Ready> {
   const site = createSite({
     registry: reg,
     asset: fsAssets(new URL("./dist", import.meta.url).pathname),
-    vars: { TURNSTILE_SITE_KEY: e.TURNSTILE_SITE_KEY, CF_ANALYTICS_TOKEN: e.CF_ANALYTICS_TOKEN, SUBSCRIBE_ENABLED: e.SUBSCRIBE_ENABLED },
+    vars: { TURNSTILE_SITE_KEY: e.TURNSTILE_SITE_KEY, CF_ANALYTICS_TOKEN: e.CF_ANALYTICS_TOKEN },
   });
   // oeis.dev: the developer hub's static build, with no registry of its own (see hubRoute).
   const hub = createSite({ registry: () => Promise.resolve(new Response(null, { status: 404 })), asset: fsAssets(new URL("./dist-dev", import.meta.url).pathname), vars: {} });

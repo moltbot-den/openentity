@@ -9,7 +9,7 @@ const siteWith = (vars: Record<string, string>) => {
   const site = createSite({ registry: fakeRegistry, asset: fsAssets(dist), vars });
   return (path: string) => site(new Request(`https://openentity.org${path}`, { redirect: 'manual' }));
 };
-const get = siteWith({ CF_ANALYTICS_TOKEN: 'test-token', SUBSCRIBE_ENABLED: 'false' });
+const get = siteWith({ CF_ANALYTICS_TOKEN: 'test-token' });
 
 describe('site server', () => {
   it('fills live counts and the founding strip from the registry, plus the analytics beacon', async () => {
@@ -54,12 +54,12 @@ describe('site server', () => {
     expect(seen.filter((s) => s.includes('/v1/funnel/start'))).toEqual(['POST /v1/funnel/start 203.0.113.9']);
   });
 
-  it('renders the human form only once SUBSCRIBE_ENABLED is "true"', async () => {
+  it('renders the human form only once a Turnstile key is set', async () => {
     const off = await (await get('/adopt')).text();
     expect(off).not.toContain('/v1/subscribe');
     expect(off).not.toContain('data-subscribe');
     expect(off).not.toContain('challenges.cloudflare.com');
-    const enabled = siteWith({ TURNSTILE_SITE_KEY: '0xTEST', SUBSCRIBE_ENABLED: 'true' });
+    const enabled = siteWith({ TURNSTILE_SITE_KEY: '0xTEST' });
     for (const page of ['/adopt', '/for-humans']) {
       const on = await (await enabled(page)).text();
       expect(on).toContain('action="/v1/subscribe"');

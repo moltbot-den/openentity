@@ -29,7 +29,7 @@ interface SiteOptions {
   registry: (req: Request) => Promise<Response>;
   /** A built file from site/dist by exact path (`/index.html`, `/_astro/x.css`), or null. */
   asset: (path: string) => Promise<Response | null>;
-  vars: { TURNSTILE_SITE_KEY?: string; CF_ANALYTICS_TOKEN?: string; SUBSCRIBE_ENABLED?: string };
+  vars: { TURNSTILE_SITE_KEY?: string; CF_ANALYTICS_TOKEN?: string };
 }
 
 const JSON_HEADERS = { 'content-type': 'application/json; charset=utf-8', 'access-control-allow-origin': '*' };
