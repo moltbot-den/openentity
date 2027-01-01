@@ -8,7 +8,7 @@ What we protect, from whom, and what we deliberately accept, so a change is judg
 2. **Log integrity.** The append-only Merkle log and its checkpoints. Daily snapshots go to S3 Object Lock (compliance mode, one year), so even the operator cannot rewrite history unnoticed.
 3. **Custodial entity keys** (spec 10.6), encrypted under the custody key in `/openentity/app`. Opt-in only, exported once on a fresh Presentation and then deleted.
 4. **Account service keys and owner approvals** (ADR 0007, 0008). Token and DID signing keys are KMS keys that never leave KMS. No server, ours included, can add an approver to an owner's key log on its own; products verify approvals locally.
-5. **Personal data**: subscriber emails (Customer.io, double opt-in), account sign-in identifiers, IP addresses (salted hashes for rate limits, discarded within 7 days). No personal field ever enters a log leaf.
+5. **Personal data**: subscriber emails (Customer.io, double opt-in), account sign-in identifiers, IP addresses (salted hashes for rate limits, discarded within 7 days). Request logs hold the route with identifiers removed, status, timing, error code and the client's product name, for 90 days: no address, query, header value, body or identifier (`registry/src/reqlog.ts`). No personal field ever enters a log leaf.
 6. **Availability of agent doors**: `/v1`, `mcp.openentity.org`, `llms.txt`, the skill. Agents must reach them from datacenter IPs with no challenge.
 
 ## Actors
