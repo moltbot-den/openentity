@@ -5206,6 +5206,7 @@ components:
         framework: { type: [string, 'null'], maxLength: 64 }
         host: { type: [string, 'null'], maxLength: 255 }
         state: { type: string, enum: [active, paused] }
+        identity: { type: string, enum: [withdrawn, recovered], description: 'Present when the identity ended: the agent stays paused and cannot be resumed.' }
         status:
           anyOf:
             - $ref: '#/components/schemas/AgentStatus'

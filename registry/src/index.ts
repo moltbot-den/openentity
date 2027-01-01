@@ -829,7 +829,7 @@ app.get("/resolve/wag", async (c) => {
   await fetchBudget(c);
   const iss = c.req.query("iss") ?? "", sub = c.req.query("sub") ?? "";
   if (!wagIdentities({ version: 1, identities: [{ iss, sub }] })) fail(400, "bad_request", "iss (an https URL without query or fragment, at most 512 characters) and sub (1 to 512 characters) are required");
-  const rows = await c.env.db.all("SELECT w.eid FROM entity_wag w JOIN entities e ON e.eid = w.eid WHERE w.iss = $1 AND w.sub = $2 AND e.withdrawn_at IS NULL AND e.suppressed = 0 ORDER BY w.eid LIMIT 20", [iss, sub]);
+  const rows = await c.env.db.all("SELECT w.eid FROM entity_wag w JOIN entities e ON e.eid = w.eid WHERE w.iss = $1 AND w.sub = $2 AND e.withdrawn_at IS NULL AND e.successor_eid IS NULL AND e.suppressed = 0 ORDER BY w.eid LIMIT 20", [iss, sub]);
   return c.json({
     iss, sub, status: "unconfirmed",
     note: "Each entity lists this (iss, sub) in its own signed Entity Document. That is the entity's statement, not confirmed: only an `entity` claim in a verified grant, checked with wagEntity, confirms the link.",

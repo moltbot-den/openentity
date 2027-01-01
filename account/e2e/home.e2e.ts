@@ -242,3 +242,14 @@ test("a new person is asked for the human check before a code is offered", async
   await p2.locator("#code-form:not([hidden])").waitFor();
   await blocked.close();
 });
+
+test("an agent whose identity ended says so and offers no way to resume it", async () => {
+  const o = await owner("ended@example.com"), did = (await generateKeyPair()).did;
+  await d.db.run("INSERT INTO agents (did, account_id, owner_did, permissions, perm_seq, state, pause_seq, link_epoch, paired_at) VALUES ($1, $2, 'did:web:x', '[]', 1, 'paused', 1, 1, 1)", [did, o.accountId]);
+  await d.db.run("INSERT INTO identity_state (did, state, checked_at) VALUES ($1, 'recovered', 1)", [did]);
+  await o.page.goto("https://localhost/");
+  await o.page.locator("#agents li").waitFor();
+  expect(await o.page.locator("#agents .line").textContent()).toMatch(/^Stopped for good: this identity was recovered to a new key\. Pair the agent again with the new one, /);
+  expect(await o.page.locator("#agents button").allTextContents()).toEqual(["Remove"]);
+  await o.context.close();
+});

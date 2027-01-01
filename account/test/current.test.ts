@@ -4,7 +4,7 @@ import { adopt, buildPresentation, generateKeyPair, rotate, signRequest, withdra
 import { afterAll, beforeEach, expect, test, vi } from "vitest";
 import { generateKeyPairSync } from "node:crypto";
 import { createApp } from "../src/app.ts";
-import { FRESH } from "../src/current.ts";
+import { FRESH, RECHECK } from "../src/current.ts";
 import { runJobs } from "../src/jobs.ts";
 import { app as registry } from "../../registry/src/index.ts";
 import { pgliteDb } from "../../registry/src/db.ts";
@@ -118,4 +118,27 @@ test("an identity the registry does not list may sign in, and the sweep keeps fi
   vi.spyOn(console, "error").mockImplementation(() => {});
   await runJobs(d);
   expect((await d.db.all("SELECT did, state FROM identity_state WHERE did IN ($1, $2)", [kp.did, gone.did]))).toEqual([{ did: gone.did, state: "withdrawn" }]);
+});
+
+test("the job asks about paired agents and pauses those whose identity ended; a registry that is down pauses nobody", async () => {
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  await d.db.run("UPDATE agents SET state = 'unlinked'"); // the agents of the tests above
+  const fine = await agent(), gone = await agent(), old = await agent();
+  const state = async (kp: KeyPair) => (await d.db.first<{ state: string }>("SELECT state FROM agents WHERE did = $1", [kp.did]))!.state;
+  await withdraw(gone);
+  await rotate({ previous: old });
+  await env.db.run("UPDATE continuity_links SET basis = 'recovery' WHERE previous = $1", [old.did]);
+  registryIs((async () => new Response("", { status: 503 })) as typeof fetch);
+  await runJobs(d);
+  expect(await Promise.all([fine, gone, old].map(state))).toEqual(["active", "active", "active"]);
+  registryIs(real);
+  await runJobs(d);
+  expect(await Promise.all([fine, gone, old].map(state))).toEqual(["active", "paused", "paused"]);
+  reads = 0;
+  await runJobs(d);
+  expect(reads).toBe(0); // asked again only after RECHECK seconds, and never about one that ended
+  await d.db.run("UPDATE identity_state SET checked_at = checked_at - $1", [RECHECK + 1]);
+  await withdraw(fine);
+  await runJobs(d);
+  expect(await state(fine)).toBe("paused");
 });

@@ -7,7 +7,7 @@ import { OpenEntityError, payloadDigest } from "@openentity/sdk";
 import type { Deps } from "./app.ts";
 import { bump, newId, now } from "./db.ts";
 import { bearer, fail, json } from "./http.ts";
-import { requireCurrent } from "./current.ts";
+import { ended, refuseEnded, requireCurrent, stopEnded } from "./current.ts";
 import { type OrgRow, quorumOf } from "./orgbase.ts";
 import { track } from "./events.ts";
 import { covered, revokeFor } from "./mandates.ts";
@@ -35,10 +35,12 @@ export interface AgentRow {
 /** The Agent object (openapi.yaml) the owner sees. */
 export async function agentView(d: Deps, a: AgentRow) {
   const products = await d.db.all<{ product: string }>("SELECT product FROM agent_products WHERE agent_did = $1 ORDER BY product", [a.did]);
+  const gone = await ended(d, a.did);
   return {
     did: a.did, label: a.label, framework: a.framework, host: a.host, state: a.state === "paused" ? "paused" : "active",
     status: a.status ? JSON.parse(a.status) : null, permissions: JSON.parse(a.permissions) as string[], products: products.map((p) => p.product),
     paired_at: Number(a.paired_at), last_seen_at: a.last_seen_at === null ? null : Number(a.last_seen_at),
+    ...(gone ? { identity: gone } : {}),
     ...(a.org_id ? { org_id: a.org_id, team: a.team, cost_centre: a.cost_centre } : {}),
   };
 }
@@ -122,7 +124,7 @@ export async function pause(d: Deps, a: AgentRow, source: string): Promise<boole
   if (seq === null) return false;
   await revokeFor(d, a, "agent_paused"); // every mandate of the agent, before anything else: status flips first
   await deliver(d, a.did, { type: "command", command: "pause", args: { source } });
-  await closeSocket(d, a.did, a.connection_id, 4001, "agent_paused", "the owner paused this agent; reconnect to receive the resume command");
+  await closeSocket(d, a.did, a.connection_id, 4001, "agent_paused", source === "identity" ? "this identity was withdrawn or recovered, so its key gets nothing more" : "the owner paused this agent; reconnect to receive the resume command");
   const data = { agent_did: a.did, owner_did: a.owner_did, paused_at: t, seq };
   await Promise.all((await productsOf(d, a.did)).map((p) => sendEvent(d, p, "agent.paused", data)));
   await track(d, "agent_paused", { source }, { owner: a.owner_did, agent: a.did });
@@ -130,12 +132,19 @@ export async function pause(d: Deps, a: AgentRow, source: string): Promise<boole
 }
 
 export async function resume(d: Deps, a: AgentRow): Promise<void> {
+  await refuseEnded(d, a.did);
   const t = now(), seq = await changePause(d, a, "paused", "active", t) ?? fail(409, "not_paused", "this agent is not paused");
   await deliver(d, a.did, { type: "command", command: "resume", args: {} });
   const data = { agent_did: a.did, owner_did: a.owner_did, resumed_at: t, seq };
   await Promise.all((await productsOf(d, a.did)).map((p) => sendEvent(d, p, "agent.resumed", data)));
   await track(d, "agent_resumed", {}, { owner: a.owner_did, agent: a.did });
 }
+
+/** jobs.ts: pauses paired agents whose identity was withdrawn or recovered (current.ts). */
+export const pauseEnded = (d: Deps) => stopEnded(d, async (did) => {
+  const a = await d.db.first<AgentRow>("SELECT * FROM agents WHERE did = $1 AND state = 'active'", [did]);
+  if (a) await pause(d, a, "identity");
+});
 
 /** RFC 9421 response signature over "@status" and content-digest by the service key (GET /v1/paused). */
 export async function signedJson(c: Context, d: Deps, payload: unknown) {
@@ -455,7 +464,7 @@ export function routes(app: Hono, d: Deps) {
     let changes, cursor = String(top);
     if (since === undefined) {
       const rows = await d.db.all<any>(
-        "SELECT a.did, a.owner_did, a.pause_seq, (SELECT max(at) FROM pause_changes pc WHERE pc.agent_did = a.did) AS at FROM agents a JOIN agent_products ap ON ap.agent_did = a.did AND ap.product = $1 WHERE a.state = 'paused' ORDER BY a.did",
+        "SELECT a.did, a.owner_did, a.pause_seq, (SELECT max(at) FROM pause_changes pc WHERE pc.agent_did = a.did) AS at FROM agents a JOIN agent_products ap ON ap.agent_did = a.did AND ap.product = $1 LEFT JOIN identity_state s ON s.did = a.did WHERE a.state = 'paused' OR (a.state = 'unlinked' AND a.pause_seq > 0 AND s.state <> 'active') ORDER BY a.did", // an ended identity stays on the list after its owner removed the agent
         [product]);
       changes = rows.map((r) => ({ agent_did: r.did, owner_did: r.owner_did, state: "paused", at: Number(r.at), seq: Number(r.pause_seq) }));
     } else {
