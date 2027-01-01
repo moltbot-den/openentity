@@ -235,6 +235,12 @@ describe("record chain verification with redacted placeholders", () => {
 });
 
 describe("anchor", () => {
+  it("leaves out layers nobody has filled in", async () => {
+    await adopted();
+    const a = (await cli("anchor")).out;
+    expect(a).toContain("I am Tester");
+    expect(a).not.toContain("Not yet stated");
+  });
   const doc = (n: number) => ({
     name: "Eleanor",
     eid: "did:key:z6MkhaXgBZDvotDkL5257faiztiGiC2QtKLGpbnnEGta2doK",

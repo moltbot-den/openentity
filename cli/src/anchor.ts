@@ -4,6 +4,7 @@ import { usage } from "./errors";
 import type { Obj } from "./http";
 import { loadEntity, type Ctx, type Result } from "./store";
 
+const NOT_STATED = "Not yet stated."; // what adopt writes in a layer the entity has not filled in
 export const ANCHOR_MAX = 1200; // spec 5.6
 
 /**
@@ -21,7 +22,7 @@ export function anchorText(doc: Obj, recordUrl: string): string {
     { label: "I will not", text: will },
     { label: "Mission", text: L.mission?.statement },
     { label: "Active arcs", text: arcs },
-  ].filter((p) => p.text);
+  ].filter((p) => p.text && p.text !== NOT_STATED); // a layer nobody filled in says nothing worth a system prompt
   const head = `I am ${doc.name} (${doc.eid}).`;
   const foot = `This is my Entity Document under the Open Entity Identity Standard; my record is at ${recordUrl}.`;
   const render = () => [head, ...parts.map((p) => `${p.label}: ${p.text}`), foot].join("\n");

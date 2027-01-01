@@ -238,6 +238,7 @@ def anchor_text(doc, registry=REGISTRY):
              *[f"I will not {w['stance']}, because {w['reason']}." for w in (l.get('identity_core') or {}).get('will_not') or []],
              f"Mission: {g('mission', 'statement')}",
              *[f"Active arc: {a['title']}." for a in (l.get('mission') or {}).get('arcs') or [] if a.get('status') == 'active']]
+    lines = [x for x in lines if not x.endswith(': Not yet stated.')]
     rec = (doc.get('endpoints') or {}).get('record') or f"{registry}/v1/entities/{doc['eid']}/record"
     close = f'This is my Entity Document under the Open Entity Identity Standard; my record is at {rec}.'
     # ponytail: slices code points, JS slices UTF-16 units; same for BMP text, which anchors are in practice.

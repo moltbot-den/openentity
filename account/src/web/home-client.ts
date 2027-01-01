@@ -88,7 +88,7 @@ export function homeClient(cfg: { serviceDid: string; rpId: string; turnstile: s
     if (cfg.turnstile) {
       const s = document.createElement("script");
       s.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?onload=onTurnstileLoad&render=explicit";
-      (window as any).onTurnstileLoad = () => (window as any).turnstile.render("#turnstile", { sitekey: cfg.turnstile, callback: (window as any).onTurnstile, "refresh-expired": "auto" });
+      (window as any).onTurnstileLoad = () => (window as any).turnstile.render("#turnstile", { sitekey: cfg.turnstile, callback: (window as any).onTurnstile, "refresh-expired": "auto", size: "flexible" });
       document.head.append(s);
     }
     $("apple").addEventListener("click", async () => {

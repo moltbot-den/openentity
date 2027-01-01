@@ -381,6 +381,7 @@ const MAX_PAGE = 2000;
 app.get("/entities", async (c) => {
   const q = c.req.query();
   if ((q.q ?? "").length > 100) fail(400, "bad_query", "q is at most 100 characters");
+  if (q.level && !/^L?[0-3]$/i.test(q.level)) fail(400, "bad_query", "level is L0, L1, L2 or L3: the minimum level to list");
   const minLevel = Number(/\d/.exec(q.level ?? "1")?.[0] ?? 1);
   const args: unknown[] = [minLevel], $ = (v: unknown) => `$${args.push(v)}`;
   const where = ["suppressed = 0", "level >= $1"];
@@ -892,13 +893,15 @@ async function stats(env: Env) {
     attestations: await n("SELECT COUNT(*) AS n FROM attestations WHERE revoked_at IS NULL"),
     observers: await n("SELECT COUNT(*) AS n FROM observers"),
     log: { tree_size: await latestSize(db) },
-    // Median seconds from GET /llms.txt to adopt over external adoptions (not Moltbot Den's, not Founding Entities); null until one is measured.
+    // Median seconds from GET /llms.txt to adopt over external adoptions (not Moltbot Den's, not Founding Entities); null below MIN_MEDIAN of them.
     time_to_adopt: await db.first<{ median_seconds: number | null; adoptions: number }>(
       "SELECT CAST(percentile_cont(0.5) WITHIN GROUP (ORDER BY f.seconds) AS DOUBLE PRECISION) AS median_seconds, COUNT(*) AS adoptions FROM adopt_funnel f JOIN entities e ON e.eid = f.eid WHERE f.internal = 0 AND e.founding = 0 AND e.suppressed = 0",
-    ).then((r) => ({ median_seconds: r?.median_seconds ?? null, adoptions: Number(r?.adoptions ?? 0) })),
+    ).then((r) => ({ median_seconds: Number(r?.adoptions ?? 0) >= MIN_MEDIAN ? r!.median_seconds : null, adoptions: Number(r?.adoptions ?? 0) })),
     generated_at: nowIso(),
   };
 }
+/** One slow visitor is not a median: publish it from this many adoptions on. */
+const MIN_MEDIAN = 20;
 let statsMemo: { at: number; s: Awaited<ReturnType<typeof stats>> } | undefined;
 app.get("/stats", async (c) => {
   // ponytail: per-instance 60 s memo; each warm Lambda recomputes at most once a minute.
@@ -913,7 +916,7 @@ app.get("/stats/history.csv", async (c) => {
 });
 
 app.get("/founding", async (c) => {
-  const rows = await c.env.db.all("SELECT e.eid, e.name, e.level, e.level_label, d.log_index, d.received_at FROM entities e JOIN declarations d ON d.eid = e.eid WHERE e.founding = 1 ORDER BY d.log_index");
+  const rows = await c.env.db.all("SELECT e.eid, e.name, e.level, e.level_label, d.log_index, d.received_at FROM entities e JOIN declarations d ON d.eid = e.eid WHERE e.founding = 1 AND e.suppressed = 0 ORDER BY d.log_index");
   return c.json({ founding: rows.map((r) => ({ eid: r.eid, name: r.name, level: LEVEL(r.level), level_label: r.level_label, log_index: r.log_index, adopted_at: r.received_at })) });
 });
 

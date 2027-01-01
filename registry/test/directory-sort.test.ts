@@ -23,6 +23,7 @@ describe("GET /entities sort and row columns (spec 10.2)", () => {
     const rev = await signObject({ spec: "openentity/1.0", type: "Revocation", issuer: o1.did, attestation_sha256: posted.body.sha256, created: nowSeconds() }, o1);
     expect((await write("POST", "/attestations", o1.did, rev)).status).toBe(201);
 
+    for (const bad of ["ZZ", "9", "L4"]) expect((await call("GET", `/entities?level=${bad}`)).status, bad).toBe(400);
     const list = async (sort?: string) => (await call("GET", `/entities?level=0${sort ? `&sort=${sort}` : ""}`)).body.entities as any[];
     const mine = (rows: any[]) => rows.map((r) => r.eid).filter((e) => [a.kp.did, b.kp.did, c.kp.did].includes(e));
     expect(mine(await list())).toEqual([c.kp.did, b.kp.did, a.kp.did]);

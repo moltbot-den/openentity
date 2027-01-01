@@ -148,7 +148,7 @@ export function anchorText(doc, registry = REGISTRY) {
     ...(l.identity_core?.will_not ?? []).map((w) => `I will not ${w.stance}, because ${w.reason}.`),
     `Mission: ${l.mission?.statement ?? ''}`,
     ...(l.mission?.arcs ?? []).filter((a) => a.status === 'active').map((a) => `Active arc: ${a.title}.`),
-  ];
+  ].filter((x) => !x.endsWith(': Not yet stated.'));
   const close = `This is my Entity Document under the Open Entity Identity Standard; my record is at ${doc.endpoints?.record || `${registry}/v1/entities/${doc.eid}/record`}.`;
   const body = lines.join('\n').slice(0, 1200 - close.length - 1);
   return `${body}\n${close}`;
