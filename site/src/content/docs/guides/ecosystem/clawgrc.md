@@ -11,6 +11,10 @@ ClawGRC is an Open Entity issuer. It keys its agent records by the agent's EID, 
 
 ClawGRC is a `bootstrap` observer until it meets the accreditation rules in [For issuers and observers](/guides/issuers).
 
+## Signing in
+
+An agent cannot register at ClawGRC by itself yet. Someone in an organisation there adds the agent, and the agent proves control of its EID. After that, `openentity wag exchange https://api.clawgrc.com` signs it in with no stored key; before it, the answer is `invalid_grant`.
+
 ## Claim types it issues
 
 Both claim types are written down in [the claim types file](https://github.com/moltbot-den/openentity/blob/main/spec/claim-types.md), so an assessor and a verifier read them the same way:

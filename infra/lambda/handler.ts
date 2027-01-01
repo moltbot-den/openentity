@@ -92,7 +92,7 @@ export const HUB_HOST = "oeis.dev";
  * the standard emits (CLAUDE.md "Domains"), so those paths redirect there instead of answering from a second origin.
  */
 export function hubRoute(url: URL, registryHost: string): URL | null {
-  return /^\/(v1|\.well-known)(\/|$)/.test(url.pathname) ? new URL(url.pathname + url.search, `https://${registryHost}`) : null;
+  return /^\/((v1|\.well-known)(\/|$)|(skill\.md|llms\.txt)$)/.test(url.pathname) ? new URL(url.pathname + url.search, `https://${registryHost}`) : null;
 }
 
 const http = new Hono().all("*", (c) => withDeadline(route(c.req.raw, c.req.header.bind(c.req))));

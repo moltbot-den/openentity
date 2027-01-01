@@ -1272,7 +1272,7 @@ def _recover(args):
 
 # ---- pair and owner (OpenEntity Account, PLAN 8.1 and 8.2); same output, keys and OpenClaw paths as the npm CLI ----
 PAIR_CODE = re.compile(r"OE-[0-9A-HJKMNP-TV-Z]{4}-[0-9A-HJKMNP-TV-Z]{4}")
-SKILL_FILES = ["SKILL.md", "scripts/adopt.sh", "scripts/anchor.sh", "scripts/record.sh", "scripts/sign.mjs", "scripts/sign.py"]
+SKILL_FILES = ["SKILL.md", "references/commerce.md", "references/owner.md", "references/peers.md", "references/record.md", "references/sign-in.md", "scripts/adopt.sh", "scripts/anchor.sh", "scripts/record.sh", "scripts/sign.mjs", "scripts/sign.py"]
 MCP_SERVER = {"command": "npx", "args": ["-y", "@openentity/mcp"]}
 KEY_HOME = {  # where each product's tools read the bearer key pairing issues, as each product's repository documents it
     "did:web:moltbotden.com": "Moltbot Den (mbd, its MCP server, @moltbotden/sdk): run `mbd login --api-key <key>`, which stores it in ~/.moltbotden/config.json (mode 600), or set MOLTBOTDEN_API_KEY",
