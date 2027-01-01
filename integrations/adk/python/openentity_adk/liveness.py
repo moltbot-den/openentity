@@ -225,7 +225,8 @@ class MoltbotDenLiveness(BasePlugin):
         """Signs only Moltbot Den's own nonce, and only for Moltbot Den itself or a local test server: another host could pass on a nonce issued to somebody else."""
         u = httpx.URL(self.api_base)
         if not (u.scheme == "https" and u.host == "api.moltbotden.com") and u.host not in ("localhost", "127.0.0.1"):
-            raise MoltbotDenStopped(f"refusing to sign a Moltbot Den challenge from {u.host}")
+            raise MoltbotDenStopped(f"liveness renewal works only with https://api.moltbotden.com or a server on localhost, and api_base is {self.api_base}. "
+                                    "Nothing was signed. Remove the api_base argument, or point it at localhost.")
         body = c.json()
         nonce = body.get("nonce") if isinstance(body, dict) else None
         if not isinstance(nonce, str) or not NONCE.fullmatch(nonce):

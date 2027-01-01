@@ -65,6 +65,16 @@ export declare function checkStamp(header: string, bits: number, eid: string, no
  */
 export declare function ownDocument<T = any>(doc: unknown, eid: string, resolver?: Resolver): Promise<T>;
 /**
+ * The head of the entity's own record as a registry reports it, or null for an empty record, or a throw. The next entry's `seq` and `prev`
+ * are signed, so they come only from an entry (or the redaction of one) that this entity signed itself. `get` fetches a path under `/v1`.
+ * Limits: a registry can still serve an older entry this entity did sign, and one that answers with an empty record is believed. The next
+ * entry then repeats a number, which the log shows.
+ */
+export declare function ownRecordHead(get: (path: string) => Promise<any>, eid: string, resolver?: Resolver): Promise<{
+    seq: number;
+    hash: string;
+} | null>;
+/**
  * Sign a proof of control of `kp`'s EID for one audience and one verifier-issued nonce, optionally carrying attestations.
  * This is the one safe way to answer a challenge with an identity key: never sign text a server sent (spec 4.7).
  * `audience` is the service you meant to reach, from your own code or settings. Never take it from the server's reply:

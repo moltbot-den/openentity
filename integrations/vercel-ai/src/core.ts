@@ -1,7 +1,7 @@
 // The Open Entity calls behind the tools: own identity (load or create, adopt once), read it, append stances and arcs, verify a counterparty,
 // and the owner channel: pair with the owner's OpenEntity app, then message, status, inbox and approvals (PLAN 8.1, 8.2).
 import { hostname } from "node:os";
-import { adopt, mintStamp, nowSeconds, OpenEntityError, Owner, pair, signObject, SPEC, trust, validate, type AgentState, type Client, type KeyPair, type Paired, type TrustReport } from "@openentity/sdk";
+import { adopt, mintStamp, nowSeconds, OpenEntityError, Owner, ownRecordHead, pair, signObject, SPEC, trust, validate, type AgentState, type Client, type KeyPair, type Paired, type TrustReport } from "@openentity/sdk";
 import { Identity } from "@openentity/sdk/node";
 import pkg from "../package.json" with { type: "json" };
 
@@ -49,7 +49,7 @@ export function createCore(client: Client, o: Options = {}) {
   const append = (kind: string, payload: object) => {
     const p = queue.then(async () => {
       const k = await ensure();
-      const head = (await json(`/entities/${k.did}`)).record_head;
+      const head = await ownRecordHead(json, k.did); // a seq or prev the registry made up is never signed
       const at = nowSeconds();
       const entry = await signObject({ spec: SPEC, type: "RecordEntry", eid: k.did, seq: (head?.seq ?? 0) + 1, prev: head?.hash ?? null, kind, at, payload }, k, at);
       const v = validate("RecordEntry", entry);

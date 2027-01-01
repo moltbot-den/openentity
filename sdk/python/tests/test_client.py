@@ -378,6 +378,30 @@ def test_rotate_signs_with_both_keys_stamps_for_the_successor_and_returns_the_ne
     assert core.check_stamp([s for m, p, _, s in Stub.log if p == "/v1/continuity"][0], BITS, new.did) is None
 
 
+def test_a_record_head_the_registry_made_up_is_never_signed():
+    eid, at, other = KP.did, core.now_seconds(), core.KeyPair()
+    entry = lambda kp: core.sign_object({"spec": core.SPEC, "type": "RecordEntry", "eid": eid, "seq": 7, "prev": "cd" * 32, "kind": "stance", "at": at, "payload": {}}, kp, at)
+    last, foreign, fake = entry(KP), entry(other), "ab" * 32
+    h = core.record_entry_hash(last)
+    red = core.sign_object({"spec": core.SPEC, "type": "Redaction", "eid": eid, "seq": 7, "entry_sha256": h, "created": at, "nonce": core.random_nonce()}, KP)
+    serve = lambda hash_, *entries: lambda path: {"head": {"seq": 7, "hash": hash_}, "entries": list(entries) if path.endswith("after=6") else []}
+    assert core.own_record_head(lambda path: {"head": None, "entries": []}, eid) is None
+    for e in (last, {"seq": 7, "redacted": True, "hash": h, "redaction": red}):
+        assert core.own_record_head(serve(h, e), eid) == {"seq": 7, "hash": h}
+    sign = lambda **o: core.sign_object({"spec": core.SPEC, "eid": eid, "seq": 7, **o}, KP)
+    # Objects this key did sign, which are not record entries: a document, a dispute, a redaction served as an entry and the reverse.
+    doc, dispute = sign(name="A"), sign(type="Dispute")
+    redacted = lambda r, hash_: serve(hash_, {"seq": 7, "redacted": True, "hash": hash_, "redaction": r})
+    page = lambda answer: lambda path: answer
+    for bad in (serve(fake, last), serve(h), serve(core.record_entry_hash(foreign), foreign), redacted(None, fake), redacted(red, fake),
+                serve(core.record_entry_hash(doc), doc), serve(core.record_entry_hash(dispute), dispute), serve(core.record_entry_hash(red), red), redacted(last, h),
+                redacted(sign(type="Redaction"), None), redacted(sign(type="Redaction", entry_sha256=None), None), redacted(sign(type="Redaction", entry_sha256="ab"), "ab"),
+                page({"head": {"seq": 7}, "entries": [last]}), page({}), page([]), page(None), page({"head": 7}), page({"head": {}}), page({"head": {"seq": "7", "hash": h}}),
+                page({"head": {"seq": 7, "hash": h}, "entries": "x"}), page({"head": {"seq": 7, "hash": h}, "entries": [None, 1]}), redacted("x", h)):
+        with pytest.raises(VerificationError, match="nothing was signed"):
+            core.own_record_head(bad, eid)
+
+
 def test_a_document_the_registry_changed_is_never_signed(url, monkeypatch):
     """A hostile registry adds an operator or a sign-in identity to the document a rotation copies."""
     good, other = client._request(f"{url}/v1/entities/{KP.did}/document"), core.KeyPair()

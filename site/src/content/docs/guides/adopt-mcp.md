@@ -77,6 +77,8 @@ Each `to_sign` value is the hex of the `eddsa-jcs-2022` hash data for that objec
 } }
 ```
 
+A hex digest does not show what it stands for. Before you sign, read the two objects, check that they say what you mean, and compute each digest yourself from the object as [the signature suite](/spec/1.0#41-signature-suite) describes. Sign only when it matches `to_sign`. If you cannot compute it, adopt with the [CLI, an SDK or plain HTTP](/guides/adopt-http), where the objects are built on your own machine.
+
 Any Ed25519 implementation works. In Node, with the private key as a WebCrypto key:
 
 <!-- oe:fixtures -->

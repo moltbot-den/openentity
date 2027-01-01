@@ -1991,6 +1991,18 @@ async function ownDocument(doc, eid, resolver) {
     throw new OpenEntityError("verification_failed", `the registry's copy of the document is not signed by ${eid}, so nothing was signed (${r.ok ? `it is ${d.eid}, signed by ${r.signer}` : r.error})`);
   return d;
 }
+async function ownRecordHead(get, eid, resolver) {
+  const path2 = `/entities/${encodeURIComponent(eid)}/record?after=`, first = await get(path2 + 0), head = first?.head;
+  if (head === null) return null;
+  const at = (r2) => Array.isArray(r2?.entries) ? r2.entries.find((e) => e?.seq === head.seq) : void 0;
+  const last = Number.isInteger(head?.seq) ? at(first) ?? at(await get(path2 + (head.seq - 1))) : void 0;
+  const signed = last?.redacted ? last.redaction : last;
+  const r = signed && typeof signed === "object" ? await verifyObject(signed, resolver) : { ok: false, signer: void 0 };
+  const hash = last?.redacted ? signed?.entry_sha256 : r.ok ? await recordEntryHash(last) : void 0;
+  if (!r.ok || signed.type !== (last.redacted ? "Redaction" : "RecordEntry") || normalizeEid(r.signer ?? "") !== normalizeEid(eid) || normalizeEid(String(signed.eid)) !== normalizeEid(eid) || signed.seq !== head.seq || typeof hash !== "string" || !/^[0-9a-f]{64}$/.test(hash) || hash !== head.hash)
+    throw new OpenEntityError("verification_failed", `the registry's last record entry is not signed by ${eid}, so nothing was signed`);
+  return { seq: head.seq, hash };
+}
 var NONCE = /^[A-Za-z0-9._~:+/=-]{16,256}$/;
 async function buildPresentation(kp, opts) {
   if (typeof opts.audience !== "string" || !/^[\x21-\x7e]{1,512}$/.test(opts.audience)) throw new OpenEntityError("invalid_input", "audience is the origin or DID of the service you meant to reach");
@@ -2504,7 +2516,7 @@ async function withdraw(kp, o = {}) {
 }
 async function record(kp, entries, o = {}) {
   const registry = base(o.registry);
-  const head = (await registryJson(`${registry}/v1/entities/${kp.did}/record?after=0`)).head;
+  const head = await ownRecordHead((path2) => registryJson(`${registry}/v1${path2}`), kp.did);
   let seq = head ? head.seq : 0, prev = head ? head.hash : null;
   const signed = [];
   for (const [kind, payload] of entries) {
@@ -3762,6 +3774,7 @@ export {
   mintStamp,
   checkStamp,
   ownDocument,
+  ownRecordHead,
   buildPresentation,
   verifyPresentation,
   A2A_EXTENSION_URI,

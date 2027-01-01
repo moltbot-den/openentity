@@ -95,7 +95,7 @@ def record(seed: bytes, entries: list[tuple[str, dict]], registry: str = DEFAULT
     (seq + 1, prev = hash of the last entry), and push them in batches of up to 100 (spec 7.4)."""
     kp = core.KeyPair(seed)
     registry = registry.rstrip("/")
-    head = _request(f"{registry}/v1/entities/{kp.did}/record?after=0")["head"]
+    head = core.own_record_head(lambda path: _request(f"{registry}/v1{path}"), kp.did)
     seq, prev = (head["seq"], head["hash"]) if head else (0, None)
     signed = []
     for kind, payload in entries:
