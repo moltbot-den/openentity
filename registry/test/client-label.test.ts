@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { generateKeyPair, nowSeconds, signObject, type KeyPair } from "../src/sdk.ts";
 import { E, adopted, call, signed, write } from "./helpers.ts";
 
@@ -21,6 +21,16 @@ describe("adopt `client` label", () => {
     const s = (await call("GET", "/stats")).body;
     expect(s.by_client).toEqual({ adk: 2, crewai: 0, goose: 1, langchain: 0, mastra: 0, moltbotden: 0, "openai-agents": 0, "ui-tars": 0, "vercel-ai": 0, cli: 0, mcp: 0, other: 0 });
     expect(s.entities.total).toBe(4); // unlabelled and labelled entities both count; the rejected adopts created nothing
+    expect(s.declarations_today).toBe(4);
+    // A withdrawn and a hidden entity leave every public count; the log keeps them.
+    const [a, b] = await E.db.all<{ eid: string }>("SELECT eid FROM entities ORDER BY eid LIMIT 2");
+    await E.db.run("UPDATE entities SET withdrawn_at = $2, level = NULL WHERE eid = $1", [a!.eid, nowSeconds()]);
+    await E.db.run("UPDATE entities SET suppressed = 1 WHERE eid = $1", [b!.eid]);
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(Date.now() + 61_000); // past the one-minute memo of /stats
+    const after = (await call("GET", "/stats")).body;
+    vi.useRealTimers();
+    expect([after.entities.total, after.declarations_today]).toEqual([2, 2]);
   });
 
   it("changes nothing the entity signed: the document served is the one posted", async () => {

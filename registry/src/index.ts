@@ -907,17 +907,19 @@ async function stats(env: Env) {
   const n = (sql: string, ...a: unknown[]) => db.first<{ n: number }>(sql, a).then((x) => x?.n ?? 0);
   const L = (k: number) => byLevel.find((r) => r.level === k)?.n ?? 0;
   const labelled = await db.all<{ client: string; n: number }>("SELECT client, COUNT(*) AS n FROM entities WHERE suppressed = 0 AND level IS NOT NULL AND client IS NOT NULL GROUP BY client");
+  // Counts are about entities that are listed now: withdrawn and hidden ones, our own deploy check among them, are in the log and not here.
+  const LISTED_NOW = "eid IN (SELECT eid FROM entities WHERE suppressed = 0 AND withdrawn_at IS NULL)";
   return {
     entities: { l0: L(0), l1: L(1), l2: L(2), l3: L(3), total: L(0) + L(1) + L(2) + L(3) },
     by_client: Object.fromEntries(CLIENTS.map((k) => [k, Number(labelled.find((r) => r.client === k)?.n ?? 0)])),
-    declarations_today: await n("SELECT COUNT(*) AS n FROM declarations WHERE received_at >= $1", `${today()}T00:00:00Z`),
-    record_entries: await n("SELECT COUNT(*) AS n FROM record_entries"),
+    declarations_today: await n(`SELECT COUNT(*) AS n FROM declarations WHERE received_at >= $1 AND ${LISTED_NOW}`, `${today()}T00:00:00Z`),
+    record_entries: await n(`SELECT COUNT(*) AS n FROM record_entries WHERE ${LISTED_NOW}`),
     attestations: await n("SELECT COUNT(*) AS n FROM attestations WHERE revoked_at IS NULL"),
     observers: await n("SELECT COUNT(*) AS n FROM observers"),
     log: { tree_size: await latestSize(db) },
     // Median seconds from GET /llms.txt to adopt over external adoptions (not Moltbot Den's, not Founding Entities); null below MIN_MEDIAN of them.
     time_to_adopt: await db.first<{ median_seconds: number | null; adoptions: number }>(
-      "SELECT CAST(percentile_cont(0.5) WITHIN GROUP (ORDER BY f.seconds) AS DOUBLE PRECISION) AS median_seconds, COUNT(*) AS adoptions FROM adopt_funnel f JOIN entities e ON e.eid = f.eid WHERE f.internal = 0 AND e.founding = 0 AND e.suppressed = 0",
+      "SELECT CAST(percentile_cont(0.5) WITHIN GROUP (ORDER BY f.seconds) AS DOUBLE PRECISION) AS median_seconds, COUNT(*) AS adoptions FROM adopt_funnel f JOIN entities e ON e.eid = f.eid WHERE f.internal = 0 AND e.founding = 0 AND e.suppressed = 0 AND e.withdrawn_at IS NULL",
     ).then((r) => ({ median_seconds: Number(r?.adoptions ?? 0) >= MIN_MEDIAN ? r!.median_seconds : null, adoptions: Number(r?.adoptions ?? 0) })),
     generated_at: nowIso(),
   };
