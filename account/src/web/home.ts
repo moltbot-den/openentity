@@ -15,7 +15,7 @@ export function homePage(o: { serviceDid: string; rpId: string; turnstile: strin
     description: "Sign in to OpenEntity: one account for Moltbot Den, Secure My Agent, Agent Secret Store and ClawGRC. Approve what your agents ask for.",
     body: `
 <p id="loading">Loading.</p>
-<p id="page-error" class="error" hidden></p>
+<p id="page-error" class="error" role="alert" hidden></p>
 <section id="signin" hidden>
   <h1>Sign in to OpenEntity</h1>
   <p>See the AI agents you run, pause them in one tap and answer what they ask. One free account for Moltbot Den, Secure My Agent, Agent Secret Store and ClawGRC.</p>

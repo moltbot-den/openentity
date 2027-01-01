@@ -27,14 +27,23 @@ export function homeClient(cfg: { serviceDid: string; rpId: string; turnstile: s
   let token = "", renewing: Promise<unknown> | null = null;
   /** The session an access token belongs to. Read without checking the signature: it only decides whether this page is still the same sign-in. */
   const sidOf = (t: string) => { try { return String(JSON.parse(new TextDecoder().decode(bytes(t.split(".")[1]))).sid ?? ""); } catch { return ""; } };
-  let sid = "";
+  let sid = "", moved = false;
   const renew = async () => {
     const t = (await api("POST", "/v1/token", { grant_type: "refresh_token", audience: [cfg.serviceDid] })).tokens[0].access_token;
     // The cookie is shared by every tab. If someone signed in again elsewhere, this page shows another account than the cookie now names,
     // and a repeated "Pause every agent" or "Delete" would hit that one. Start over instead of repeating anything.
-    if (sid && sidOf(t) !== sid) { location.replace("/"); await new Promise(() => {}); }
+    if (sid && sidOf(t) !== sid) { moved = true; return; }
     sid = sidOf(t);
     token = t;
+  };
+  /** Loads the page again and says there why, and that the action was not done. An action's message wins over a background read's. */
+  const startOver = (why: string, method: string, path: string, first = ""): Promise<never> => {
+    const verb = /\/(pause|resume)(-all)?$/.exec(path)?.[1];
+    if (method !== "GET" || !sessionStorage.getItem("oe-notice")) {
+      sessionStorage.setItem("oe-notice", method === "GET" ? why : verb ? `${why} Nothing was ${verb}d. ${first || "P"}ress again to ${verb}.` : `${why} Your last action was not done. ${first ? "Sign in" : "Check this page"}, then try again.`);
+    }
+    location.replace("/");
+    return new Promise(() => {});
   };
   const api = async (method: string, path: string, body?: unknown, headers: Record<string, string> = {}, retried = false): Promise<any> => {
     const sent = token;
@@ -46,10 +55,12 @@ export function homeClient(cfg: { serviceDid: string; rpId: string; turnstile: s
     // so Pause works on the first tap. reauth_required is a different 401 and goes to the reader.
     if (r.status === 401 && v?.error === "unauthorized" && sent && !retried) {
       if (token === sent) await (renewing ??= renew().finally(() => { renewing = null; })).catch(() => { token = ""; });
+      if (moved) return startOver("You signed in again elsewhere.", method, path);
       if (token) return api(method, path, body, headers, true);
-      location.replace("/"); // the session ended: back to sign-in
+      return startOver("You were signed out.", method, path, "Sign in, then p");
     }
     if (!r.ok) throw Object.assign(new Error(v?.message ?? `request failed (${r.status})`), { code: v?.error, status: r.status });
+    if (method !== "GET" && token) say("page-error", ""); // an action went through: the notice about the last one is over
     return v;
   };
   const MESSAGES: Record<string, string> = {
@@ -164,7 +175,7 @@ export function homeClient(cfg: { serviceDid: string; rpId: string; turnstile: s
     $("email-form").addEventListener("submit", async (ev) => {
       ev.preventDefault();
       // The server sends no code to a new address without the check, and cannot say so without telling who has an account. So everybody is asked.
-      if ((window as any).turnstile && !human()) return say("signin-error", "Tick the human check first, then ask for the code.");
+      if ((window as any).turnstile?.render && !human()) /* without the script, window.turnstile is the div with that id */ return say("signin-error", "Tick the human check first, then ask for the code.");
       say("signin-error", "");
       try {
         const r = await api("POST", "/v1/auth/email/start", { email: $("email").value, client: web, turnstile_token: human() });
@@ -325,7 +336,7 @@ export function homeClient(cfg: { serviceDid: string; rpId: string; turnstile: s
       }
       for (const r of asked.approvals) {
         const decide = (d: "approve" | "deny") => async () => api("POST", `/v1/approvals/${r.id}/decision`, {}, await answer(r.approval_request, d));
-        agentRow("ask-list", [part("line", `The agent rates the risk ${r.risk}. Asked by ${r.agent_did.slice(0, 16)}...${r.agent_did.slice(-6)}:`), part("said", names.get(r.agent_did) ?? ""), part("said", r.title), part("said", r.summary)], r.title, [["Approve", decide("approve")], ["Deny", decide("deny")]]);
+        agentRow("ask-list", [part("line", `The agent rates the risk ${r.risk}. Asked by ${r.agent_did.slice(0, 16)}...${r.agent_did.slice(-6)}:`), part("said", names.get(r.agent_did) ?? ""), part("line", "The agent writes:"), part("said", r.title), part("said", r.summary)], r.title, [["Approve", decide("approve")], ["Deny", decide("deny")]]);
       }
       show("asks", asked.approvals.length > 0);
       show("agents-none", !mine.agents.length);
@@ -589,6 +600,8 @@ export function homeClient(cfg: { serviceDid: string; rpId: string; turnstile: s
       await renew();
     } catch { /* signed out */ }
     show("loading", false);
+    say("page-error", sessionStorage.getItem("oe-notice") ?? "");
+    sessionStorage.removeItem("oe-notice");
     await (token ? accountView() : signInView()).catch((e) => say("page-error", message(e)));
   })();
 }

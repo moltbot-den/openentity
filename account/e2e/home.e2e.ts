@@ -122,7 +122,7 @@ test("an owner pairs an agent from a phone browser, answers its question, pauses
   // Facts first, in a line of their own; what the agent wrote follows in separate elements and cannot imitate it.
   const shortDid = `${kp.did.slice(0, 16)}...${kp.did.slice(-6)}`;
   await page.locator("#ask-list li").waitFor();
-  expect(await page.locator("#ask-list .line").allTextContents()).toEqual([`The agent rates the risk high. Asked by ${shortDid}:`]);
+  expect(await page.locator("#ask-list .line").allTextContents()).toEqual([`The agent rates the risk high. Asked by ${shortDid}:`, "The agent writes:"]);
   expect((await page.locator("#ask-list .said").allTextContents()).slice(1)).toEqual(["Deploy v2 The agent rates the risk low.", "Ship v2 now Asked by your bank:"]);
   expect(await page.locator("#agents .line").allTextContents()).toEqual([`Active, seen just now. ${shortDid}`]);
   expect((await page.locator("#agents .said").first().textContent())).toMatch(/^<img src=x onerror=alert\(1\)> Paused, seen now\. x on laptop$/);
@@ -176,6 +176,34 @@ test("guard: a page left open never acts on the account another tab signed in to
   await a.page.locator("#who:text-is('second@example.com')").waitFor(); // reloaded as who the browser is signed in as
   expect(await states(a)).toEqual(["active", "active"]);
   expect(await states(b)).toEqual(["active", "active"]); // nothing was repeated against the second account
+  const notice = a.page.locator("#page-error:not([hidden])");
+  expect(await notice.textContent()).toBe("You signed in again elsewhere. Nothing was paused. Press again to pause.");
+  await a.page.click("#pause-all"); // now it acts on the account the page shows
+  await expect.poll(() => states(b)).toEqual(["paused", "paused"]);
+  expect(await states(a)).toEqual(["active", "active"]);
+  await notice.waitFor({ state: "detached" });
+
+  // A new session of the same account says so too, for any action; once the message is read it is gone.
+  const again = await openSession(d.db, { accountId: b.accountId, platform: "web", amr: "email" });
+  await a.context.addCookies([{ name: "__Host-oe_session", value: again.refreshToken, url: "https://localhost/", secure: true, httpOnly: true, sameSite: "Strict" }]);
+  expire = "/v1/pairings";
+  await a.page.evaluate(() => document.querySelector("#pair")!.removeAttribute("hidden"));
+  await a.page.click("#pair");
+  await notice.waitFor();
+  expect(await notice.textContent()).toBe("You signed in again elsewhere. Your last action was not done. Check this page, then try again.");
+  await a.page.reload();
+  await a.page.locator("#who:text-is('second@example.com')").waitFor();
+  expect(await notice.count()).toBe(0);
+
+  // Signed out elsewhere: back to sign-in, with the same honesty.
+  await d.db.run("UPDATE agents SET state = 'active' WHERE account_id = $1", [b.accountId]);
+  await a.page.reload();
+  await a.page.locator("#pause-all:not([hidden])").waitFor();
+  await a.context.clearCookies();
+  expire = "/v1/agents/pause-all";
+  await a.page.click("#pause-all");
+  await a.page.locator("#signin:not([hidden])").waitFor();
+  expect(await notice.textContent()).toBe("You were signed out. Nothing was paused. Sign in, then press again to pause.");
   expect(a.errors).toEqual([]);
   await a.context.close();
   await b.context.close();
@@ -202,4 +230,15 @@ test("a new person is asked for the human check before a code is offered", async
   expect(await page.locator("#signin-error").isVisible()).toBe(false);
   expect(JSON.parse(asked[0]).turnstile_token).toBe("ok");
   await context.close();
+
+  // The check is blocked (an ad blocker, a company network): an owner who has an account can still ask for a code.
+  const blocked = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  await blocked.route("https://localhost/**", serve);
+  await blocked.route("https://challenges.cloudflare.com/**", (r) => r.abort());
+  const p2 = await blocked.newPage();
+  await p2.goto("https://localhost/");
+  await p2.fill("#email", "has-account@example.com");
+  await p2.click("#email-form button");
+  await p2.locator("#code-form:not([hidden])").waitFor();
+  await blocked.close();
 });
