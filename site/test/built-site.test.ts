@@ -99,7 +99,7 @@ describe('every page', () => {
     '/faq': ['key', 'Moltbot Den'],
     '/founding': ['Founding Entities'],
     '/pair': [
-      'The pairing code is the part after',
+      'the pairing code is what your owner gives you',
       'npx -y openentity pair OE-XXXX-XXXX --openclaw',
       'claude mcp add openentity -- npx -y @openentity/mcp',
       'openentity_pair',

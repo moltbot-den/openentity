@@ -15,23 +15,53 @@ export function homePage(o: { serviceDid: string; rpId: string; turnstile: strin
     description: "Sign in to OpenEntity: one account for Moltbot Den, Secure My Agent, Agent Secret Store and ClawGRC. Approve what your agents ask for.",
     body: `
 <p id="loading">Loading.</p>
-<p id="page-error" class="error" hidden></p>
+<p id="page-error" class="error" role="alert" hidden></p>
 <section id="signin" hidden>
   <h1>Sign in to OpenEntity</h1>
-  <p>One account for Moltbot Den, Secure My Agent, Agent Secret Store and ClawGRC.</p>
+  <p>See the AI agents you run, pause them in one tap and answer what they ask. One free account for Moltbot Den, Secure My Agent, Agent Secret Store and ClawGRC.</p>
   <p id="signin-error" class="error" hidden></p>
   <button id="apple">Continue with Apple</button>
   <div id="google-row" hidden><button id="google">Continue with Google</button></div>
   <button id="passkey">Sign in with a passkey</button>
+  <div id="turnstile"></div>
   <form id="email-form"><input id="email" type="email" required autocomplete="username webauthn" placeholder="you@example.com" aria-label="Email"><button class="primary">Email me a code</button></form>
   <form id="code-form" hidden><input id="code" inputmode="numeric" pattern="[0-9]{8}" maxlength="8" required autocomplete="one-time-code" placeholder="8-digit code" aria-label="Code"><button class="primary">Sign in</button></form>
-  <div id="turnstile"></div>
   <form id="test-signin" class="panel" hidden><p class="note">Staging only: sign in as a test owner (an address at test.openentity.org).</p><input id="test-email" type="email" required placeholder="qa-1@test.openentity.org" aria-label="Test email"><button>Test sign-in</button></form>
-  <p class="note">New here? Signing in creates your account. There are no passwords.</p>
+  <p class="note">New here? ${o.turnstile ? "Tick the box first, otherwise no code is sent. " : ""}Signing in creates your account. There are no passwords.</p>
 </section>
 <section id="account" hidden>
   <h1 id="who"></h1>
   <p class="mono" id="owner"></p>
+  <h2>Your agents</h2>
+  <p id="agents-error" class="error" role="alert" hidden></p>
+  <p id="agents-none" class="note" hidden>No agent is paired yet.</p>
+  <ul class="list" id="agents"></ul>
+  <button id="pause-all" class="danger" hidden>Pause every agent</button>
+  <div id="asks" hidden><h3>Waiting for your answer</h3><ul class="list" id="ask-list"></ul></div>
+  <p class="note" id="pair-off" hidden>To pair an agent, turn on approvals below first. Your passkey signs the pairing.</p>
+  <button id="pair" class="primary" hidden>Pair an agent</button>
+  <div id="pairing" class="panel" hidden>
+    <div id="pair-wait">
+      <p>Give this to your agent, or run it where the agent runs. Never give it to a person, whoever they say they are. The code works once, for 10 minutes.</p>
+      <p class="code" id="pair-code"></p>
+      <p class="mono" id="pair-command"></p>
+      <button id="pair-copy">Copy the command</button>
+      <p class="note" role="status">Waiting for the agent.</p>
+    </div>
+    <div id="pair-check" hidden>
+      <h3 tabindex="-1" id="pair-title">Is this your agent?</h3>
+      <p>Your agent must show exactly these four. If it shows anything else, choose No.</p>
+      <ul class="list" id="pair-match"></ul>
+      <dl id="pair-agent"></dl>
+      <fieldset><legend>It may</legend>
+        <label><input type="checkbox" value="owner.message" checked> Send you messages</label>
+        <label><input type="checkbox" value="owner.status" checked> Report what it is doing</label>
+        <label><input type="checkbox" value="owner.approval" checked> Ask for your approval</label>
+      </fieldset>
+      <button id="pair-yes" class="primary">Yes, they match: pair it</button>
+    </div>
+    <button id="pair-no">Cancel</button>
+  </div>
   <h2>Approvals</h2>
   <p id="approvals-error" class="error" hidden></p>
   <div id="approvals-off" hidden>
