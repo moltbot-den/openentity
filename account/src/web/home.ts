@@ -19,7 +19,7 @@ export function homePage(o: { serviceDid: string; rpId: string; turnstile: strin
 <section id="signin" hidden>
   <h1>Sign in to OpenEntity</h1>
   <p>See the AI agents you run, pause them in one tap and answer what they ask. One free account for Moltbot Den, Secure My Agent, Agent Secret Store and ClawGRC.</p>
-  <p id="signin-error" class="error" hidden></p>
+  <p id="signin-error" class="error" role="alert" hidden></p>
   <button id="apple">Continue with Apple</button>
   <div id="google-row" hidden><button id="google">Continue with Google</button></div>
   <button id="passkey">Sign in with a passkey</button>
@@ -63,7 +63,7 @@ export function homePage(o: { serviceDid: string; rpId: string; turnstile: strin
     <button id="pair-no">Cancel</button>
   </div>
   <h2>Approvals</h2>
-  <p id="approvals-error" class="error" hidden></p>
+  <p id="approvals-error" class="error" role="alert" hidden></p>
   <div id="approvals-off" hidden>
     <p>Turn on approvals with a passkey. It becomes the root of your approvals, and it can approve on this site.</p>
     <p class="warn">There is no reset. If you lose this passkey and every approver, nobody can restore approvals for this account, including us. You would start a new account. Add a backup next.</p>
@@ -76,7 +76,7 @@ export function homePage(o: { serviceDid: string; rpId: string; turnstile: strin
     <div id="enroll" class="panel" hidden><p>On a phone that is already an approver, open the OpenEntity app and check that it shows this code:</p><p class="code" id="enroll-code"></p><p id="enroll-state" class="note" hidden></p></div>
   </div>
   <h2>Organisations</h2>
-  <p id="orgs-error" class="error" hidden></p>
+  <p id="orgs-error" class="error" role="alert" hidden></p>
   <ul class="list" id="orgs"></ul>
   <form id="org-form" hidden><input id="org-name" required maxlength="80" placeholder="Organisation name" aria-label="Organisation name"><button class="primary">Create an organisation</button></form>
   <p class="note" id="orgs-off" hidden>Turn on approvals first: an organisation is owned by a key log of its own.</p>
@@ -95,7 +95,7 @@ export function homePage(o: { serviceDid: string; rpId: string; turnstile: strin
     <form id="budget-form"><select id="budget-scope" aria-label="Scope"><option>org</option><option>team</option><option>agent</option></select><input id="budget-ref" placeholder="team tag or agent DID" aria-label="Team or agent"><input id="budget-tx" required placeholder="per purchase, $" aria-label="Per purchase in dollars"><select id="budget-period" aria-label="Period"><option>P1D</option><option>P7D</option><option>P1M</option></select><input id="budget-max" required placeholder="per period, $" aria-label="Per period in dollars"><input id="budget-rails" value="credits,x402,mpp,card,usdc" aria-label="Rails"><button>Set budget</button></form>
     <h3>Approvals waiting</h3>
     <ul class="list" id="org-approvals"></ul>
-    <p id="org-error" class="error" hidden></p>
+    <p id="org-error" class="error" role="alert" hidden></p>
     <button id="org-device">Use this passkey for the organisation</button>
     <button id="org-quorum-set">Set how many approvals a purchase needs</button>
     <button id="org-pause" class="danger">Pause every agent</button>
@@ -109,7 +109,7 @@ export function homePage(o: { serviceDid: string; rpId: string; turnstile: strin
   <ul class="list" id="sessions"></ul>
   <h2>Delete account</h2>
   <p id="deletion-state" class="warn" hidden></p>
-  <p id="deletion-error" class="error" hidden></p>
+  <p id="deletion-error" class="error" role="alert" hidden></p>
   <button id="delete" class="danger">Delete my account</button>
   <button id="request-deletion" hidden>My approvers are lost: delete in 7 days</button>
   <button id="cancel-deletion" hidden>Cancel the deletion</button>

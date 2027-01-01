@@ -182,14 +182,14 @@ export function approvePage(test: TestProducts = new Map()) {
     title: "Approve a request | OpenEntity",
     body: `
 <section id="loading"><h1>Checking the request</h1><p>One moment.</p></section>
-<section id="error" hidden><h1>This request cannot be approved here</h1><p id="error-text" class="error"></p></section>
+<section id="error" hidden><h1>This request cannot be approved here</h1><p id="error-text" class="error" role="alert"></p></section>
 <section id="request" hidden>
   <h1 id="title"></h1>
   <p>Check every line. Only approve what you asked for.</p>
   <div class="panel"><dl id="summary"></dl></div>
   <p class="note">Request <span id="request-id" class="mono"></span>, from <span id="verifier" class="mono"></span>. <span id="expiry"></span></p>
   <p id="no-passkey" class="warn" hidden>This account has no passkey approver yet. Approve in the OpenEntity app, or sign in on this site and add a passkey approver.</p>
-  <p id="decide-error" class="error" hidden></p>
+  <p id="decide-error" class="error" role="alert" hidden></p>
   <button id="approve" class="primary">Approve with passkey</button>
   <button id="deny">Deny with passkey</button>
   <button id="cancel">Cancel</button>

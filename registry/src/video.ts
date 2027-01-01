@@ -63,6 +63,7 @@ export function safetyProblems(text: string): string[] {
   const p: string[] = [], sourced = /\b20\d\d-\d\d-\d\d\b/.test(text) && /https:\/\//.test(text);
   for (const raw of text.split(/(?<=[.!?])\s+|\n+/)) {
     const product = /secure ?my ?agent/i.test(raw), s = raw.replace(/secure ?my ?agent(\.ai)?/gi, "the checker");
+    if (/\b(key|keys|secrets?|credentials?)\b/i.test(raw) && /\b(never|cannot|can't|does not|doesn't|without) (see|sees|seeing|hold|holds|holding|touch|touches|touching)\b/i.test(raw)) p.push("a host the owner allows can show the key in its answer: say the agent can use a key without being shown it, never that it cannot see it");
     if (product && /\b(prov(e|es|en|ing)|guarante\w*|catch(es|ing)?|caught|blocks?|blocking|prevents?|protects?)\b/i.test(s)) p.push("Secure My Agent checks an agent's setup and scores it: never say it proves, guarantees, catches or blocks");
     else if (/\bprov(e|es|en|ing)\b[^.]{0,20}\bsafe(ty)?\b/i.test(s)) p.push("nothing proves safety: say what was checked");
     else if (!/\?\s*$/.test(raw) && !/\bis it safe\b/i.test(s) && /\b(safe|safety|safely|secure|secured|malicious|malware|attack(s|ed|ers?)?|threats?)\b/i.test(s) && !sourced) p.push("a safety claim needs a date and a source link, or leave it out");

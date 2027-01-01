@@ -37,9 +37,9 @@ describe("video topics and rotation", () => {
 
 describe("script lint", () => {
   it("refuses safety claims we cannot back, in scripts and in the briefs they come from", () => {
-    for (const t of ["Secure My Agent proves it is safe.", "Secure My Agent proves safety", "Secure My Agent catches malicious skills.", "securemyagent.ai guarantees your setup", "SecureMyAgent blocks attacks.", "Prove safety. Hold keys.", "Your agent is now secure."])
+    for (const t of ["Secure My Agent proves it is safe.", "Secure My Agent proves safety", "Secure My Agent catches malicious skills.", "securemyagent.ai guarantees your setup", "SecureMyAgent blocks attacks.", "Prove safety. Hold keys.", "Your agent is now secure.", "Agent Secret Store holds keys the agent never sees.", "Use a key without seeing it."])
       expect(safetyProblems(t), t).not.toEqual([]);
-    for (const t of ["Secure My Agent checks an agent's setup and scores it.", "Four questions: who is it, is it safe, who pays?", "On 2027-01-01 one skill of ten was malicious: https://securemyagent.ai/registry"])
+    for (const t of ["Secure My Agent checks an agent's setup and scores it.", "Four questions: who is it, is it safe, who pays?", "Your agent can use a key without being shown it.", "On 2027-01-01 one skill of ten was malicious: https://securemyagent.ai/registry"])
       expect(safetyProblems(t), t).toEqual([]);
     expect(lintScript({ ...good, caption: "Secure My Agent proves safety for Open Entity agents." }).join("|")).toMatch(/never say it proves/);
     for (const t of TOPICS) expect(safetyProblems(`${t.title}. ${t.brief}`), t.id).toEqual([]);
