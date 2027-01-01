@@ -12,7 +12,7 @@ import {
   buildDocument,
   agentCard,
   a2aExtension,
-  buildPresentation,
+  buildPresentation, ownDocument,
   canonicalize,
   generateKeyPair,
   hashData,
@@ -459,7 +459,9 @@ function serve({ registry, site, origin: ORIGIN = "https://openentity.org" }: Mc
         // Spec 3.4: an alias counts only once the signed document lists it. The registry allows one document version a minute.
         const e = await reg("GET", `/entities/${encodeURIComponent(eid)}/document`);
         if (!e.ok) return out(e);
-        const { proof: _p, ...prev } = e.body;
+        const mine = await ownDocument(e.body, eid).catch((x: Error) => x);
+        if (mine instanceof Error) return text({ error: "verification_failed", message: mine.message }, true);
+        const { proof: _p, ...prev } = mine;
         const now = nowSeconds();
         const doc = { ...prev, seq: prev.seq + 1, updated: now > prev.updated ? now : new Date(Date.parse(prev.updated) + 1000).toISOString().replace(/\.\d+Z$/, "Z"), aliases: [...(prev.aliases ?? []).filter((x: any) => x.value !== a.value), a] };
         const put = await reg("PUT", `/entities/${encodeURIComponent(eid)}/document`, await signObject(doc, kp), eid);

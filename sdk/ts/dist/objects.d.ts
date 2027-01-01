@@ -60,6 +60,11 @@ export declare const STAMP: RegExp;
 /** null if the stamp is valid for `eid` at `bits`; else the reason. Replay within the window is the caller's to track. */
 export declare function checkStamp(header: string, bits: number, eid: string, now?: Date): Promise<string | null>;
 /**
+ * The entity's own document as a registry served it, or a throw. Call it before building a new document from a fetched one: whatever a
+ * registry slips in (an operator, a sign-in identity, an alias) would otherwise be signed by the entity's key as its own words.
+ */
+export declare function ownDocument<T = any>(doc: unknown, eid: string, resolver?: Resolver): Promise<T>;
+/**
  * Sign a proof of control of `kp`'s EID for one audience and one verifier-issued nonce, optionally carrying attestations.
  * This is the one safe way to answer a challenge with an identity key: never sign text a server sent (spec 4.7).
  * `audience` is the service you meant to reach, from your own code or settings. Never take it from the server's reply:

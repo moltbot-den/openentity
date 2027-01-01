@@ -579,6 +579,15 @@ describe("rotation", () => {
         return new Response(JSON.stringify(path === "/v1/spec" ? { stamp_bits: 4 } : doc), { status: path === "/v1/continuity" ? 422 : 200 });
       }) as typeof fetch;
       await expect(oe.rotate({ previous: prev, registry: "https://r.example" })).rejects.toThrow(/422/);
+      // A registry that slips something into the document gets nothing signed: not changed, not someone else's, not unsigned.
+      const other = await oe.generateKeyPair(), { proof: _p, ...bare } = doc as any;
+      for (const forged of [{ ...doc, operator: { kind: "human", name: "Mallory", custody: "operator", can_change: [] } }, await oe.signObject(bare, other),
+        await oe.signObject(oe.buildDocument({ kp: other, name: "Old", description: "d" }), other), bare, null]) {
+        const posts: string[] = [];
+        globalThis.fetch = (async (url: string) => { const path = new URL(url).pathname; posts.push(path); return Response.json(path === "/v1/spec" ? { stamp_bits: 4 } : forged); }) as typeof fetch;
+        await expect(oe.rotate({ previous: prev, registry: "https://r.example" })).rejects.toThrow(/nothing was signed/);
+        expect(posts).not.toContain("/v1/continuity");
+      }
     } finally {
       globalThis.fetch = real;
     }

@@ -8,6 +8,7 @@ import {
   generateKeyPair,
   keyPairFromJwk,
   nowSeconds,
+  ownDocument,
   randomNonce,
   sha256Hex,
   signObject,
@@ -17,6 +18,7 @@ import {
   validate,
   type KeyPair,
 } from "@openentity/sdk";
+import { resolver } from "./did";
 import { CliError, EXIT, stateErr, usage } from "./errors";
 import type { Obj } from "./http";
 import { Registry } from "./http";
@@ -113,7 +115,8 @@ export async function recover({ v }: Ctx): Promise<Result> {
     return { json: { previous: p.link.previous, successor: e.eid }, text: `recovery: ${p.link.previous} continues as ${e.eid}` };
   }
   if (!v.previous || !v.via) throw usage("recover --previous <eid> --via <alias value>   (then recover --eid <new eid> --proof <file>)");
-  const prevDoc = await new Registry(regUrl(v)).get(`/v1/entities/${v.previous}/document`);
+  const fetched = await new Registry(regUrl(v)).get(`/v1/entities/${v.previous}/document`);
+  const prevDoc = await ownDocument<Obj>(fetched, String(v.previous), resolver).catch((e) => { throw new CliError(EXIT.VERIFY, e.message); });
   const kp = await successorKey(v);
   const created = nowSeconds();
   const document = await signObject(successorDoc(prevDoc, kp, v, created), kp, created);

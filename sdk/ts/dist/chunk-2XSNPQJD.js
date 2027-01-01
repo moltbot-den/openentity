@@ -1985,6 +1985,12 @@ async function checkStamp(header, bits, eid, now = /* @__PURE__ */ new Date()) {
   if (leadingZeroBits(sha256Sync(header)) < bits) return `stamp hash has fewer than ${bits} leading zero bits`;
   return null;
 }
+async function ownDocument(doc, eid, resolver) {
+  const d = doc, r = d && typeof d === "object" ? await verifyObject(d, resolver) : { ok: false, error: "not an object", signer: void 0 };
+  if (!r.ok || normalizeEid(r.signer ?? "") !== normalizeEid(eid) || normalizeEid(String(d.eid)) !== normalizeEid(eid))
+    throw new OpenEntityError("verification_failed", `the registry's copy of the document is not signed by ${eid}, so nothing was signed (${r.ok ? `it is ${d.eid}, signed by ${r.signer}` : r.error})`);
+  return d;
+}
 var NONCE = /^[A-Za-z0-9._~:+/=-]{16,256}$/;
 async function buildPresentation(kp, opts) {
   if (typeof opts.audience !== "string" || !/^[\x21-\x7e]{1,512}$/.test(opts.audience)) throw new OpenEntityError("invalid_input", "audience is the origin or DID of the service you meant to reach");
@@ -2257,7 +2263,7 @@ async function rotate(o) {
     return JSON.parse(text);
   };
   const next = o.successor ?? await generateKeyPair();
-  const prevDoc = await call(`/v1/entities/${o.previous.did}/document`);
+  const prevDoc = await ownDocument(await call(`/v1/entities/${o.previous.did}/document`), o.previous.did);
   const { link, document: document2 } = await buildRotation(o.previous, next, successorDocument(prevDoc, next), { basis: o.basis });
   const { stamp_bits } = await call("/v1/spec");
   const response = await call("/v1/continuity", {
@@ -3755,6 +3761,7 @@ export {
   checkTimestamp,
   mintStamp,
   checkStamp,
+  ownDocument,
   buildPresentation,
   verifyPresentation,
   A2A_EXTENSION_URI,

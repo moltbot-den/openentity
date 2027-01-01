@@ -193,6 +193,17 @@ export async function checkStamp(header: string, bits: number, eid: string, now:
   return null;
 }
 
+/**
+ * The entity's own document as a registry served it, or a throw. Call it before building a new document from a fetched one: whatever a
+ * registry slips in (an operator, a sign-in identity, an alias) would otherwise be signed by the entity's key as its own words.
+ */
+export async function ownDocument<T = any>(doc: unknown, eid: string, resolver?: Resolver): Promise<T> {
+  const d = doc as any, r = d && typeof d === "object" ? await verifyObject(d, resolver) : { ok: false as const, error: "not an object", signer: undefined };
+  if (!r.ok || normalizeEid(r.signer ?? "") !== normalizeEid(eid) || normalizeEid(String(d.eid)) !== normalizeEid(eid))
+    throw new OpenEntityError("verification_failed", `the registry's copy of the document is not signed by ${eid}, so nothing was signed (${r.ok ? `it is ${d.eid}, signed by ${r.signer}` : r.error})`);
+  return d as T;
+}
+
 // ---------- presentations (spec 4.7) ----------
 
 /** What a nonce may look like: one token of 16 to 256 characters, no spaces, quotes or braces. Enough for base64, base64url, base58, hex and `pair:<code>`. */

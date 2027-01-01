@@ -1,7 +1,7 @@
 import { OpenEntityError, registryError } from "./errors.ts";
 import { SPEC, DECLARATION_VERSION, DECLARATION_SHA256, canonicalize, sha256Hex, nowSeconds, type KeyPair, generateKeyPair, type Resolver, defaultResolver, signObject, verifyObject, didWebUrl } from "./core.ts";
 import { ed25519Methods } from "./httpsig.ts";
-import { buildDocument, buildDeclaration, successorDocument, buildRotation, mintStamp } from "./objects.ts";
+import { buildDocument, buildDeclaration, successorDocument, buildRotation, mintStamp, ownDocument } from "./objects.ts";
 /**
  * Rotate `previous` to a new key in one call: fetch the current document, build and sign the link, mint the stamp for the
  * successor and submit. Nothing is persisted: on success the caller saves `successor` (its `privateJwk`) and only then retires
@@ -16,7 +16,7 @@ export async function rotate(o: { previous: KeyPair; registry?: string; successo
     return JSON.parse(text);
   };
   const next = o.successor ?? (await generateKeyPair());
-  const prevDoc = await call(`/v1/entities/${o.previous.did}/document`);
+  const prevDoc = await ownDocument(await call(`/v1/entities/${o.previous.did}/document`), o.previous.did);
   const { link, document } = await buildRotation(o.previous, next, successorDocument(prevDoc, next), { basis: o.basis });
   const { stamp_bits } = await call("/v1/spec");
   const response = await call("/v1/continuity", {
