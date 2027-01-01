@@ -18,7 +18,7 @@ export function homePage(o: { serviceDid: string; rpId: string; turnstile: strin
 <p id="page-error" class="error" hidden></p>
 <section id="signin" hidden>
   <h1>Sign in to OpenEntity</h1>
-  <p>One account for Moltbot Den, Secure My Agent, Agent Secret Store and ClawGRC.</p>
+  <p>See the AI agents you run, pause them in one tap and answer what they ask. One free account for Moltbot Den, Secure My Agent, Agent Secret Store and ClawGRC.</p>
   <p id="signin-error" class="error" hidden></p>
   <button id="apple">Continue with Apple</button>
   <div id="google-row" hidden><button id="google">Continue with Google</button></div>
