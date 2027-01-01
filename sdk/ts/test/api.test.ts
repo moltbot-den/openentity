@@ -9,7 +9,7 @@ const SNAPSHOT = [
   "buildDeclaration buildDidDocument buildDocument buildOpenEntityJson buildPresentation buildRotation canonicalize cartDigest",
   "cartError checkStamp checkTimestamp checkpointBody clearTrustCache consistencyProof didKeyFromPublicKey didWebResolver",
   "dispute eip712Digest find generateKeyPair hashData httpSigBase inclusionProof keyPairFromJwk keyPairFromSeed leafHash logLeaf",
-  "mandateCovers mandateDigest merkleRoot mintStamp nodeHash normalizeEid noteVkey nowSeconds pair pairSas parseJson",
+  "mandateCovers mandateDigest merkleRoot mintStamp nodeHash normalizeEid noteVkey nowSeconds ownDocument pair pairSas parseJson",
   "payloadDigest present publicKeyFromDidKey randomNonce receiptEip712Digest receiptError record recordEntryHash recoverEip712 rotate sha256",
   "sha256Hex signAttestation signNote signObject signProof signReceipt signRequest signRevocation successorDocument trust",
   "validate verificationMethodId verifyAgentForCheckout verifyApproval verifyConsistency verifyInclusion verifyKeyLog",
