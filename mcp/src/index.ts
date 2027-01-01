@@ -143,7 +143,7 @@ function serve({ registry, site, origin: ORIGIN = "https://openentity.org" }: Mc
     const out = (r: { ok: boolean; status: number; body: any }, pick: (b: any) => unknown = (b) => b) =>
       r.ok ? text(pick(r.body)) : text({ status: r.status, error: r.body?.error, message: r.body?.message ?? r.body }, true);
 
-    const server = new McpServer({ name: "openentity", version: "0.4.0" }, { instructions: INSTRUCTIONS });
+    const server = new McpServer({ name: "openentity", version: "0.5.0" }, { instructions: INSTRUCTIONS });
     registerCommerceTools(server, (method, path, body) => reg(method, path, body));
 
     server.registerTool(
