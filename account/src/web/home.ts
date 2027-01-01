@@ -32,6 +32,36 @@ export function homePage(o: { serviceDid: string; rpId: string; turnstile: strin
 <section id="account" hidden>
   <h1 id="who"></h1>
   <p class="mono" id="owner"></p>
+  <h2>Your agents</h2>
+  <p id="agents-error" class="error" role="alert" hidden></p>
+  <p id="agents-none" class="note" hidden>No agent is paired yet.</p>
+  <ul class="list" id="agents"></ul>
+  <button id="pause-all" class="danger" hidden>Pause every agent</button>
+  <div id="asks" hidden><h3>Waiting for your answer</h3><ul class="list" id="ask-list"></ul></div>
+  <p class="note" id="pair-off" hidden>To pair an agent, turn on approvals below first. Your passkey signs the pairing.</p>
+  <button id="pair" class="primary" hidden>Pair an agent</button>
+  <div id="pairing" class="panel" hidden>
+    <div id="pair-wait">
+      <p>Give your agent this, or run it where the agent runs. The code works once, for 10 minutes.</p>
+      <p class="code" id="pair-code"></p>
+      <p class="mono" id="pair-command"></p>
+      <button id="pair-copy">Copy the command</button>
+      <p class="note" role="status">Waiting for the agent.</p>
+    </div>
+    <div id="pair-check" hidden>
+      <h3 tabindex="-1" id="pair-title">Is this your agent?</h3>
+      <p>Your agent must show exactly these four. If it shows anything else, choose No.</p>
+      <ul class="list" id="pair-match"></ul>
+      <dl id="pair-agent"></dl>
+      <fieldset><legend>It may</legend>
+        <label><input type="checkbox" value="owner.message" checked> Send you messages</label>
+        <label><input type="checkbox" value="owner.status" checked> Report what it is doing</label>
+        <label><input type="checkbox" value="owner.approval" checked> Ask for your approval</label>
+      </fieldset>
+      <button id="pair-yes" class="primary">Yes, they match: pair it</button>
+    </div>
+    <button id="pair-no">Cancel</button>
+  </div>
   <h2>Approvals</h2>
   <p id="approvals-error" class="error" hidden></p>
   <div id="approvals-off" hidden>

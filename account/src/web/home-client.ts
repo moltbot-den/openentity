@@ -24,12 +24,21 @@ export function homeClient(cfg: { serviceDid: string; rpId: string; turnstile: s
     return bits ? out + A[(value << (5 - bits)) & 31] : out;
   };
   const web = { platform: "web" };
-  let token = "";
-  const api = async (method: string, path: string, body?: unknown, headers: Record<string, string> = {}) => {
+  let token = "", renewing: Promise<unknown> | null = null;
+  const renew = async () => { token = (await api("POST", "/v1/token", { grant_type: "refresh_token", audience: [cfg.serviceDid] })).tokens[0].access_token; };
+  const api = async (method: string, path: string, body?: unknown, headers: Record<string, string> = {}, retried = false): Promise<any> => {
+    const sent = token;
     const r = await fetch(path, { method, credentials: "same-origin", headers: { "content-type": "application/json", ...(token ? { authorization: `Bearer ${token}` } : {}), ...headers }, body: body === undefined ? undefined : JSON.stringify(body) });
     const text = await r.text();
     let v: any = null;
     try { v = text ? JSON.parse(text) : null; } catch { /* not JSON */ }
+    // An access token lasts 15 minutes and a page stays open longer: renew it (one renewal at a time) and send the call once more,
+    // so Pause works on the first tap. reauth_required is a different 401 and goes to the reader.
+    if (r.status === 401 && v?.error === "unauthorized" && sent && !retried) {
+      if (token === sent) await (renewing ??= renew().finally(() => { renewing = null; })).catch(() => { token = ""; });
+      if (token) return api(method, path, body, headers, true);
+      location.replace("/"); // the session ended: back to sign-in
+    }
     if (!r.ok) throw Object.assign(new Error(v?.message ?? `request failed (${r.status})`), { code: v?.error, status: r.status });
     return v;
   };
@@ -244,13 +253,126 @@ export function homeClient(cfg: { serviceDid: string; rpId: string; turnstile: s
     // Step-up on the web: an approval/2.0 over the request, signed by a passkey in the key log.
     const stepUp = async (action: string, params: object = {}) => {
       if (!passkeys.length) throw new Error("This needs a passkey approver. Use the OpenEntity app, or add a passkey approver here first.");
-      const req = await api("POST", "/v1/step-up", { action, params });
-      const digest = await sha256(["approval/2.0", req.verifier_did, req.owner_did, req.request_id, req.payload_digest, "approve", String(req.expires_at)].join("|"));
+      return answer(await api("POST", "/v1/step-up", { action, params }), "approve");
+    };
+
+    /** An approval/2.0 over one of this account's own requests (a pairing, an agent's question), signed by a passkey approver here. */
+    const answer = async (req: any, decision: "approve" | "deny") => {
+      if (!passkeys.length) throw new Error("This needs a passkey approver. Add one below first.");
+      const digest = await sha256(["approval/2.0", req.verifier_did, req.owner_did, req.request_id, req.payload_digest, decision, String(req.expires_at)].join("|"));
       const a = await signWithPasskey(digest, passkeys.map((p) => p.credential_id));
-      const kid = passkeys.find((p) => p.credential_id === a.id)?.kid ?? "";
-      const approval = { version: "approval/2.0", verifier_did: req.verifier_did, owner_did: req.owner_did, request_id: req.request_id, payload_digest: req.payload_digest, decision: "approve", expires_at: req.expires_at, device_id: kid, form: "webauthn", signature: a.signature, authenticator_data: a.authenticator_data, client_data_json: a.client_data_json };
+      const approval = {
+        version: "approval/2.0", verifier_did: req.verifier_did, owner_did: req.owner_did, request_id: req.request_id, payload_digest: req.payload_digest, decision, expires_at: req.expires_at,
+        device_id: passkeys.find((p) => p.credential_id === a.id)?.kid ?? "", form: "webauthn", signature: a.signature, authenticator_data: a.authenticator_data, client_data_json: a.client_data_json,
+      };
       return { "x-oe-approval": b64u(new TextEncoder().encode(JSON.stringify(approval))) };
     };
+
+    // Your agents: see, pause, resume, unlink, answer and pair. What an agent says about itself is shown as text, never markup.
+    const agentError = (e: unknown) => say("agents-error", e ? message(e) : "");
+    const agentRow = (list: string, text: string, name: string, buttons: [string, () => Promise<unknown>][]) => {
+      const li = document.createElement("li"), span = document.createElement("span");
+      li.className = "agent";
+      span.textContent = text;
+      li.append(span);
+      for (const [label, run] of buttons) {
+        const b = document.createElement("button");
+        b.textContent = label;
+        b.setAttribute("aria-label", `${label}: ${name}`);
+        b.addEventListener("click", async () => {
+          b.disabled = true;
+          agentError(null);
+          try { await run(); await agents(); } catch (e) { b.disabled = false; agentError(e); }
+        });
+        li.append(b);
+      }
+      $(list).append(li);
+    };
+    const ago = (t: number | null) => {
+      if (!t) return "not seen yet";
+      const m = Math.max(0, Math.round((Date.now() / 1000 - t) / 60));
+      return m < 2 ? "seen just now" : m < 120 ? `seen ${m} minutes ago` : m < 2880 ? `seen ${Math.round(m / 60)} hours ago` : `seen ${Math.round(m / 1440)} days ago`;
+    };
+    const agents = async () => {
+      const [mine, asked] = await Promise.all([api("GET", "/v1/agents"), me.owner_did ? api("GET", "/v1/approvals") : { approvals: [] }]);
+      $("agents").replaceChildren();
+      $("ask-list").replaceChildren();
+      const names = new Map<string, string>();
+      for (const a of mine.agents) {
+        const url = `/v1/agents/${encodeURIComponent(a.did)}`, name = a.label || `${a.framework ?? "agent"}${a.host ? ` on ${a.host}` : ""}`;
+        names.set(a.did, name);
+        const state = a.state === "paused" ? "Paused" : a.status ? `${a.status.state}: ${a.status.summary}` : "Active";
+        agentRow("agents", `${name}\n${state}, ${ago(a.last_seen_at)}\n${a.did.slice(0, 16)}...${a.did.slice(-6)}`, name, [
+          a.state === "paused"
+            ? ["Resume", async () => api("POST", `${url}/resume`, {}, await stepUp("agent.resume", { agent_did: a.did }))]
+            : ["Pause", () => api("POST", `${url}/pause`, { source: "web" })],
+          ["Remove", async () => { if (confirm(`Remove ${name}? Its messages here are deleted and every product is told it is no longer yours. You can pair it again.`)) await api("DELETE", url); }],
+        ]);
+      }
+      for (const r of asked.approvals) {
+        const decide = (d: "approve" | "deny") => async () => api("POST", `/v1/approvals/${r.id}/decision`, {}, await answer(r.approval_request, d));
+        agentRow("ask-list", `${r.title}\n${r.summary}\nRisk: ${r.risk}. Written by ${names.get(r.agent_did) ?? "your agent"}.`, r.title, [["Approve", decide("approve")], ["Deny", decide("deny")]]);
+      }
+      show("asks", asked.approvals.length > 0);
+      show("agents-none", !mine.agents.length);
+      show("pause-all", mine.agents.filter((a: any) => a.state === "active").length > 1);
+    };
+    $("pause-all").addEventListener("click", () => api("POST", "/v1/agents/pause-all", { source: "web" }).then(agents, agentError));
+
+    // Pairing: show a code, wait for the agent to claim it, compare the four items, then sign the pairing with a passkey.
+    const canPair = passkeys.length > 0;
+    show("pair", canPair);
+    show("pair-off", !canPair);
+    let pairing: any = null;
+    const endPairing = (note = "") => { pairing = null; show("pairing", false); show("pair", canPair); say("agents-error", note); };
+    const watch = async (id: string) => {
+      while (pairing?.id === id) {
+        await new Promise((ok) => setTimeout(ok, 2000));
+        if (pairing?.id !== id) return;
+        const p = await api("GET", `/v1/pairings/${id}`).catch((e) => (e.status >= 500 || !e.status ? null : Promise.reject(e))); // a lost connection is not the end
+        if (!p || p.state === "waiting") continue;
+        if (p.state !== "claimed") return endPairing("That code expired. Start again.");
+        $("pair-match").replaceChildren(...p.sas.names.map((n: string) => Object.assign(document.createElement("li"), { textContent: n })));
+        $("pair-agent").replaceChildren(...[["It says it is", p.agent.framework], ["Running on", p.agent.host ?? "not stated"], ["Identity", p.agent.did], ["Security check", p.agent.safety?.verdict ?? "none on record"]]
+          .flatMap(([k, v]) => [Object.assign(document.createElement("dt"), { textContent: k }), Object.assign(document.createElement("dd"), { textContent: v })]));
+        show("pair-wait", false);
+        show("pair-check");
+        $("pair-title").focus();
+        return;
+      }
+    };
+    $("pair").addEventListener("click", async () => {
+      agentError(null);
+      try {
+        pairing = await api("POST", "/v1/pairings", {});
+        $("pair-code").textContent = pairing.code;
+        $("pair-command").textContent = `npx -y openentity pair ${pairing.code}`;
+        show("pair", false);
+        show("pair-check", false);
+        show("pair-wait");
+        show("pairing");
+        watch(pairing.id).catch((e) => endPairing(message(e)));
+      } catch (e) { agentError(e); }
+    });
+    $("pair-copy").addEventListener("click", () => navigator.clipboard.writeText($("pair-command").textContent ?? "").then(() => { $("pair-copy").textContent = "Copied"; }, () => agentError(new Error("Copying is blocked in this browser. Select the command instead."))));
+    $("pair-no").addEventListener("click", async () => {
+      const id = pairing?.id;
+      endPairing();
+      if (id) await api("DELETE", `/v1/pairings/${id}`).catch(agentError);
+    });
+    $("pair-yes").addEventListener("click", async () => {
+      agentError(null);
+      $("pair-yes").disabled = true;
+      try {
+        const permissions = [...document.querySelectorAll<HTMLInputElement>("#pair-check input:checked")].map((i) => i.value);
+        const p = await api("GET", `/v1/pairings/${pairing.id}?permissions=${permissions.join(",")}`); // the request to sign covers exactly these
+        if (!p.approval_request) return endPairing("That code expired. Start again.");
+        await api("POST", `/v1/pairings/${p.id}/confirm`, { permissions }, await answer(p.approval_request, "approve"));
+        endPairing();
+        await agents();
+      } catch (e) { agentError(e); } finally { $("pair-yes").disabled = false; }
+    });
+    await agents().catch(agentError);
 
     // Organisations: an org's approvals are signed here by a passkey that is an approver of the org's own key log.
     const orgs = async () => {
@@ -450,8 +572,7 @@ export function homeClient(cfg: { serviceDid: string; rpId: string; turnstile: s
 
   (async () => {
     try {
-      const r = await api("POST", "/v1/token", { grant_type: "refresh_token", audience: [cfg.serviceDid] });
-      token = r.tokens[0].access_token;
+      await renew();
     } catch { /* signed out */ }
     show("loading", false);
     await (token ? accountView() : signInView()).catch((e) => say("page-error", message(e)));
