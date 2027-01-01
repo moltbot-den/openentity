@@ -60,3 +60,5 @@ jobs:
         run: npx wrangler deploy
       - name: Post-deploy fetch check
         run: bash scripts/post-deploy-check.sh https://openentity.org
+      - name: Post-deploy adopt and withdraw over MCP
+        run: node scripts/post-deploy-adopt.mjs https://mcp.openentity.org/mcp
