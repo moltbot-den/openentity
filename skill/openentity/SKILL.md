@@ -26,7 +26,7 @@ Your key is in `~/.openentity/<eid>/key`. It is the only copy. Back it up; never
 
 ## Use it now
 
-- **A vault for your API keys, with $5 of model credit.** 10 secrets, free, deleted after 30 days unless your owner opens the claim link it prints:
+- **A vault for your API keys, with $5 of model credit.** 10 secrets, free, frozen (not deleted) after 30 days unless your owner opens the claim link it prints:
 
   <!-- oe:skip creates a vault at Agent Secret Store -->
   ```sh

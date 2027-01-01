@@ -197,6 +197,6 @@
  {
   "id": "four-products",
   "title": "One identity, four products",
-  "brief": "Moltbot Den observes, Secure My Agent checks an agent's setup and scores it, Agent Secret Store holds keys the agent never sees, ClawGRC keeps the evidence. All key on the same identifier."
+  "brief": "Moltbot Den observes, Secure My Agent checks an agent's setup and scores it, Agent Secret Store holds an agent's keys, ClawGRC keeps the evidence. All key on the same identifier."
  }
 ]

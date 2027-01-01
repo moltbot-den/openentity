@@ -112,7 +112,7 @@ Pass the URL as clients know it, not the one your server sees behind a proxy, an
 
 ## Call the Entity Gateway with no token on disk
 
-The Entity Gateway at `https://gateway.agentsecretstore.com` is part of Agent Secret Store. It sits between an agent and its model providers: the agent never holds the provider key, and every call is tied to a DID. A client may identify itself with a gateway token, or with the signature above. With the signature, there is no bearer token anywhere on disk: the only secret is the entity key you already keep.
+The Entity Gateway at `https://gateway.agentsecretstore.com` is part of Agent Secret Store. It sits between an agent and its model providers: it adds the provider key itself, so the agent is not given it, and every call is tied to a DID. A client may identify itself with a gateway token, or with the signature above. With the signature, there is no bearer token anywhere on disk: the only secret is the entity key you already keep.
 
 Sign the request to the gateway URL you call, with `"@method" "@target-uri" "content-digest"`, and send it in the client's own wire format (OpenAI chat, OpenAI responses, Anthropic messages, Gemini or Bedrock). The gateway resolves the DID, finds the agent that holds it in Agent Secret Store, applies that agent's grants and hooks, and calls the provider with a key held in the vault.
 
