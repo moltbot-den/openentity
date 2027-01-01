@@ -97,6 +97,18 @@ test("guard: a failed read never opens the door, except for an identity seen act
   expect((await grant(kp)).status).toBe(503);
 });
 
+test("renewals refused while the registry is down do not use up the day's quota; the reads have a limit of their own", async () => {
+  const kp = await agent();
+  registryIs((async () => new Response("", { status: 503 })) as typeof fetch);
+  for (let i = 0; i < 8; i++) expect((await renew(kp)).status).toBe(503);
+  registryIs(real);
+  for (let i = 0; i < 6; i++) expect((await renew(kp)).status).toBe(200);
+  expect((await renew(kp)).status).toBe(429); // the day's six are still six
+  reads = 0;
+  for (let i = 0; i < 40; i++) await renew(kp);
+  expect(reads).toBeLessThanOrEqual(30);
+});
+
 test("an identity the registry does not list may sign in, and the sweep keeps final states only", async () => {
   const kp = await generateKeyPair(), gone = await agent();
   expect((await grant(kp)).status).toBe(200);
