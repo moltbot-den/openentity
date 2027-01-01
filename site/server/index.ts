@@ -3,6 +3,7 @@
 // Plain Node 22 and Web-standard Request/Response; the Lambda handler supplies the I/O.
 import { readFile, stat } from 'node:fs/promises';
 import { extname, join, normalize, sep } from 'node:path';
+import { aiCatalog } from './ai-catalog.ts';
 import {
   REGISTRY_DID,
   SITE,
@@ -296,6 +297,10 @@ export function createSite({ registry: callRegistry, asset, vars }: SiteOptions)
       const h = new Headers();
       for (const k of ['cloudfront-viewer-address', 'x-forwarded-for']) if (req.headers.get(k)) h.set(k, req.headers.get(k)!);
       await callRegistry(new Request(new URL('/v1/funnel/start', url), { method: 'POST', headers: h })).catch(() => undefined);
+    }
+
+    if (path === '/.well-known/ai-catalog.json') {
+      return new Response(JSON.stringify(aiCatalog, null, 2), { headers: { 'content-type': 'application/ai-catalog+json', 'access-control-allow-origin': '*', 'cache-control': 'public, max-age=3600' } });
     }
 
     if (path === '/.well-known/security.txt' || path === '/security.txt') {
