@@ -1,6 +1,7 @@
 // OpenEntity Account HTTP API (account/openapi.yaml). This file holds the error format, well-known documents, the
 // sign-in gate, tokens and sessions; every other area is a module with its own routes, registered at the end.
 // Core lane: keylog, stepup, pairing, agents, events. Web lane: signin, methods, deletion, notify, store, approve.
+import { notFoundPage } from "./web/home.ts";
 import { createHash, type X509Certificate } from "node:crypto";
 import { Hono, type Context } from "hono";
 import { getCookie } from "hono/cookie";
@@ -86,7 +87,9 @@ export function createApp(d: Deps) {
     console.error(e);
     return c.json({ error: "internal", message: "internal error" }, 500);
   });
-  app.notFound((c) => c.json({ error: "not_found", message: "no such endpoint" }, 404));
+  app.notFound((c) => ["/llms.txt", "/skill.md"].includes(c.req.path) ? c.redirect(`https://openentity.org${c.req.path}`, 301) // agents guess these; they live on the site
+    : (c.req.method === "GET" && !c.req.path.startsWith("/v1/") && !c.req.path.startsWith("/.well-known/") && c.req.header("accept")?.includes("text/html")
+    ? notFoundPage() : c.json({ error: "not_found", message: "no such endpoint" }, 404)));
   app.use("*", async (c, next) => {
     await next();
     if (!c.res.headers.has("cache-control")) c.header("cache-control", "no-store");

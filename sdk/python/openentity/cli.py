@@ -707,7 +707,7 @@ def anchor_text(doc: dict, record_url: str) -> str:
     will = "; ".join(f"{w['stance']} ({w['reason']})" for w in (L.get("identity_core") or {}).get("will_not") or [])
     arcs = "; ".join(a["title"] for a in (L.get("mission") or {}).get("arcs") or [] if a.get("status") == "active")
     parts = [[lbl, t] for lbl, t in (("Cognition", st("cognition")), ("Presence", st("presence")), ("Identity core", st("identity_core")),
-                                      ("I will not", will), ("Mission", st("mission")), ("Active arcs", arcs)) if t]
+                                      ("I will not", will), ("Mission", st("mission")), ("Active arcs", arcs)) if t and t != core.NOT_STATED]
     head = f"I am {doc.get('name')} ({doc.get('eid')})."
     foot = f"This is my Entity Document under the Open Entity Identity Standard; my record is at {record_url}."
     render = lambda: "\n".join([head, *(f"{lbl}: {t}" for lbl, t in parts), foot])

@@ -29,6 +29,7 @@ button:disabled{opacity:.5;cursor:default}
 input{display:block;width:100%;min-height:48px;margin:8px 0;padding:12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--text);font:inherit}
 ul.list{list-style:none;padding:0;margin:0}ul.list li{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}
 ul.list li button{width:auto;min-height:36px;margin:0;padding:6px 12px}
+header a,footer a{color:inherit}footer{margin-top:40px;display:flex;flex-wrap:wrap;gap:4px 20px;font-size:14px;color:var(--muted)}footer a{display:inline-block;padding:10px 0}
 .error{color:var(--danger)}.note{color:var(--muted);font-size:14px}.warn{color:var(--warn)}
 .code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:32px;letter-spacing:6px;text-align:center;margin:12px 0}
 [hidden]{display:none!important}
@@ -37,6 +38,9 @@ const CSS_HASH = hash(CSS);
 
 export interface PageOptions {
   title: string;
+  /** The meta description, for search results and link previews. */
+  description?: string;
+  status?: number;
   /** Static markup; every dynamic value in it must already be escaped. */
   body: string;
   /** The page's client code: a self-contained function, run once with the parsed config. */
@@ -66,10 +70,11 @@ export function page(o: PageOptions): Response {
   const cfg = JSON.stringify(o.config ?? null).replace(/</g, "\\u003c");
   const html = `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="referrer" content="no-referrer"><title>${esc(o.title)}</title><style>${CSS}</style></head>
-<body><main><header>OpenEntity</header>${o.body}</main>
+<meta name="referrer" content="no-referrer"><title>${esc(o.title)}</title>${o.description ? `<meta name="description" content="${esc(o.description)}">` : ""}<style>${CSS}</style></head>
+<body><main><header><a href="/">OpenEntity</a></header>${o.body}<footer><a href="https://openentity.org/for-humans">About</a><a href="https://openentity.org/faq">Help</a><a href="https://openentity.org/for-humans#privacy">Privacy</a></footer></main>
 <script type="application/json" id="cfg">${cfg}</script>${script ? `<script>${script}</script>` : ""}</body></html>`;
   return new Response(html, {
+    status: o.status ?? 200,
     headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "content-security-policy": csp, "referrer-policy": "no-referrer" },
   });
 }

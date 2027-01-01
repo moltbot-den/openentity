@@ -33,6 +33,18 @@ const { d, app, out } = await webApp({
 const web = { platform: "web" }, fromUs = { origin: ORIGIN };
 const ios = (install = randomUUID()) => ({ platform: "ios", install_id: install, device_model: "iPhone17,1" });
 
+test("a wrong address is a page with a way back for a person, JSON for a program, and the agent files redirect to the site", async () => {
+  const get = (path: string, accept = "*/*") => app.request(`${ORIGIN}${path}`, { headers: { accept } });
+  const html = await get("/approvals", "text/html,application/xhtml+xml");
+  expect(html.status).toBe(404);
+  expect(await html.text()).toContain('href="/"');
+  expect(await (await get("/approvals")).json()).toMatchObject({ error: "not_found" });
+  expect(await (await get("/v1/nope", "text/html")).json()).toMatchObject({ error: "not_found" }); // the API never answers a page
+  expect((await get("/skill.md")).headers.get("location")).toBe("https://openentity.org/skill.md");
+  const home = await (await get("/", "text/html")).text();
+  for (const s of ['<meta name="description"', "for-humans#privacy", "openentity.org/faq"]) expect(home).toContain(s);
+});
+
 test("guard: web Apple and Google sign-ins prove Turnstile at the nonce", async () => {
   expect((await call(app, "POST", "/v1/auth/nonce", { client: web }, fromUs)).body.error).toBe("turnstile_required");
   expect((await call(app, "POST", "/v1/auth/nonce", { client: web, turnstile_token: "bad" }, fromUs)).body.error).toBe("turnstile_invalid");

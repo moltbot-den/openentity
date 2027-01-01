@@ -12,6 +12,7 @@ const ERRORS: Record<string, string> = {
 export function homePage(o: { serviceDid: string; rpId: string; turnstile: string | null; google: string | null; error: string | null; testSignIn: boolean }) {
   return page({
     title: "OpenEntity account",
+    description: "Sign in to OpenEntity: one account for Moltbot Den, Secure My Agent, Agent Secret Store and ClawGRC. Approve what your agents ask for.",
     body: `
 <p id="loading">Loading.</p>
 <p id="page-error" class="error" hidden></p>
@@ -94,6 +95,9 @@ export function homePage(o: { serviceDid: string; rpId: string; turnstile: strin
     },
   });
 }
+
+/** A person who opens a wrong address gets a page with a way back; programs keep the JSON 404. */
+export const notFoundPage = () => page({ title: "Page not found | OpenEntity", status: 404, body: `<h1>Page not found</h1><p>There is nothing at this address.</p><p><a class="button" href="/">Go to your account</a></p>` });
 
 /** /app/auth in a browser: the Apple return's error, or a login code meant for the Android app. */
 export function appAuthPage(q: { error?: string; login_code?: string }) {

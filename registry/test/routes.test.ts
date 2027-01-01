@@ -115,6 +115,9 @@ describe("read endpoints", () => {
     expect((await call("GET", "/entities?q=%25&level=0")).body.entities.map((e: any) => e.eid)).not.toContain(kp.did);
     await E.db.run("UPDATE entities SET founding = 1 WHERE eid = $1", [kp.did]);
     expect((await call("GET", "/founding")).body.founding.map((f: any) => f.eid)).toContain(kp.did);
+    await E.db.run("UPDATE entities SET suppressed = 1 WHERE eid = $1", [kp.did]); // a hidden entity is hidden here too
+    expect((await call("GET", "/founding")).body.founding.map((f: any) => f.eid)).not.toContain(kp.did);
+    await E.db.run("UPDATE entities SET suppressed = 0 WHERE eid = $1", [kp.did]);
   });
 
   it("POST /verify reports schema, signature and log inclusion", async () => {

@@ -46,8 +46,13 @@ describe("time-to-adopt funnel", () => {
     await start(6, 5000);
     const op = await adoptFrom(6, "Mine", { operator: { kind: "organization", name: "Moltbot Den", contact: "https://moltbotden.com", custody: "operator", can_change: [] } });
     expect((await secondsOf(op))!.internal).toBe(1);
+    // Too few to be a median: the count is public, the number is not (guard).
+    expect((await call("GET", "/stats")).body.time_to_adopt).toEqual({ median_seconds: null, adoptions: 4 });
+    for (let n = 20; n < 36; n++) { await start(n, 40); await adoptFrom(n, `More${n}`); }
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(Date.now() + 61_000); // past the per-instance memo of /stats
     const s = (await call("GET", "/stats")).body.time_to_adopt;
-    expect(s.adoptions).toBe(4); // the two from the first test count too: 40 s and the three above
+    expect(s.adoptions).toBe(20); // the one from the first test counts too: 40 s, the three above and the sixteen at 40 s
     // Each start was set back by a fixed amount, then ran for as long as the test took: a slow runner adds seconds.
     expect(s.median_seconds).toBeGreaterThanOrEqual(35);
     expect(s.median_seconds).toBeLessThan(45);
