@@ -2748,7 +2748,8 @@ paths:
         endpoint with `grant_type` `urn:ietf:params:oauth:grant-type:jwt-bearer`.
 
         The audience must be an https URL with no query or fragment and at most 512 characters, and never this service's
-        own origin. A grant is refused for an agent its owner paused (423 agent_paused). At most 120 grants an hour per
+        own origin. A grant is refused for an agent its owner paused (423 agent_paused) and for an EID
+        the registry lists as withdrawn (403 withdrawn). When the registry cannot be read, the grant is issued. At most 120 grants an hour per
         agent and 60 requests a minute per address (429 rate_limited with Retry-After).
       x-available: day-3
       security:
@@ -2775,6 +2776,9 @@ paths:
         '401':
           $ref: '#/components/responses/Error'
           description: 'error: signature_invalid, signature_replayed'
+        '403':
+          $ref: '#/components/responses/Error'
+          description: 'error: withdrawn'
         '423':
           $ref: '#/components/responses/Error'
           description: 'error: agent_paused'

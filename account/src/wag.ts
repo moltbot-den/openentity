@@ -33,6 +33,28 @@ export function audienceOf(v: unknown, host: string): string {
   return v as string;
 }
 
+const REGISTRY = "https://openentity.org";
+
+/**
+ * Whether the registry lists this EID as withdrawn. Withdrawal can mean the key was stolen, so its holder gets no more grants.
+ * Refuses only on a clear answer: an EID the registry does not know may still sign in, and when the registry cannot be read the
+ * grant is issued and the miss is logged, so a registry outage never locks every agent out of every product.
+ */
+async function withdrawn(d: Deps, did: string): Promise<boolean> {
+  let why: string;
+  try {
+    const r = await (d.fetch ?? fetch)(`${REGISTRY}/v1/entities/${did}`, { headers: { accept: "application/json" }, redirect: "error", signal: AbortSignal.timeout(2000) });
+    if (r.status === 404) return false;
+    if (r.ok) {
+      const e = await r.json() as { withdrawn?: unknown };
+      if (typeof e.withdrawn === "boolean") return e.withdrawn;
+    }
+    why = `answered ${r.status}`;
+  } catch (e) { why = (e as Error).name; }
+  console.warn(JSON.stringify({ wag: "withdrawal not checked", why }));
+  return false;
+}
+
 /** An optional scope or aud_tenant: absent, or a short printable string without control characters. */
 const printable = (v: unknown, name: string, re: RegExp): string | undefined => {
   if (v === undefined) return undefined;
@@ -62,6 +84,7 @@ export function routes(app: Hono, d: Deps) {
     // An agent its owner paused gets no new grant; one this service does not know is still allowed (the grant says only that this key holder controls this DID).
     const known = await d.db.first<{ state: string }>("SELECT state FROM agents WHERE did = $1 AND state <> 'unlinked'", [did]);
     if (known?.state === "paused") fail(423, "agent_paused", "the owner paused this agent");
+    if (await withdrawn(d, did)) fail(403, "withdrawn", "this identity was withdrawn and gets no more sign-in grants; adopt a new one");
     const t = now();
     const grant = await signJwt(d.keys.token, { typ: "oauth-wag+jwt" }, {
       iss: issuer, sub: did, entity: did, aud, iat: t, nbf: t, exp: t + GRANT_TTL, jti: randomBytes(24).toString("base64url"),

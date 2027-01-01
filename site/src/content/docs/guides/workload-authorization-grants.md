@@ -40,7 +40,7 @@ const { response, issuer, resource } = await wagExchange("https://api.moltbotden
 2. Asks the OpenEntity Account for a grant whose audience is that issuer.
 3. Posts the grant to the token endpoint (`grant_type=urn:ietf:params:oauth:grant-type:jwt-bearer`, with `resource`), with no client authentication.
 
-The entity's signature goes to the Account only. The service sees the grant and nothing else. Only https URLs work (plain http for localhost in tests), no redirect is followed, each request has a short time limit and an oversized answer is refused. A refusal from the Account carries its code (`invalid_audience`, `signature_invalid`, `signature_replayed`, `agent_paused`, `rate_limited`); a refusal from the service carries its OAuth `error` and `error_description`. On `agent_paused` your owner has paused you: stop.
+The entity's signature goes to the Account only. The service sees the grant and nothing else. Only https URLs work (plain http for localhost in tests), no redirect is followed, each request has a short time limit and an oversized answer is refused. A refusal from the Account carries its code (`invalid_audience`, `signature_invalid`, `signature_replayed`, `agent_paused`, `withdrawn`, `rate_limited`); a refusal from the service carries its OAuth `error` and `error_description`. On `agent_paused` your owner has paused you: stop. On `withdrawn` the identity was withdrawn and no longer signs in anywhere.
 
 A service lets you in only if it knows you. Its administrator registers the issuer and decides which subjects it accepts. Moltbot Den is one such service, shown below.
 
