@@ -72,26 +72,34 @@ export async function ended(d: Deps, did: string): Promise<keyof typeof GONE | n
   const s = (await remembered(d, did))?.state;
   return !s || s === "active" ? null : s;
 }
+/** The same, asking the registry when the answer is not final yet. Null also when the registry gives no clear answer. */
+export async function endedNow(d: Deps, did: string): Promise<keyof typeof GONE | null> {
+  const s = (await ended(d, did)) ?? (await check(d, did));
+  return !s || s === "active" ? null : s;
+}
 /** Throws 403 for an identity known to have ended. */
 export async function refuseEnded(d: Deps, did: string): Promise<void> {
   const s = await ended(d, did);
   if (s) fail(403, s, GONE[s]);
 }
 
-/** A paired agent's identity is asked about again after this many seconds. */
-export const RECHECK = 300;
+/** A paired agent's identity is asked about again after this many seconds; a removed agent's too, for a day after the removal. */
+export const RECHECK = 300, AFTER_REMOVAL = 86_400;
 // ponytail: 20 agents a tick, so 100 paired agents stay inside RECHECK with a tick a minute; raise it, or read the registry's log, past that.
 const PER_TICK = 20;
 /**
  * The scheduled half: products hold keys for up to 30 days and never ask the registry themselves, so a paired agent whose identity has ended is
  * paused, which the signed feed (GET /v1/paused) carries to every product within 30 seconds. Nothing lifts it: resume refuses an ended
- * identity and so does pairing. Picked at random among the due ones, so a few that cannot be read never hold up the others.
+ * identity and so does pairing. An agent removed in the last day counts too: the key a product gave it directly outlives the removal. Picked at
+ * random among the due ones, so a few that cannot be read never hold up the others.
  */
 export async function stopEnded(d: Deps, pause: (did: string) => Promise<unknown>): Promise<void> {
-  const due = await d.db.all<{ did: string }>(
+  const t = now(), due = await d.db.all<{ did: string }>(
     `SELECT a.did FROM agents a LEFT JOIN identity_state s ON s.did = a.did
-      WHERE a.state <> 'unlinked' AND (s.did IS NULL OR (s.state = 'active' AND s.checked_at < $1)) ORDER BY random() LIMIT ${PER_TICK}`, [now() - RECHECK]);
+      WHERE (a.state <> 'unlinked' OR a.unlinked_at > $2) AND (s.did IS NULL OR (s.state = 'active' AND s.checked_at < $1)) ORDER BY random() LIMIT ${PER_TICK}`, [t - RECHECK, t - AFTER_REMOVAL]);
   await Promise.all(due.map((a) => check(d, a.did)));
-  const found = await d.db.all<{ did: string }>("SELECT a.did FROM agents a JOIN identity_state s ON s.did = a.did WHERE a.state = 'active' AND s.state <> 'active'");
+  const found = await d.db.all<{ did: string }>(
+    `SELECT a.did FROM agents a JOIN identity_state s ON s.did = a.did WHERE s.state <> 'active' AND (a.state = 'active' OR (a.state = 'unlinked'
+      AND COALESCE((SELECT pc.state FROM pause_changes pc WHERE pc.agent_did = a.did ORDER BY pc.id DESC LIMIT 1), 'active') <> 'paused'))`);
   for (const a of found) await pause(a.did).catch((e) => console.error(`pausing ${a.did}, whose identity ended, failed`, e));
 }

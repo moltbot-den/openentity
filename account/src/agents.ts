@@ -7,10 +7,10 @@ import { OpenEntityError, payloadDigest } from "@openentity/sdk";
 import type { Deps } from "./app.ts";
 import { bump, newId, now } from "./db.ts";
 import { bearer, fail, json } from "./http.ts";
-import { ended, refuseEnded, requireCurrent, stopEnded } from "./current.ts";
+import { ended, endedNow, refuseEnded, requireCurrent, stopEnded } from "./current.ts";
 import { type OrgRow, quorumOf } from "./orgbase.ts";
 import { track } from "./events.ts";
-import { covered, revokeFor } from "./mandates.ts";
+import { covered, push, revokeFor } from "./mandates.ts";
 import { notifyOwner } from "./notify.ts";
 import { callProduct, reaches, sendEvent } from "./outbound.ts";
 import { agentSigned, productSigned } from "./rfc9421.ts";
@@ -36,8 +36,10 @@ export interface AgentRow {
 export async function agentView(d: Deps, a: AgentRow) {
   const products = await d.db.all<{ product: string }>("SELECT product FROM agent_products WHERE agent_did = $1 ORDER BY product", [a.did]);
   const gone = await ended(d, a.did);
+  // Not "paused" before its mandates have ended too: the owner may tap Pause again, which finishes it, as jobs.ts does.
+  const stopping = a.state === "paused" && !!(await d.db.first("SELECT 1 FROM mandates WHERE agent_did = $1 AND revoked_at IS NULL LIMIT 1", [a.did]));
   return {
-    did: a.did, label: a.label, framework: a.framework, host: a.host, state: a.state === "paused" ? "paused" : "active",
+    did: a.did, label: a.label, framework: a.framework, host: a.host, state: a.state === "paused" && !stopping ? "paused" : "active", ...(stopping ? { stopping } : {}),
     status: a.status ? JSON.parse(a.status) : null, permissions: JSON.parse(a.permissions) as string[], products: products.map((p) => p.product),
     paired_at: Number(a.paired_at), last_seen_at: a.last_seen_at === null ? null : Number(a.last_seen_at),
     ...(gone ? { identity: gone } : {}),
@@ -60,6 +62,9 @@ export async function ownersAgent(d: Deps, accountId: string, did: string): Prom
  * never sees an earlier owner's messages, label or status. Its socket closes (4003) and its products get agent.unlinked.
  */
 export async function unlink(d: Deps, a: AgentRow, message: string) {
+  // An owner who withdraws an identity and then removes the agent must not cancel the stop: no product lifts a pause on an unlink.
+  // No clear answer from the registry does not hold up the removal: stopEnded asks about removed agents for another day.
+  if (a.state !== "paused" && await endedNow(d, a.did)) await pause(d, a, "identity");
   await revokeFor(d, a, "agent_unlinked");
   const files = await d.db.tx(async (tx) => {
     await tx.run("UPDATE agents SET state = 'unlinked', unlinked_at = $2, label = NULL, status = NULL WHERE did = $1", [a.did, now()]);
@@ -76,9 +81,8 @@ export async function unlink(d: Deps, a: AgentRow, message: string) {
 
 /** deletion.ts: every agent of a deleted account is unlinked, so it can pair with someone else. */
 export async function unlinkAll(d: Deps, accountId: string): Promise<void> {
-  for (const a of await d.db.all<AgentRow>("SELECT * FROM agents WHERE account_id = $1 AND state <> 'unlinked'", [accountId])) {
-    await unlink(d, a, "the owner deleted their account");
-  }
+  const rows = await d.db.all<AgentRow>("SELECT * FROM agents WHERE account_id = $1 AND state <> 'unlinked'", [accountId]);
+  await Promise.all(rows.map((a) => unlink(d, a, "the owner deleted their account")));
 }
 
 /** The paired agent behind a signed request: 401 for a bad signature, 403 not_paired otherwise. */
@@ -106,33 +110,66 @@ const utf8Text = (v: unknown, name: string) => {
 // ---------------------------------------------------------------- pause (PLAN 8.3)
 
 /** Records one pause-state change in commit order; returns the new seq, or null when the agent was not in `from`. */
-async function changePause(d: Deps, a: AgentRow, from: "active" | "paused", to: "paused" | "active", t: number): Promise<number | null> {
+async function changePause(d: Deps, a: AgentRow, from: AgentRow["state"], to: AgentRow["state"], t: number): Promise<number | null> {
   return d.db.tx(async (tx) => {
     await tx.run("SELECT pg_advisory_xact_lock($1)", [PAUSE_LOCK]);
     const row = await tx.first<{ pause_seq: number }>("UPDATE agents SET state = $3, pause_seq = pause_seq + 1 WHERE did = $1 AND state = $2 RETURNING pause_seq", [a.did, from, to]);
     if (!row) return null;
-    await tx.run("INSERT INTO pause_changes (agent_did, owner_did, state, seq, at) VALUES ($1, $2, $3, $4, $5)", [a.did, a.owner_did, to === "paused" ? "paused" : "active", row.pause_seq, t]);
+    await tx.run("INSERT INTO pause_changes (agent_did, owner_did, state, seq, at) VALUES ($1, $2, $3, $4, $5)", [a.did, a.owner_did, to === "active" ? "active" : "paused", row.pause_seq, t]);
     return Number(row.pause_seq);
   });
 }
 
 export const productsOf = async (d: Deps, did: string) => (await d.db.all<{ product: string }>("SELECT product FROM agent_products WHERE agent_did = $1", [did])).map((p) => p.product);
 
-/** Pause needs no biometrics: record it, close the socket with 4001, queue a pause command, tell every product now. Idempotent. */
+/** Ends every mandate of a stopped agent, trying again when that fails; the push is repeated too, because a failure may lie between the two. */
+async function endMandates(d: Deps, a: Pick<AgentRow, "did" | "owner_did">, reason: string) {
+  for (let i = 1; ; i++) {
+    try {
+      await revokeFor(d, a, reason);
+      if (i > 1) await push(d, a.did, a.owner_did);
+      return;
+    } catch (e) { if (i === 3) throw e; }
+  }
+}
+
+/**
+ * Pause needs no biometrics: record it, end the mandates, close the socket with 4001, queue a pause command, tell every product now. Idempotent:
+ * pausing again finishes what an earlier call left. When the mandates cannot be ended, everything else still happens, the caller gets the
+ * error, the owner does not see "paused" (agentView), and jobs.ts tries again every minute. An agent already removed is stopped the same way
+ * (source "identity") and stays removed.
+ */
 export async function pause(d: Deps, a: AgentRow, source: string): Promise<boolean> {
-  const t = now(), seq = await changePause(d, a, "active", "paused", t);
-  if (seq === null) return false;
-  await revokeFor(d, a, "agent_paused"); // every mandate of the agent, before anything else: status flips first
-  await deliver(d, a.did, { type: "command", command: "pause", args: { source } });
-  await closeSocket(d, a.did, a.connection_id, 4001, "agent_paused", source === "identity" ? "this identity was withdrawn or recovered, so its key gets nothing more" : "the owner paused this agent; reconnect to receive the resume command");
-  const data = { agent_did: a.did, owner_did: a.owner_did, paused_at: t, seq };
-  await Promise.all((await productsOf(d, a.did)).map((p) => sendEvent(d, p, "agent.paused", data)));
-  await track(d, "agent_paused", { source }, { owner: a.owner_did, agent: a.did });
-  return true;
+  const removed = a.state === "unlinked";
+  const t = now(), seq = await (removed ? changePause(d, a, "unlinked", "unlinked", t) : changePause(d, a, "active", "paused", t));
+  const failed = await endMandates(d, a, "agent_paused").then(() => null, (e: unknown) => ({ e }));
+  if (seq !== null) {
+    const data = { agent_did: a.did, owner_did: a.owner_did, paused_at: t, seq };
+    await Promise.all((await productsOf(d, a.did)).map((p) => sendEvent(d, p, "agent.paused", data)));
+    if (!removed) {
+      await deliver(d, a.did, { type: "command", command: "pause", args: { source } });
+      await closeSocket(d, a.did, a.connection_id, 4001, "agent_paused", source === "identity" ? "this identity was withdrawn or recovered, so its key gets nothing more" : "the owner paused this agent; reconnect to receive the resume command");
+    }
+    await track(d, "agent_paused", { source }, { owner: a.owner_did, agent: a.did });
+  }
+  if (failed) throw failed.e;
+  return seq !== null;
+}
+/** Pauses every one of them, whatever happens to the others; then throws the first failure, or returns how many were paused now. */
+export async function pauseAll(d: Deps, rows: AgentRow[], source: string): Promise<number> {
+  const done = await Promise.allSettled(rows.map((r) => pause(d, r, source)));
+  for (const x of done) if (x.status === "rejected") throw x.reason;
+  return done.filter((x) => x.status === "fulfilled" && x.value).length;
+}
+/** jobs.ts: ends the mandates a pause or an unlink could not. */
+export async function finishStops(d: Deps): Promise<void> {
+  const rows = await d.db.all<AgentRow>("SELECT a.* FROM agents a WHERE a.state <> 'active' AND EXISTS (SELECT 1 FROM mandates m WHERE m.agent_did = a.did AND m.revoked_at IS NULL) LIMIT 50");
+  for (const a of rows) await endMandates(d, a, a.state === "paused" ? "agent_paused" : "agent_unlinked").catch((e) => console.error(`ending the mandates of ${a.did} failed`, e));
 }
 
 export async function resume(d: Deps, a: AgentRow): Promise<void> {
   await refuseEnded(d, a.did);
+  await endMandates(d, a, "agent_paused"); // what a pause could not end must not come back with the agent
   const t = now(), seq = await changePause(d, a, "paused", "active", t) ?? fail(409, "not_paused", "this agent is not paused");
   await deliver(d, a.did, { type: "command", command: "resume", args: {} });
   const data = { agent_did: a.did, owner_did: a.owner_did, resumed_at: t, seq };
@@ -142,8 +179,8 @@ export async function resume(d: Deps, a: AgentRow): Promise<void> {
 
 /** jobs.ts: pauses paired agents whose identity was withdrawn or recovered (current.ts). */
 export const pauseEnded = (d: Deps) => stopEnded(d, async (did) => {
-  const a = await d.db.first<AgentRow>("SELECT * FROM agents WHERE did = $1 AND state = 'active'", [did]);
-  if (a) await pause(d, a, "identity");
+  const a = await d.db.first<AgentRow>("SELECT * FROM agents WHERE did = $1 ", [did]);
+  if (a && a.state !== "paused") await pause(d, a, "identity");
 });
 
 /** RFC 9421 response signature over "@status" and content-digest by the service key (GET /v1/paused). */
@@ -330,8 +367,7 @@ export function routes(app: Hono, d: Deps) {
     const o = await bearer(c, d);
     const source = pauseSource(await json(c));
     const rows = await d.db.all<AgentRow>("SELECT * FROM agents WHERE account_id = $1 AND state = 'active' AND org_id IS NULL", [o.accountId]);
-    const done = await Promise.all(rows.map((r) => pause(d, r, source)));
-    return c.json({ paused: done.filter(Boolean).length });
+    return c.json({ paused: await pauseAll(d, rows, source) });
   });
 
   app.get("/v1/agents/:agent_did", async (c) => {

@@ -5206,6 +5206,7 @@ components:
         framework: { type: [string, 'null'], maxLength: 64 }
         host: { type: [string, 'null'], maxLength: 255 }
         state: { type: string, enum: [active, paused] }
+        stopping: { type: boolean, description: 'Present and true while a pause has not ended every mandate yet. The service keeps trying; pausing again also finishes it.' }
         identity: { type: string, enum: [withdrawn, recovered], description: 'Present when the identity ended: the agent stays paused and cannot be resumed.' }
         status:
           anyOf:

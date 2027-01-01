@@ -4,7 +4,8 @@ import { adopt, buildPresentation, generateKeyPair, rotate, signRequest, withdra
 import { afterAll, beforeEach, expect, test, vi } from "vitest";
 import { generateKeyPairSync } from "node:crypto";
 import { createApp } from "../src/app.ts";
-import { FRESH, RECHECK } from "../src/current.ts";
+import { agentView, pause, resume, unlink, type AgentRow } from "../src/agents.ts";
+import { AFTER_REMOVAL, FRESH, RECHECK } from "../src/current.ts";
 import { runJobs } from "../src/jobs.ts";
 import { app as registry } from "../../registry/src/index.ts";
 import { pgliteDb } from "../../registry/src/db.ts";
@@ -141,4 +142,61 @@ test("the job asks about paired agents and pauses those whose identity ended; a 
   await withdraw(fine);
   await runJobs(d);
   expect(await state(fine)).toBe("paused");
+});
+
+/** The pause history of an agent, as the feed serves it. */
+const feed = async (kp: KeyPair) => (await d.db.all<{ state: string }>("SELECT state FROM pause_changes WHERE agent_did = $1 ORDER BY id", [kp.did])).map((r) => r.state);
+const row = async (kp: KeyPair) => (await d.db.first<AgentRow>("SELECT * FROM agents WHERE did = $1", [kp.did]))!;
+
+test("guard: withdrawing and then removing the agent does not cancel the stop, whatever the registry did in between", async () => {
+  const quick = await agent(), down = await agent(), later = await agent(), fine = await agent(), longAgo = await agent();
+  await withdraw(quick);
+  await unlink(d, await row(quick), "removed"); // before the job has looked
+  expect([(await row(quick)).state, await feed(quick)]).toEqual(["unlinked", ["paused"]]);
+
+  await withdraw(down);
+  registryIs((async () => new Response("", { status: 503 })) as typeof fetch);
+  await unlink(d, await row(down), "removed"); // a registry that is down does not hold up the removal
+  expect([(await row(down)).state, await feed(down)]).toEqual(["unlinked", []]);
+  registryIs(real);
+  for (const kp of [later, fine, longAgo]) await unlink(d, await row(kp), "removed");
+  await withdraw(later); // removed first, withdrawn after
+  await withdraw(longAgo);
+  await d.db.run("UPDATE identity_state SET checked_at = checked_at - $1", [RECHECK + 1]);
+  await d.db.run("UPDATE agents SET unlinked_at = unlinked_at - $2 WHERE did = $1", [longAgo.did, AFTER_REMOVAL + 1]);
+  await runJobs(d);
+  await runJobs(d); // written once
+  for (const kp of [down, later]) expect([(await row(kp)).state, await feed(kp)]).toEqual(["unlinked", ["paused"]]);
+  expect([await feed(fine), await feed(longAgo)]).toEqual([[], []]);
+});
+
+test("guard: a pause that cannot end the mandates says so, is not shown as paused, and is finished by the job or by pausing again", async () => {
+  const silent = vi.spyOn(console, "error").mockImplementation(() => {});
+  const mandate = (kp: KeyPair) => d.db.run("INSERT INTO mandates (id, account_id, owner_did, agent_did, body, issued_at, expires_at) VALUES (gen_random_uuid()::text, 'acct_c', 'did:web:owner', $1, '{}', 1, 99999999999)", [kp.did]);
+  const open = async (kp: KeyPair) => Number((await d.db.first<{ n: number }>("SELECT count(*) AS n FROM mandates WHERE agent_did = $1 AND revoked_at IS NULL", [kp.did]))!.n);
+  const a = await agent(), b = await agent(), c = await agent(), flaky = await agent();
+  for (const kp of [a, b, c, flaky]) await mandate(kp);
+  const run = d.db.run.bind(d.db);
+  let failures = 0;
+  const break_ = (n: number) => { failures = n; d.db.run = (async (sql: string, args?: any) => { if (sql.startsWith("UPDATE mandates") && failures-- > 0) throw new Error("database said no"); return run(sql, args); }) as typeof run; };
+  try {
+    break_(1);
+    expect(await pause(d, await row(flaky), "web")).toBe(true); // once is tried again at once
+    expect(await open(flaky)).toBe(0);
+    break_(1000);
+    for (const kp of [a, b, c]) await expect(pause(d, await row(kp), "web")).rejects.toThrow("database said no");
+    for (const kp of [a, b, c]) {
+      expect(await feed(kp)).toEqual(["paused"]); // the brake itself worked: every product hears it
+      expect(await agentView(d, await row(kp))).toMatchObject({ state: "active", stopping: true });
+    }
+    await expect(resume(d, await row(c))).rejects.toThrow("database said no"); // and it cannot be resumed with its mandates alive
+  } finally { d.db.run = run; }
+  await pause(d, await row(a), "web"); // the owner taps again
+  expect([await open(a), await feed(a)]).toEqual([0, ["paused"]]);
+  await runJobs(d);
+  expect(await open(b)).toBe(0);
+  const view = await agentView(d, await row(b));
+  expect(view.state).toBe("paused");
+  expect(view).not.toHaveProperty("stopping");
+  silent.mockRestore();
 });
