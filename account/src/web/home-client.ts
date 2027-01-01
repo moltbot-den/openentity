@@ -163,6 +163,9 @@ export function homeClient(cfg: { serviceDid: string; rpId: string; turnstile: s
     if ((await (PublicKeyCredential as any).isConditionalMediationAvailable?.().catch(() => false))) passkey("conditional").catch(() => { /* the user picked another way */ });
     $("email-form").addEventListener("submit", async (ev) => {
       ev.preventDefault();
+      // The server sends no code to a new address without the check, and cannot say so without telling who has an account. So everybody is asked.
+      if ((window as any).turnstile && !human()) return say("signin-error", "Tick the human check first, then ask for the code.");
+      say("signin-error", "");
       try {
         const r = await api("POST", "/v1/auth/email/start", { email: $("email").value, client: web, turnstile_token: human() });
         fresh();

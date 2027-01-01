@@ -13,7 +13,8 @@ import { testDeps } from "../test/helpers.ts";
 
 const HOST = "localhost";
 // Products answer 204 and mint no keys: this file is about the page.
-const d = await testDeps({ host: HOST, rp: rpFor(HOST), fetch: (async () => new Response(null, { status: 204 })) as typeof fetch });
+const d = await testDeps({ host: HOST, rp: rpFor(HOST), web: { turnstile: { siteKey: "site", secret: "secret" } },
+  fetch: (async (u: string) => (String(u).includes("turnstile") ? Response.json({ success: true, hostname: HOST }) : new Response(null, { status: 204 }))) as unknown as typeof fetch });
 const app = createApp(d);
 const browser = await chromium.launch({ channel: "chrome", headless: true });
 afterAll(() => browser.close());
@@ -178,4 +179,27 @@ test("guard: a page left open never acts on the account another tab signed in to
   expect(a.errors).toEqual([]);
   await a.context.close();
   await b.context.close();
+});
+
+test("a new person is asked for the human check before a code is offered", async () => {
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  await context.route("https://localhost/**", serve);
+  await context.route("https://challenges.cloudflare.com/**", (r) => r.fulfill({ contentType: "text/javascript",
+    body: 'window.turnstile = { render: (_, o) => { window.tick = () => o.callback("ok"); }, reset() {} }; window.onTurnstileLoad();' }));
+  const page = await context.newPage(), asked: string[] = [];
+  page.on("request", (r) => { if (r.url().endsWith("/v1/auth/email/start")) asked.push(r.postData()!); });
+  await page.goto("https://localhost/");
+  await page.waitForFunction("window.tick");
+  await page.fill("#email", "new-person@example.com");
+  await page.click("#email-form button");
+  await page.locator("#signin-error:not([hidden])").waitFor();
+  expect(await page.locator("#signin-error").textContent()).toMatch(/human check first/);
+  expect(await page.locator("#code-form").isVisible()).toBe(false);
+  expect(asked).toEqual([]);
+  await page.evaluate("window.tick()");
+  await page.click("#email-form button");
+  await page.locator("#code-form:not([hidden])").waitFor();
+  expect(await page.locator("#signin-error").isVisible()).toBe(false);
+  expect(JSON.parse(asked[0]).turnstile_token).toBe("ok");
+  await context.close();
 });

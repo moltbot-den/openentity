@@ -23,11 +23,11 @@ export function homePage(o: { serviceDid: string; rpId: string; turnstile: strin
   <button id="apple">Continue with Apple</button>
   <div id="google-row" hidden><button id="google">Continue with Google</button></div>
   <button id="passkey">Sign in with a passkey</button>
+  <div id="turnstile"></div>
   <form id="email-form"><input id="email" type="email" required autocomplete="username webauthn" placeholder="you@example.com" aria-label="Email"><button class="primary">Email me a code</button></form>
   <form id="code-form" hidden><input id="code" inputmode="numeric" pattern="[0-9]{8}" maxlength="8" required autocomplete="one-time-code" placeholder="8-digit code" aria-label="Code"><button class="primary">Sign in</button></form>
-  <div id="turnstile"></div>
   <form id="test-signin" class="panel" hidden><p class="note">Staging only: sign in as a test owner (an address at test.openentity.org).</p><input id="test-email" type="email" required placeholder="qa-1@test.openentity.org" aria-label="Test email"><button>Test sign-in</button></form>
-  <p class="note">New here? Signing in creates your account. There are no passwords.</p>
+  <p class="note">New here? ${o.turnstile ? "Tick the box first, otherwise no code is sent. " : ""}Signing in creates your account. There are no passwords.</p>
 </section>
 <section id="account" hidden>
   <h1 id="who"></h1>
