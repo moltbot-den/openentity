@@ -331,8 +331,8 @@ def test_cli_exit_codes(url, home, capsys, monkeypatch):
     code, _, err = run(capsys, "dispute", "--subject", SUBJECT, "--reason", "spite", "--statement", "x", "--json", *reg)
     assert code == 1 and json.loads(err)["code"] == 1
     assert run(capsys, "dispute", "--subject", SUBJECT, "--reason", "other", "--statement", "x", *reg)[0] == 0
-    assert run(capsys, "present", "--audience", "https://v.example", "--nonce", "n1", *reg)[0] == 0
-    assert json.loads(run(capsys, "present", "--audience", "a", "--nonce", "n", "--no-attestations", *reg)[1])["type"] == "Presentation"
+    assert run(capsys, "present", "--audience", "https://v.example", "--nonce", "n1" * 8, *reg)[0] == 0
+    assert json.loads(run(capsys, "present", "--audience", "a", "--nonce", "n" * 16, "--no-attestations", *reg)[1])["type"] == "Presentation"
     assert SUBJECT in run(capsys, "find", "--capability", "code-review", *reg)[1]
     assert run(capsys, "find", "--capability", "x", "--registry", "http://127.0.0.1:1")[0] == 2  # unreachable
     for bad in ("bogus", "record"):  # argparse usage errors exit 1, not argparse's 2

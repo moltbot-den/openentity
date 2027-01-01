@@ -59,7 +59,12 @@ export declare function mintStamp(bits: number, eid: string, created?: string): 
 export declare const STAMP: RegExp;
 /** null if the stamp is valid for `eid` at `bits`; else the reason. Replay within the window is the caller's to track. */
 export declare function checkStamp(header: string, bits: number, eid: string, now?: Date): Promise<string | null>;
-/** Sign a proof of control of `kp`'s EID for one audience and one verifier-issued nonce, optionally carrying attestations. */
+/**
+ * Sign a proof of control of `kp`'s EID for one audience and one verifier-issued nonce, optionally carrying attestations.
+ * This is the one safe way to answer a challenge with an identity key: never sign text a server sent (spec 4.7).
+ * `audience` is the service you meant to reach, from your own code or settings. Never take it from the server's reply:
+ * a hostile server can pass on another service's challenge and use your answer there. `nonce` is the only thing it may choose.
+ */
 export declare function buildPresentation(kp: KeyPair, opts: {
     audience: string;
     nonce: string;

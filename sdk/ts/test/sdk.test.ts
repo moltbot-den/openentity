@@ -488,6 +488,14 @@ describe("presentation (spec 4.7)", () => {
     return oe.signObject({ spec: oe.SPEC, type: "Attestation", issuer: issuer.did, subject, claim_type: "trust_tier", claim: { tier: 2, platform: "moltbotden" }, created: oe.nowSeconds(), expires }, issuer);
   }
 
+  it("signs a nonce only when it is one plain token: text, JSON, another request or a short value is refused", async () => {
+    const kp = await oe.generateKeyPair(), audience = "https://moltbotden.com";
+    for (const nonce of ["short", "a".repeat(257), '"@method": POST\n"@target-uri": https://account.openentity.org/wag/token', '{"type":"Withdrawal"}', "sixteen chars with spaces", "", undefined as any, 5 as any])
+      await expect(oe.buildPresentation(kp, { audience, nonce }), String(nonce)).rejects.toThrow(/not signed/);
+    for (const bad of ["", "https://a b", "a\nb", undefined as any]) await expect(oe.buildPresentation(kp, { audience: bad, nonce: oe.randomNonce() })).rejects.toThrow(/audience/);
+    for (const nonce of ["pair:OE-7K4M-Q2XP", "b".repeat(32), "pEVpwSlt1iv-dyAtRr5X1L_yflv-HSLQ", "q83vEjRWeJCrze8SNFZ4kA=="]) await expect(oe.buildPresentation(kp, { audience, nonce })).resolves.toBeTruthy();
+  });
+
   it("proves control of the EID to one audience for one nonce, and checks carried attestations offline", async () => {
     const kp = await oe.generateKeyPair(), issuer = await oe.generateKeyPair(), nonce = oe.randomNonce();
     const good = await attestation(issuer, kp.did, "2099-01-01T00:00:00Z");

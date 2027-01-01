@@ -1985,7 +1985,10 @@ async function checkStamp(header, bits, eid, now = /* @__PURE__ */ new Date()) {
   if (leadingZeroBits(sha256Sync(header)) < bits) return `stamp hash has fewer than ${bits} leading zero bits`;
   return null;
 }
+var NONCE = /^[A-Za-z0-9._~:+/=-]{16,256}$/;
 async function buildPresentation(kp, opts) {
+  if (typeof opts.audience !== "string" || !/^[\x21-\x7e]{1,512}$/.test(opts.audience)) throw new OpenEntityError("invalid_input", "audience is the origin or DID of the service you meant to reach");
+  if (typeof opts.nonce !== "string" || !NONCE.test(opts.nonce)) throw new OpenEntityError("invalid_input", "the nonce is not a plain token of 16 to 256 characters, so it was not signed");
   const created = nowSeconds();
   return signObject({ spec: SPEC, type: "Presentation", eid: kp.did, audience: opts.audience, nonce: opts.nonce, created, ...opts.attestations?.length ? { attestations: opts.attestations } : {} }, kp, created);
 }

@@ -8,6 +8,7 @@ from pathlib import Path
 import pytest
 
 from openentity import __version__, cli, core
+from openentity.errors import InvalidInputError
 
 ROOT = Path(__file__).resolve().parents[3]
 VECTORS = ROOT / "test-vectors"
@@ -216,6 +217,11 @@ def test_presentation_challenge_and_carried_attestations():
                                               "claim_type": "trust_tier", "claim": {"tier": 2, "platform": "x"},
                                               "created": core.now_seconds(), "expires": exp}, issuer)
     nonce, aud = core.random_nonce(), "https://moltbotden.com"
+    for bad in ("short", "a" * 257, '"@method": POST\n"@target-uri": https://account.openentity.org/wag/token', '{"type":"Withdrawal"}', "sixteen chars with spaces", "a" * 16 + "\n", None):
+        with pytest.raises(InvalidInputError):  # only a plain token is signed
+            core.build_presentation(kp, aud, bad)
+    with pytest.raises(InvalidInputError):
+        core.build_presentation(kp, "https://a b", nonce)
     p = core.build_presentation(kp, aud, nonce, [att(kp.did, "2099-01-01T00:00:00Z"), att(kp.did, "2020-01-01T00:00:00Z"),
                                                  att(other.did, "2099-01-01T00:00:00Z")])
     r = core.verify_presentation(p, aud, nonce)

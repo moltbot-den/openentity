@@ -376,7 +376,17 @@ def _ts(s: str) -> datetime:
     return datetime.strptime(s, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
 
 
+_NONCE = re.compile(r"[A-Za-z0-9._~:+/=-]{16,256}")  # base64, base64url, base58, hex and pair:<code>; no spaces, quotes or braces
+
+
 def build_presentation(kp: KeyPair, audience: str, nonce_: str, attestations: list | None = None) -> dict:
+    """The one safe way to answer a challenge with an identity key: never sign text a server sent (spec 4.7).
+    `audience` is the service you meant to reach, from your own code or settings, never from the server's reply: a hostile server
+    can pass on another service's challenge and use your answer there. The nonce is the only thing it may choose."""
+    if not isinstance(audience, str) or not re.fullmatch(r"[\x21-\x7e]{1,512}", audience):
+        raise InvalidInputError("audience is the origin or DID of the service you meant to reach")
+    if not isinstance(nonce_, str) or not _NONCE.fullmatch(nonce_):
+        raise InvalidInputError("the nonce is not a plain token of 16 to 256 characters, so it was not signed")
     created = now_seconds()
     obj = {"spec": SPEC, "type": "Presentation", "eid": kp.did, "audience": audience, "nonce": nonce_, "created": created}
     return sign_object({**obj, "attestations": attestations} if attestations else obj, kp, created)

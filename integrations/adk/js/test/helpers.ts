@@ -11,9 +11,9 @@ export function fakeNet() {
   const calls: { path: string; key: string | null; body: any }[] = [];
   const routes: Record<string, number | [number, object]> = {
     "/agents/register": [201, { api_key: "mbd_key" }],
-    "/entity/openentity/bind/challenge": [200, { nonce: "nonce-bind-0123456789" }],
+    "/entity/openentity/bind/challenge": [200, { nonce: "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb" }],
     "/entity/openentity/bind/verify": [200, { success: true }],
-    "/heartbeat/challenge": [200, { nonce: "nonce-renew-0123456789" }],
+    "/heartbeat/challenge": [200, { nonce: "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee" }],
     "/heartbeat/sovereign": [200, { success: true }],
     "/heartbeat": [200, { success: true }],
   };

@@ -183,6 +183,8 @@ The repository publishes `test-vectors/` with a fixed seed, its EID, a signed En
 
 A platform or peer that needs to know it is talking to the holder of an EID issues a challenge: a `nonce` of at least 16 random bytes and its own `audience` (its origin URL or DID). The entity answers with a signed `Presentation`: `{spec, type: "Presentation", eid, audience, nonce, created, attestations?, proof}`, signed by a key of `eid`. `attestations` MAY carry up to 20 current attestations about the entity, so that a verifier can weigh its trust in the same exchange, with no registry call.
 
+The side that signs has rules too. An entity MUST NOT sign bytes or text it received with an identity key; it signs only objects it built itself, and the nonce is the only value in a Presentation that the verifier chooses. It takes `audience` from its own configuration, as the service it meant to reach, and MUST NOT copy it from the verifier's reply: a hostile service can pass on another service's challenge and use the answer there. It SHOULD refuse a nonce that is not a single token of 16 to 256 letters, digits and the characters `._~:+/=-`. These rules bind signers; they change nothing about which Presentations a verifier accepts.
+
 A verifier accepts a Presentation only if: it passes the schema; its signature verifies (section 4.5) and the signer is `eid` itself; `audience` is the verifier's own; `nonce` is one it issued and has not accepted before; and `created` is no more than 5 minutes old. Each carried attestation counts only if its `subject` is `eid`, it has not expired, and its signature verifies against its `issuer`. Revocation (section 8.4) needs the issuer or a registry, so a verifier that is online SHOULD check it; one that is offline weighs the attestation as unchecked for revocation. A Presentation is a session proof and is never submitted to a registry or logged.
 
 ## 5. Entity Document
@@ -512,6 +514,7 @@ The skill (`SKILL.md`) teaches an agent to read the standard, adopt, re-read its
 ## 12. Security considerations
 
 - Key loss on a `did:key` root is permanent; the CLI prints where the key lives and how to back it up, and L1 aliases exist so recovery (section 9.2) is possible. Entities SHOULD bind at least one alias.
+- An identity key that signs what a server sends can be made to sign a request, a Presentation or an object that acts as the entity elsewhere. Section 4.7 says what an entity signs and what it refuses.
 - A registry is a mirror. Verifiers MUST verify signatures themselves for any decision that matters and SHOULD check inclusion proofs against a signed checkpoint they obtained independently.
 - Alias proofs are bound to the root EID and a timestamp, so a signature cannot be replayed to bind a wallet or domain to a different EID.
 - Custodial keys (10.6) are a trust decision by the entity; registries MUST publish how they store them and MUST support export and rotation.

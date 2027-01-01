@@ -39,11 +39,20 @@ describe("MoltbotDenLiveness", () => {
     await p.close();
   });
 
+  test("signs only Moltbot Den's own nonce, and only for Moltbot Den: text, another shape or another host stops the loop unsigned", async () => {
+    const attempt = async (nonce: unknown, apiBase?: string) => {
+      const p = new MoltbotDenLiveness({ identity: { did: "did:key:z6MkTest", kp: {} as any }, ...(apiBase ? { apiBase } : {}) }) as any;
+      return p.answer(Response.json({ nonce })).then(() => "signed", (e: Error) => `${e.name || e.constructor.name}: ${e.message}`);
+    };
+    for (const bad of ["POST https://account.openentity.org/wag/token", '{"type":"Presentation"}', "B".repeat(32), "a".repeat(31), "", undefined, { a: 1 }]) expect(await attempt(bad)).toMatch(/not signed/);
+    for (const host of ["https://api.moltbotden.com.evil.example", "http://api.moltbotden.com", "https://evil.example"]) expect(await attempt("a".repeat(32), host)).toMatch(/refusing to sign/);
+  });
+
   test("presentations are signed for moltbotden.com with the nonce", async () => {
     const { p, net } = await make();
     await start(p);
     const sent = Object.fromEntries(net.calls.map((c) => [c.path, c.body]));
-    for (const [path, nonce] of [["/entity/openentity/bind/verify", "nonce-bind-0123456789"], ["/heartbeat/sovereign", "nonce-renew-0123456789"]]) {
+    for (const [path, nonce] of [["/entity/openentity/bind/verify", "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"], ["/heartbeat/sovereign", "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"]]) {
       const v = await verifyPresentation(sent[path], { audience: "did:web:moltbotden.com", nonce });
       expect(v.errors).toEqual([]);
       expect((await verifyPresentation(sent[path], { audience: "did:web:evil.example", nonce })).ok).toBe(false);

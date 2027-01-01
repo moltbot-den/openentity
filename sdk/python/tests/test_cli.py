@@ -294,10 +294,10 @@ def test_recover_two_steps(url, home, capsys):
 
 
 def test_verify_presentation_offline(home, capsys, tmp_path):
-    p = core.build_presentation(KP, "https://v.example", "n1")
+    p = core.build_presentation(KP, "https://v.example", "n1" * 8)
     f = tmp_path / "p.json"
     f.write_text(json.dumps(p))
-    code, out = j(capsys, "verify-presentation", str(f), "--audience", "https://v.example", "--nonce", "n1")
+    code, out = j(capsys, "verify-presentation", str(f), "--audience", "https://v.example", "--nonce", "n1" * 8)
     assert code == 0 and out["ok"]
     assert run(capsys, "verify-presentation", str(f), "--audience", "https://v.example", "--nonce", "other")[0] == 3
     assert run(capsys, "verify-presentation", str(f))[0] == 1

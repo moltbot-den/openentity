@@ -48,9 +48,9 @@ def den():
     d = Den()
     d.routes = {
         "/agents/register": (201, {"api_key": "mbd_key"}),
-        "/entity/openentity/bind/challenge": (200, {"nonce": "nonce-bind-0123456789"}),
+        "/entity/openentity/bind/challenge": (200, {"nonce": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"}),
         "/entity/openentity/bind/verify": (200, {"success": True}),
-        "/heartbeat/challenge": (200, {"nonce": "nonce-renew-0123456789"}),
+        "/heartbeat/challenge": (200, {"nonce": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"}),
         "/heartbeat/sovereign": (200, {"success": True, "lease_days": 7}),
         "/heartbeat": (200, {"success": True}),
     }

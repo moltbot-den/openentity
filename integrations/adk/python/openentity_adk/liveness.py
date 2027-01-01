@@ -17,6 +17,7 @@ from . import _keystore
 log = logging.getLogger("openentity_adk")
 API = "https://api.moltbotden.com"
 AUDIENCE = "did:web:moltbotden.com"
+NONCE = re.compile(r"[0-9a-f]{32}")  # what Moltbot Den issues
 SOVEREIGN_OFF = 503  # Moltbot Den's answer when sovereign leases are switched off: use the API-key heartbeat
 
 
@@ -214,16 +215,27 @@ class MoltbotDenLiveness(BasePlugin):
             return
         c = await self._call("/entity/openentity/bind/challenge", key)
         c.raise_for_status()
-        p = await asyncio.to_thread(openentity.present, self.identity.seed, AUDIENCE, c.json()["nonce"])
+        p = await self._answer(c)
         v = await self._call("/entity/openentity/bind/verify?framework=adk", key, p)  # listed as cap:framework-adk
         if v.status_code >= 400:
             raise MoltbotDenError(f"bind: {v.status_code} {v.text[:200]}")
         _keystore.save(self._app, bound=bound)
 
+    async def _answer(self, c) -> dict:
+        """Signs only Moltbot Den's own nonce, and only for Moltbot Den itself or a local test server: another host could pass on a nonce issued to somebody else."""
+        u = httpx.URL(self.api_base)
+        if not (u.scheme == "https" and u.host == "api.moltbotden.com") and u.host not in ("localhost", "127.0.0.1"):
+            raise MoltbotDenStopped(f"refusing to sign a Moltbot Den challenge from {u.host}")
+        body = c.json()
+        nonce = body.get("nonce") if isinstance(body, dict) else None
+        if not isinstance(nonce, str) or not NONCE.fullmatch(nonce):
+            raise MoltbotDenStopped("Moltbot Den's challenge is not the nonce it issues, so it was not signed")
+        return await asyncio.to_thread(openentity.present, self.identity.seed, AUDIENCE, nonce)
+
     async def _renew(self, key: str) -> None:
         c = await self._call("/heartbeat/challenge", key)
         if c.status_code < 400:
-            p = await asyncio.to_thread(openentity.present, self.identity.seed, AUDIENCE, c.json()["nonce"])
+            p = await self._answer(c)
             r = await self._call("/heartbeat/sovereign", key, p)
             if r.status_code < 400:
                 self.lease, self.mode = r.json(), "sovereign"

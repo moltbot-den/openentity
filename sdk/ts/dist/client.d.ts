@@ -35,7 +35,7 @@ export declare function find(o?: {
     aliasType?: string;
     level?: string;
 }): Promise<any>;
-/** Answer a verifier's challenge (spec 4.7). With a registry, carries the entity's current attestations (at most 20). */
+/** Answer a verifier's challenge (spec 4.7). `audience` comes from your own code, never from the verifier's reply (see buildPresentation). With a registry, carries the entity's current attestations (at most 20). */
 export declare function present(kp: KeyPair, o: {
     audience: string;
     nonce: string;
