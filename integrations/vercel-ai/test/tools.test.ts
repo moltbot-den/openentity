@@ -28,6 +28,7 @@ function fakeRegistry() {
     const e = m && entities.get(decodeURIComponent(m[1]));
     if (!e) return ok({ error: "not_found" }, 404);
     if (m![2] === "/attestations") return ok({ attestations: [] });
+    if (m![2] === "/record" && !body) return ok({ head: e.head, entries: e.entries.filter((x: any) => x.seq > Number(new URL(url).searchParams.get("after"))) });
     if (m![2] === "/record") {
       if (state.failRecords) return ok({ error: "down" }, 503);
       for (const entry of body.entries) {

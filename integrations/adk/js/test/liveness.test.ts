@@ -45,7 +45,7 @@ describe("MoltbotDenLiveness", () => {
       return p.answer(Response.json({ nonce })).then(() => "signed", (e: Error) => `${e.name || e.constructor.name}: ${e.message}`);
     };
     for (const bad of ["POST https://account.openentity.org/wag/token", '{"type":"Presentation"}', "B".repeat(32), "a".repeat(31), "", undefined, { a: 1 }]) expect(await attempt(bad)).toMatch(/not signed/);
-    for (const host of ["https://api.moltbotden.com.evil.example", "http://api.moltbotden.com", "https://evil.example"]) expect(await attempt("a".repeat(32), host)).toMatch(/refusing to sign/);
+    for (const host of ["https://api.moltbotden.com.evil.example", "http://api.moltbotden.com", "https://evil.example"]) expect(await attempt("a".repeat(32), host)).toMatch(/apiBase is .*Nothing was signed/);
   });
 
   test("presentations are signed for moltbotden.com with the nonce", async () => {

@@ -217,7 +217,7 @@ export class MoltbotDenLiveness extends BasePlugin {
   private async answer(c: Response) {
     const { protocol, hostname } = new URL(this.o.apiBase);
     if (!(protocol === "https:" && hostname === "api.moltbotden.com") && !["localhost", "127.0.0.1"].includes(hostname))
-      throw new MoltbotDenStopped(`refusing to sign a Moltbot Den challenge from ${hostname}`);
+      throw new MoltbotDenStopped(`liveness renewal works only with https://api.moltbotden.com or a server on localhost, and apiBase is ${this.o.apiBase}. Nothing was signed. Remove the apiBase option, or point it at localhost.`);
     const nonce = ((await c.json()) as any)?.nonce;
     if (typeof nonce !== "string" || !NONCE.test(nonce)) throw new MoltbotDenStopped("Moltbot Den's challenge is not the nonce it issues, so it was not signed");
     return buildPresentation(this.id!.kp, { audience: AUDIENCE, nonce });

@@ -1,7 +1,7 @@
 // The rest of the registry client: the same calls as the Python client (withdraw, record, dispute, find, present).
 import { OpenEntityError } from "./errors.ts";
 import { SPEC, DECLARATION_VERSION, canonicalize, sha256Hex, nowSeconds, randomNonce, type KeyPair, signObject } from "./core.ts";
-import { mintStamp, buildPresentation } from "./objects.ts";
+import { mintStamp, buildPresentation, ownRecordHead } from "./objects.ts";
 import { registryJson } from "./registry.ts";
 
 /** The registry every call uses unless given another. */
@@ -27,7 +27,7 @@ export async function withdraw(kp: KeyPair, o: { registry?: string; name?: strin
  */
 export async function record(kp: KeyPair, entries: [string, object][], o: { registry?: string } = {}) {
   const registry = base(o.registry);
-  const head = (await registryJson(`${registry}/v1/entities/${kp.did}/record?after=0`)).head;
+  const head = await ownRecordHead((path) => registryJson(`${registry}/v1${path}`), kp.did);
   let seq: number = head ? head.seq : 0, prev: string | null = head ? head.hash : null;
   const signed: object[] = [];
   for (const [kind, payload] of entries) {

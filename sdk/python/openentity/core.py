@@ -21,7 +21,7 @@ __all__ = [
     "did_key_from_public_key", "public_key_from_did_key", "verification_method_id", "normalize_eid",
     "generate_key_pair", "key_pair_from_seed", "now_seconds", "random_nonce", "check_timestamp",
     "sign_proof", "sign_object", "verify_object", "default_resolver", "successor_document", "build_rotation",
-    "eip712_digest", "recover_eip712", "build_presentation", "own_document", "verify_presentation",
+    "eip712_digest", "recover_eip712", "build_presentation", "own_document", "own_record_head", "verify_presentation",
     "mint_stamp", "check_stamp", "leaf_hash", "node_hash", "merkle_root", "inclusion_proof", "verify_inclusion",
     "verify_note", "log_leaf",
     "build_document", "build_declaration", "hash_data", "verify_proof", "key_pair_from_jwk", "consistency_proof", "verify_consistency",
@@ -378,6 +378,26 @@ def own_document(doc, eid: str, resolver=default_resolver) -> dict:
     if not ok or normalize_eid(signer) != normalize_eid(eid) or normalize_eid(str(doc.get("eid"))) != normalize_eid(eid):
         raise VerificationError(f"the registry's copy of the document is not signed by {eid}, so nothing was signed (" + (f"it is {doc.get('eid')}, signed by {signer}" if ok else signer) + ")")
     return doc
+
+
+def own_record_head(get, eid: str, resolver=default_resolver) -> dict | None:
+    """The head {seq, hash} of the entity's own record as a registry reports it, None for an empty record, or VerificationError. The next
+    entry's `seq` and `prev` are signed, so they come only from an entry (or the redaction of one) that this entity signed itself.
+    `get` fetches a path under `/v1`."""
+    path = f"/entities/{eid}/record?after="
+    first = get(path + "0")
+    head = first.get("head")
+    if not head:
+        return None
+    at = lambda r: next((e for e in r.get("entries") or [] if isinstance(e, dict) and e.get("seq") == head.get("seq")), None)
+    last = at(first) or at(get(path + str(int(head.get("seq") or 0) - 1))) or {}
+    signed = (last.get("redaction") if last.get("redacted") else last) or {}
+    ok, signer = verify_object(signed, resolver)
+    hash_ = signed.get("entry_sha256") if last.get("redacted") else canonical_hash(last).hex() if ok else None
+    if not ok or normalize_eid(signer) != normalize_eid(eid) or normalize_eid(str(signed.get("eid"))) != normalize_eid(eid) \
+            or signed.get("seq") != head.get("seq") or hash_ != head.get("hash"):
+        raise VerificationError(f"the registry's last record entry is not signed by {eid}, so nothing was signed")
+    return {"seq": head["seq"], "hash": hash_}
 
 
 # ---- presentations (spec 4.7) ----

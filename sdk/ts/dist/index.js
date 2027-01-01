@@ -54,6 +54,7 @@ import {
   noteVkey,
   nowSeconds,
   ownDocument,
+  ownRecordHead,
   pair,
   pairSas,
   parseJson,
@@ -100,7 +101,7 @@ import {
   wagExchange,
   wagToken,
   withdraw
-} from "./chunk-2XSNPQJD.js";
+} from "./chunk-VZBZWPA4.js";
 export {
   A2A_EXTENSION_URI,
   CLIENTS,
@@ -157,6 +158,7 @@ export {
   noteVkey,
   nowSeconds,
   ownDocument,
+  ownRecordHead,
   pair,
   pairSas,
   parseJson,

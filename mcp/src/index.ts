@@ -12,7 +12,7 @@ import {
   buildDocument,
   agentCard,
   a2aExtension,
-  buildPresentation, ownDocument,
+  buildPresentation, ownDocument, ownRecordHead,
   canonicalize,
   generateKeyPair,
   hashData,
@@ -259,7 +259,7 @@ function serve({ registry, site, origin: ORIGIN = "https://openentity.org" }: Mc
           document,
           declaration,
           to_sign: { document: hex(hashData(document, cfg(document))), declaration: hex(hashData(declaration, cfg(declaration))) },
-          instructions: "Sign each hex string (as raw bytes) with your Ed25519 private key. Within 10 minutes call openentity_adopt again with custody=self, agree=true, name, document, declaration, document_signature and declaration_signature (hex, 64 bytes each). The bytes are the eddsa-jcs-2022 hash data of each object; spec section 4.1.",
+          instructions: "Sign each hex string (as raw bytes) with your Ed25519 private key. Within 10 minutes call openentity_adopt again with custody=self, agree=true, name, document, declaration, document_signature and declaration_signature (hex, 64 bytes each). The bytes are the eddsa-jcs-2022 hash data of each object; spec section 4.1. Before signing, read both objects and compute the bytes yourself: a digest does not show what it stands for.",
         });
       },
     );
@@ -332,10 +332,12 @@ function serve({ registry, site, origin: ORIGIN = "https://openentity.org" }: Mc
         let kp: KeyPair;
         try { kp = await keyPairFromJwk(private_key_jwk as JsonWebKey); } catch (e) { return text(`bad private_key_jwk: ${(e as Error).message}`, true); }
         if (kp.did !== eid) return text("private_key_jwk is not the key for this eid", true);
-        const e = await reg("GET", `/entities/${encodeURIComponent(eid)}`);
-        if (!e.ok) return out(e);
+        let bad: Awaited<ReturnType<typeof reg>> | undefined;
+        const head = await ownRecordHead(async (p) => { const r = await reg("GET", p); if (!r.ok) { bad = r; throw new Error("registry"); } return r.body; }, eid).catch((x: Error) => x);
+        if (bad) return out(bad);
+        if (head instanceof Error) return text({ error: "verification_failed", message: head.message }, true);
         const at = nowSeconds();
-        const entry = await signObject({ spec: SPEC, type: "RecordEntry", eid, seq: (e.body.record_head?.seq ?? 0) + 1, prev: e.body.record_head?.hash ?? null, kind, at, payload }, kp, at);
+        const entry = await signObject({ spec: SPEC, type: "RecordEntry", eid, seq: (head?.seq ?? 0) + 1, prev: head?.hash ?? null, kind, at, payload }, kp, at);
         const v = validate("RecordEntry", entry);
         if (!v.ok) return text({ error: "schema_invalid", message: v.errors.join("; ") }, true);
         return out(await reg("POST", path, { entries: [entry] }, eid));
