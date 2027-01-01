@@ -143,6 +143,19 @@ describe("continuity (spec 9.2, 9.3)", () => {
     }
   });
 
+  it("the directory and the counts show a replaced identity once, as its successor; its own page stays", async () => {
+    const a = await adopted("Replaced"), succ = await generateKeyPair();
+    const seen = async () => (await call("GET", "/entities?level=0&q=Replaced")).body.entities.map((e: any) => e.eid);
+    expect(await seen()).toEqual([a.kp.did]);
+    let wait = 0; // past the one-minute memo of /stats
+    const count = async () => { const at = Date.now() + (wait += 61_000), spy = vi.spyOn(Date, "now").mockReturnValue(at); const n = (await call("GET", "/stats")).body.entities.total; spy.mockRestore(); return n; };
+    const total = await count();
+    expect((await post(succ, { link: await link(a.kp, succ, "rotation", [a.kp, succ]), document: (await signed(succ, "Replaced")).document })).status).toBe(201);
+    expect(await seen()).toEqual([succ.did]);
+    expect(await count()).toBe(total);
+    expect((await call("GET", `/entities/${a.kp.did}`)).body.lineage.successor).toBe(succ.did);
+  });
+
   it("a predecessor continues as one successor only; a fork is two entities", async () => {
     const a = await adopted("Old");
     const s1 = await generateKeyPair(), s2 = await generateKeyPair();

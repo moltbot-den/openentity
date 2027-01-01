@@ -406,7 +406,7 @@ app.get("/entities", async (c) => {
   if (q.level && !/^L?[0-3]$/i.test(q.level)) fail(400, "bad_query", "level is L0, L1, L2 or L3: the minimum level to list");
   const minLevel = Number(/\d/.exec(q.level ?? "1")?.[0] ?? 1);
   const args: unknown[] = [minLevel], $ = (v: unknown) => `$${args.push(v)}`;
-  const where = ["suppressed = 0", "level >= $1"];
+  const where = ["suppressed = 0", "successor_eid IS NULL", "level >= $1"]; // a replaced identity lives on as its successor
   if (q.q) {
     // Case-insensitive substring of the name or the EID; the reader's % and _ match themselves.
     const like = $(`%${q.q.replace(/[\\%_]/g, "\\$&")}%`);
@@ -903,10 +903,10 @@ app.get("/commerce/head", async (c) => c.json(await evidenceHead(c.env)));
 
 async function stats(env: Env) {
   const db = env.db;
-  const byLevel = await db.all<{ level: number; n: number }>("SELECT level, COUNT(*) AS n FROM entities WHERE suppressed = 0 AND level IS NOT NULL GROUP BY level");
+  const byLevel = await db.all<{ level: number; n: number }>("SELECT level, COUNT(*) AS n FROM entities WHERE suppressed = 0 AND successor_eid IS NULL AND level IS NOT NULL GROUP BY level");
   const n = (sql: string, ...a: unknown[]) => db.first<{ n: number }>(sql, a).then((x) => x?.n ?? 0);
   const L = (k: number) => byLevel.find((r) => r.level === k)?.n ?? 0;
-  const labelled = await db.all<{ client: string; n: number }>("SELECT client, COUNT(*) AS n FROM entities WHERE suppressed = 0 AND level IS NOT NULL AND client IS NOT NULL GROUP BY client");
+  const labelled = await db.all<{ client: string; n: number }>("SELECT client, COUNT(*) AS n FROM entities WHERE suppressed = 0 AND successor_eid IS NULL AND level IS NOT NULL AND client IS NOT NULL GROUP BY client");
   // Counts are about entities that are listed now: withdrawn and hidden ones, our own deploy check among them, are in the log and not here.
   const LISTED_NOW = "eid IN (SELECT eid FROM entities WHERE suppressed = 0 AND withdrawn_at IS NULL)";
   return {

@@ -34,10 +34,10 @@ async function changes(env: Env, now: Date): Promise<Changes> {
   const since = new Date(now.getTime() - 7 * DAY).toISOString();
   const n = async (sql: string) => (await env.db.first<{ n: number }>(sql, [since]))?.n ?? 0;
   return {
-    entities: await n("SELECT COUNT(*) AS n FROM entities WHERE suppressed = 0 AND level IS NOT NULL AND created >= $1"),
+    entities: await n("SELECT COUNT(*) AS n FROM entities WHERE suppressed = 0 AND successor_eid IS NULL AND level IS NOT NULL AND created >= $1"),
     record_entries: await n("SELECT COUNT(*) AS n FROM record_entries WHERE received_at >= $1"),
     log: await n("SELECT COUNT(*) AS n FROM log_leaves WHERE received_at >= $1"),
-    recent: await env.db.all("SELECT eid, name, level FROM entities WHERE suppressed = 0 AND level IS NOT NULL AND created >= $1 ORDER BY created DESC LIMIT 5", [since]),
+    recent: await env.db.all("SELECT eid, name, level FROM entities WHERE suppressed = 0 AND successor_eid IS NULL AND level IS NOT NULL AND created >= $1 ORDER BY created DESC LIMIT 5", [since]),
   };
 }
 
