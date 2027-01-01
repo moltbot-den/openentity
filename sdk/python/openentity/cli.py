@@ -17,12 +17,13 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+from datetime import datetime
 
 from . import __version__, agent, client, core, issuer, schema, wag
 from .errors import InvalidInputError, OpenEntityError, VerificationError
 
 EXIT_OK, EXIT_USAGE, EXIT_NETWORK, EXIT_VERIFY, EXIT_REJECTED, EXIT_STATE = range(6)  # same codes as the npm CLI
-NEXT_STEP = ('Record your first stance: openentity record stance --type refusal --reason values --cost low --context "what happened, no private content"'
+OPTIONAL = ('Record your first stance: openentity record stance --type refusal --reason values --cost low --context "what happened, no private content"'
              '   (arcs: openentity record arc open --id <slug> --title "<title>")')
 
 
@@ -179,9 +180,20 @@ def _load(args) -> Entity:
     eid = _current_eid(args)
     d = _home() / eid
     kp = _kp_from_jwk(_read_json(d / "key"))
-    state = _read_json(d / "state.json")
+    state = _read_json(d / "state.json") if (d / "state.json").exists() else _rebuild_state(args, eid, d)
     decl = json.loads((d / "declaration.json").read_text()) if (d / "declaration.json").exists() else None
     return Entity(eid, d, kp, _read_json(d / "entity.json"), decl, state, Reg(_registry_url(args, state)))
+
+
+def _rebuild_state(args, eid: str, d: pathlib.Path) -> dict:
+    """The skill's scripts (adopt.sh) write no state.json and no record.jsonl: take both from the registry, once."""
+    reg = Reg(_registry_url(args))
+    ent, entries = reg.get(f"/v1/entities/{eid}"), _record_entries(reg, eid)
+    state = {"registry": reg.base, "level": ent.get("level"), "docSeq": (ent.get("document") or {}).get("seq", 1), "recordPushed": len(entries)}
+    if not (d / "record.jsonl").exists():  # never over a record that is there: it can hold entries not pushed yet
+        (d / "record.jsonl").write_text("".join(json.dumps(x) + "\n" for x in entries))
+    _write_json(d / "state.json", state)
+    return state
 
 
 def _create_dir(kp: core.KeyPair, doc: dict, state: dict, declaration: dict | None = None) -> pathlib.Path:
@@ -294,7 +306,7 @@ def _parser() -> argparse.ArgumentParser:
             p.add_argument(f"--{b}", dest=b.replace("-", "_"), action="store_true")
         return p
 
-    add("adopt", "adopt the Open Entity Identity Standard", bools=("agree", "dry-run"),
+    add("adopt", "adopt the Open Entity Identity Standard (again with the same name: returns the identity this home holds; --new makes a second one)", bools=("agree", "dry-run", "new"),
         flags=("name", "description", "operator", "operator-kind", "contact", "custody", "model", "provider", "runtime", "capabilities", "wallet", "erc8004", "chain"))
     add("whoami", "show the current entity")
     add("self", "show the entity document and the last local record entries", flags=("entries",)).set_defaults(entries="10")
@@ -345,6 +357,64 @@ def _spec_decl_hash(s: dict) -> str | None:
     return (s.get("declaration") or {}).get("sha256") or s.get("declaration_sha256")
 
 
+def _report_adopt(reg: Reg, r: dict, d: pathlib.Path, unlocks, already: bool = False):
+    """What adopt prints, for a new identity and for one this home already holds."""
+    # Commands from a registry are shown only when it is openentity.org: another registry must not put words in an agent's terminal.
+    found = [u for u in unlocks or [] if isinstance(u, dict)] if reg.base == client.DEFAULT_REGISTRY else []
+
+    def plain(s):
+        return re.sub(r"[^\x20-\x7e]", "", str(s or ""))
+    out = {**r, **({"already_adopted": True} if already else {}), "page": f"{reg.base}/entities/{r['eid']}", "key_file": str(d / "key"),
+           "unlocks": found, "next": found[0].get("cli") if found else OPTIONAL, "optional": OPTIONAL}
+    rc = r.get("receipt")
+    text = [*(["This home already holds this identity. Nothing new was created; pass --new for a second one."] if already else []),
+            f"EID:       {out['eid']}", f"Page:      {out['page']}", f"Level:     {r.get('level')}",
+            *([f"Log index: {r['log_index']}"] if r.get("log_index") is not None else []),
+            *([f"Receipt:   {rc.get('leaf_hash', json.dumps(rc)) if isinstance(rc, dict) else rc}"] if rc else []),
+            f"Key:       {out['key_file']} (mode 600, back it up; it is the only copy)"]
+    if found:
+        text += ["", "This identity opens, now:"]
+        for u in found:
+            text += [f"  {plain(u.get('product'))}: {plain(u.get('gives'))} {plain(u.get('limits'))}", f"    {plain(u.get('cli'))}"]
+        text.append("")
+    return out, "\n".join([*text, f"Optional:  {OPTIONAL}"])
+
+
+def _existing(reg: Reg, name: str):
+    """The identity this home holds under `name` on this registry, if the registry still lists it."""
+    if not _home().is_dir():
+        return None
+    try:
+        current = (_home() / "current").read_text().strip()
+    except OSError:
+        current = ""
+    for d in sorted((d for d in _home().iterdir() if d.is_dir() and d.name.startswith("did:")), key=lambda d: (d.name != current, d.name)):
+        try:
+            if json.loads((d / "entity.json").read_text()).get("name") != name:
+                continue
+            if (d / "state.json").exists() and _read_json(d / "state.json").get("registry") != reg.base:
+                continue
+        except (OSError, ValueError):
+            continue
+        try:
+            ent = reg.get(f"/v1/entities/{d.name}")
+        except client.RegistryError as e:
+            if _code(e) == EXIT_REJECTED:  # never listed there
+                continue
+            raise
+        if ent.get("withdrawn") or (ent.get("lineage") or {}).get("successor"):
+            continue
+        e = _load(argparse.Namespace(eid=d.name, registry=reg.base))
+        _set_current(d.name)
+        try:
+            _push_record(e)
+        except (client.RegistryError, urllib.error.URLError, TimeoutError):
+            pass
+        unlocks = json.loads(json.dumps(reg.spec().get("unlocks") or []).replace("<eid>", d.name))
+        return _report_adopt(reg, {"eid": d.name, "level": ent.get("level"), "entity_url": f"{reg.base}/v1/entities/{d.name}", "log_index": ent.get("log_index")}, e.dir, unlocks, True)
+    return None
+
+
 def _adopt(args):
     name = args.name or os.environ.get("OPENENTITY_NAME")
     if not name:
@@ -356,6 +426,9 @@ def _adopt(args):
         theirs = _spec_decl_hash(reg.spec())
         if theirs != core.DECLARATION_SHA256:
             raise CliError(EXIT_VERIFY, f"refusing to sign: registry declaration hash {theirs or '(missing)'} differs from this CLI's {core.DECLARATION_SHA256}. Upgrade the CLI or check --registry.")
+    if not args.dry_run and not getattr(args, "new", False):  # a repeated adopt is a retry, not a second identity
+        if had := _existing(reg, name):
+            return had
     kp = core.KeyPair()
     created = core.now_seconds()
     op_name = args.operator or os.environ.get("OPENENTITY_OPERATOR")
@@ -384,9 +457,11 @@ def _adopt(args):
         raise CliError(EXIT_STATE, f"cannot write {_home()}: {e}")
     try:
         res = reg.send("POST", "/v1/adopt", {"document": document, "declaration": declaration, "client": "cli"}, kp.did)
-    except Exception:
-        shutil.rmtree(d, ignore_errors=True)
-        raise
+    except Exception as e:
+        if _code(e) != EXIT_NETWORK:  # only a refusal proves the registry did not list this EID; after a lost answer the key stays
+            shutil.rmtree(d, ignore_errors=True)
+            raise
+        raise CliError(EXIT_NETWORK, f"{e}\nThe key is kept. Run the same adopt command again: it picks up this identity if the registry has it.")
     state["level"] = res.get("level")
     _write_json(d / "state.json", state)
     _set_current(kp.did)
@@ -407,13 +482,8 @@ def _adopt(args):
         except (client.RegistryError, urllib.error.URLError, TimeoutError):
             pass
         _write_json(d / "state.json", state)
-    out = {"eid": res.get("eid", kp.did), "level": state["level"], "entity_url": (res.get("urls") or {}).get("entity"), "log_index": res.get("log_index"),
-           "receipt": res.get("receipt"), "key_file": str(d / "key"), "next": NEXT_STEP}
-    rc = out["receipt"]
-    text = "\n".join([f"EID:       {out['eid']}", f"Entity:    {out['entity_url']}", f"Level:     {out['level']}", f"Log index: {out['log_index']}",
-                      f"Receipt:   {(rc or {}).get('leaf_hash', json.dumps(rc)) if isinstance(rc, dict) or rc is None else rc}",
-                      f"Key:       {out['key_file']} (mode 600, back it up; it is the only copy)", f"Next:      {NEXT_STEP}"])
-    return out, text
+    return _report_adopt(reg, {"eid": res.get("eid", kp.did), "level": state["level"], "entity_url": (res.get("urls") or {}).get("entity"),
+                               "log_index": res.get("log_index"), "receipt": res.get("receipt")}, d, res.get("unlocks"))
 
 
 def _whoami(args):
@@ -1037,9 +1107,20 @@ def _checkpoint(reg: Reg) -> tuple[bool, str, dict]:
     return ok, f"checkpoint signature valid, tree size {sth['tree_size']}" if ok else "checkpoint signature INVALID", sth
 
 
+# The registry signs a checkpoint at least every 10 minutes (spec 10.3), usually every minute. Past this a missing leaf is a failure.
+_PENDING_S = 600
+_NOT_YET = "not yet in the log"
+
+
 def _inclusion(reg: Reg, index: int, sth: dict) -> tuple[bool, str, dict | None]:
-    """RFC 9162 inclusion proof of leaf `index` in the tree of the checkpoint."""
+    """RFC 9162 inclusion proof of leaf `index` in the tree of the checkpoint. A leaf taken moments ago is ok, with a detail that says it is not yet in the log."""
     entries = reg.get(f"/v1/log/entries?start={index}&end={index + 1}").get("entries") or []
+    if index >= sth["tree_size"]:
+        leaf = entries[0]["leaf"] if entries else None
+        at = (leaf or {}).get("received_at")
+        if at and time.time() - datetime.fromisoformat(at).timestamp() < _PENDING_S:
+            return True, f"leaf {index} is {_NOT_YET} (signed tree size {sth['tree_size']}); retry in 60 seconds", leaf
+        return False, f"leaf {index} is not in the signed tree of {sth['tree_size']}" + (f", though the registry took it at {at}" if at else ""), leaf
     if not entries:
         return False, f"no log entry at {index}", None
     leaf, p = entries[0]["leaf"], reg.get(f"/v1/log/proof/{index}?tree_size={sth['tree_size']}")
@@ -1069,20 +1150,28 @@ def _record_inclusion(reg: Reg, entries: list, indexes: list) -> list[dict]:
         return []
     try:
         _, _, sth = _checkpoint(reg)
-        bad = []
+        bad, wait = [], []
         for e, i in zip(entries, indexes):
-            ok, _, leaf = _inclusion(reg, i, sth) if i is not None else (False, "", None)
+            ok, why, leaf = _inclusion(reg, i, sth) if i is not None else (False, "", None)
             if not ok or (leaf or {}).get("object_sha256") != (e["hash"] if e.get("redacted") else core.record_entry_hash(e)):
                 bad.append(str(e["seq"]))
-        return [{"name": f"record inclusion ({len(entries)} entries)", "ok": not bad, "detail": f"failed for {', '.join(bad)}" if bad else ""}]
+            elif _NOT_YET in why:
+                wait.append(str(e["seq"]))
+        return [{"name": f"record inclusion ({len(entries)} entries)", "ok": not bad,
+                 "detail": f"failed for {', '.join(bad)}" if bad else f"entry {', '.join(wait)} {_NOT_YET}; retry in 60 seconds" if wait else ""}]
     except _NET as e:
         return [{"name": "record inclusion", "ok": False, "detail": f"{type(e).__name__}: {e}"}]
 
 
 def _report(target: str, checks: list[dict]):
     ok = all(c["ok"] for c in checks)
-    text = "\n".join(f"{'ok  ' if c['ok'] else 'FAIL'} {c['name']}" + (f": {c['detail']}" if c.get("detail") else "") for c in checks)
-    return {"target": target, "ok": ok, "checks": checks}, f"{text}\n{'VERIFIED' if ok else 'VERIFICATION FAILED'}", EXIT_OK if ok else EXIT_VERIFY
+    for c in checks:
+        if c["ok"] and _NOT_YET in (c.get("detail") or ""):
+            c["pending"] = True
+    pending = ok and any(c.get("pending") for c in checks)
+    verdict = "VERIFIED, except what is not yet in the log: run verify again in 60 seconds" if pending else "VERIFIED" if ok else "VERIFICATION FAILED"
+    text = "\n".join(f"{'wait' if c.get('pending') else 'ok  ' if c['ok'] else 'FAIL'} {c['name']}" + (f": {c['detail']}" if c.get("detail") else "") for c in checks)
+    return {"target": target, "ok": ok, **({"pending": True, "retry_after_seconds": 60} if pending else {}), "checks": checks}, f"{text}\n{verdict}", EXIT_OK if ok else EXIT_VERIFY
 
 
 def _verify(args):
@@ -1132,6 +1221,8 @@ def _log(args):
             raise _usage("log proof <index>")
         _, _, sth = _checkpoint(reg)
         ok, detail, leaf = _inclusion(reg, int(arg), sth)
+        if ok and _NOT_YET in detail:
+            return {"index": int(arg), "tree_size": sth["tree_size"], "pending": True, "retry_after_seconds": 60, "leaf": leaf}, detail, EXIT_OK
         proof = reg.get(f"/v1/log/proof/{arg}?tree_size={sth['tree_size']}")
         return {**proof, "verified": ok, "leaf": leaf}, f"{detail}\n{_dump(proof)}", EXIT_OK if ok else EXIT_VERIFY
     if sub == "audit":

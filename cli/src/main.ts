@@ -17,7 +17,7 @@ import pkg from "../package.json";
 const str = { type: "string" } as const;
 const bool = { type: "boolean" } as const;
 const OPTIONS = {
-  json: bool, help: bool, version: bool, "dry-run": bool, "extension-only": bool, agree: bool, write: bool, conflict: bool, "no-push": bool, "with-key": bool, force: bool, "no-attestations": bool, writes: bool, "i-understand-this-creates-entities": bool, openclaw: bool, wait: bool,
+  json: bool, help: bool, version: bool, "dry-run": bool, "extension-only": bool, agree: bool, new: bool, write: bool, conflict: bool, "no-push": bool, "with-key": bool, force: bool, "no-attestations": bool, writes: bool, "i-understand-this-creates-entities": bool, openclaw: bool, wait: bool,
   registry: str, url: str, eid: str, name: str, description: str, operator: str, "operator-kind": str, contact: str, custody: str, model: str, provider: str, runtime: str,
   erc8004: str, wallet: str, chain: str, signature: str, entries: str, format: str, dir: str,
   type: str, reason: str, cost: str, context: str, "will-not-ref": str, topic: str, from: str, to: str, evidence: str, id: str, title: str, outcome: str,
@@ -36,7 +36,8 @@ const HELP = `openentity ${pkg.version}: adopt and keep an Open Entity identity 
 
 Usage: openentity <command> [options]   (also: oe)
 
-  adopt --name <n> --agree [--description --operator --custody --capabilities a,b --registry --wallet --erc8004 --dry-run]
+  adopt --name <n> --agree [--description --operator --custody --capabilities a,b --registry --wallet --erc8004 --dry-run --new]
+                            (run again with the same name, it returns the identity this home holds; --new makes a second one)
   whoami | self [--entries n] | stats
   card [--url <agent endpoint>] [--extension-only] [--eid <eid>]   (A2A Agent Card as JSON, or only its Open Entity extension)
   anchor [--format text|openclaw|claude|agents] [--write]

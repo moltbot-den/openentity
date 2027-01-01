@@ -18,6 +18,8 @@ import { CliError, EXIT, usage } from "./errors";
 import { fetchJson, Registry, type Obj } from "./http";
 import { regUrl, type Ctx, type Result } from "./store";
 
+/** The registry signs a checkpoint at least every 10 minutes (spec 10.3), usually every minute. Past this a missing leaf is a failure. */
+const PENDING_MS = 10 * 60_000;
 const unhex = (h: string) => new Uint8Array(Buffer.from(h, "hex"));
 const hex = (b: Uint8Array) => Buffer.from(b).toString("hex");
 const pretty = (o: unknown) => JSON.stringify(o, null, 2);
@@ -41,7 +43,13 @@ export async function checkpointCheck(reg: Registry): Promise<{ ok: boolean; det
   return { ok, detail: ok ? `checkpoint signature valid, tree size ${sth.tree_size}` : "checkpoint signature INVALID", sth };
 }
 
-export async function inclusionCheck(reg: Registry, index: number, sth: Obj): Promise<{ ok: boolean; detail: string; leaf?: Obj }> {
+export async function inclusionCheck(reg: Registry, index: number, sth: Obj): Promise<{ ok: boolean; detail: string; leaf?: Obj; pending?: boolean }> {
+  if (index >= sth.tree_size) {
+    const leaf: Obj | undefined = (await reg.get(`/v1/log/entries?start=${index}&end=${index + 1}`)).entries?.[0]?.leaf;
+    const age = Date.now() - Date.parse(leaf?.received_at ?? "");
+    if (leaf && age < PENDING_MS) return { ok: true, pending: true, leaf, detail: `leaf ${index} is not yet in the log (signed tree size ${sth.tree_size}); retry in 60 seconds` };
+    return { ok: false, leaf, detail: `leaf ${index} is not in the signed tree of ${sth.tree_size}${leaf ? `, though the registry took it at ${leaf.received_at}` : ""}` };
+  }
   const [{ entries }, p] = await Promise.all([reg.get(`/v1/log/entries?start=${index}&end=${index + 1}`), reg.get(`/v1/log/proof/${index}?tree_size=${sth.tree_size}`)]);
   const leaf = entries?.[0]?.leaf;
   if (!leaf) return { ok: false, detail: `no log entry at ${index}` };
@@ -70,6 +78,7 @@ export async function logCmd({ args, v }: Ctx): Promise<Result> {
     if (!Number.isInteger(i) || i < 0) throw usage("log proof <index>");
     const { sth } = await checkpointCheck(reg);
     const r = await inclusionCheck(reg, i, sth);
+    if (r.pending) return { json: { index: i, tree_size: sth.tree_size, pending: true, retry_after_seconds: 60, leaf: r.leaf }, text: r.detail };
     const proof = await reg.get(`/v1/log/proof/${i}?tree_size=${sth.tree_size}`);
     return { json: { ...proof, verified: r.ok, leaf: r.leaf }, text: `${r.detail}\n${pretty(proof)}`, code: r.ok ? 0 : EXIT.VERIFY };
   }
@@ -106,6 +115,8 @@ export async function logCmd({ args, v }: Ctx): Promise<Result> {
 interface Check {
   name: string;
   ok: boolean;
+  /** Written moments ago and not yet under a signed checkpoint: neither proven nor wrong. */
+  pending?: boolean;
   detail?: string;
 }
 
@@ -185,15 +196,16 @@ export async function verifyCmd({ args, v }: Ctx): Promise<Result> {
         const c = await checkpointCheck(reg);
         checks.push({ name: "checkpoint", ok: c.ok, detail: c.detail });
         const inc = await inclusionCheck(reg, idx, c.sth);
-        checks.push({ name: "log inclusion", ok: inc.ok, detail: inc.detail });
+        checks.push({ name: "log inclusion", ok: inc.ok, detail: inc.detail, ...(inc.pending ? { pending: true } : {}) });
         // Every record entry's leaf must be in the same tree and cover the entry's hash (a placeholder keeps its hash).
-        const bad: string[] = [];
+        const bad: string[] = [], wait: string[] = [];
         for (const [k, e] of rec.entries.entries()) {
           const i = rec.log_indexes[k];
           const r = i == null ? null : await inclusionCheck(reg, i, c.sth);
           if (!r?.ok || r.leaf?.object_sha256 !== (e.redacted ? e.hash : await recordEntryHash(e))) bad.push(String(e.seq));
+          else if (r.pending) wait.push(String(e.seq));
         }
-        if (rec.entries.length) checks.push({ name: `record inclusion (${rec.entries.length} entries)`, ok: !bad.length, detail: bad.length ? `failed for ${bad.join(", ")}` : undefined });
+        if (rec.entries.length) checks.push({ name: `record inclusion (${rec.entries.length} entries)`, ok: !bad.length, detail: bad.length ? `failed for ${bad.join(", ")}` : wait.length ? `entry ${wait.join(", ")} not yet in the log; retry in 60 seconds` : undefined, ...(wait.length && !bad.length ? { pending: true } : {}) });
       } catch (e: any) {
         checks.push({ name: "log inclusion", ok: false, detail: e.message });
       }
@@ -211,9 +223,10 @@ export async function verifyCmd({ args, v }: Ctx): Promise<Result> {
     checks = await verifyOne(obj);
   }
   const ok = checks.every((c) => c.ok);
+  const pending = ok && checks.some((c) => c.pending);
   return {
-    json: { target, ok, checks },
-    text: checks.map((c) => `${c.ok ? "ok  " : "FAIL"} ${c.name}${c.detail ? `: ${c.detail}` : ""}`).join("\n") + `\n${ok ? "VERIFIED" : "VERIFICATION FAILED"}`,
+    json: { target, ok, ...(pending ? { pending, retry_after_seconds: 60 } : {}), checks },
+    text: checks.map((c) => `${c.ok ? (c.pending ? "wait" : "ok  ") : "FAIL"} ${c.name}${c.detail ? `: ${c.detail}` : ""}`).join("\n") + `\n${pending ? "VERIFIED, except what is not yet in the log: run verify again in 60 seconds" : ok ? "VERIFIED" : "VERIFICATION FAILED"}`,
     code: ok ? 0 : EXIT.VERIFY,
   };
 }

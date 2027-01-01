@@ -79,6 +79,42 @@ describe("adopt", () => {
     expect(fake.entities.get(eid)!.record.map((x) => x.kind)).toEqual(["declaration"]);
   });
 
+  it("a second adopt with the same name returns the identity this home holds; --new makes another", async () => {
+    const a = await adopted();
+    const r = await cli(...adoptArgs("--json"));
+    expect(r.code).toBe(0);
+    expect(JSON.parse(r.out)).toMatchObject({ eid: a.eid, already_adopted: true });
+    expect(fake.entities.size).toBe(1);
+    expect((await cli(...adoptArgs())).out).toMatch(/already holds this identity/);
+    expect(JSON.parse((await cli(...adoptArgs("--json", "--new"))).out).eid).not.toBe(a.eid);
+    expect(fake.entities.size).toBe(2);
+  });
+
+  it("keeps the key when the answer is lost, and the next adopt picks the identity up", async () => {
+    fake.opts.loseAdoptAnswer = true;
+    const lost = await cli(...adoptArgs());
+    fake.opts.loseAdoptAnswer = false;
+    expect(lost.code).toBe(2);
+    expect(lost.err).toMatch(/The key is kept/);
+    const [eid] = [...fake.entities.keys()];
+    const r = await cli(...adoptArgs("--json"));
+    expect(JSON.parse(r.out)).toMatchObject({ eid, already_adopted: true });
+    expect(fake.entities.size).toBe(1);
+  });
+
+  it("never prints commands a registry other than openentity.org sends", async () => {
+    const r = await cli(...adoptArgs("--json"));
+    expect(JSON.parse(r.out).unlocks).toEqual([]);
+  });
+
+  it("works with a home the skill's scripts made (no state.json, no record.jsonl)", async () => {
+    const { eid } = await adopted();
+    for (const f of ["state.json", "record.jsonl"]) await rm(join(home, eid, f));
+    const r = await cli("record", "stance", "--type", "refusal", "--reason", "values", "--cost", "low", "--context", "probe", "--registry", fake.url);
+    expect(r.code).toBe(0);
+    expect(fake.entities.get(eid)!.record.map((e) => e.seq)).toEqual([1, 2]);
+  });
+
   it("asks nothing: --name/--agree or env only, and reads OPENENTITY_NAME", async () => {
     process.env.OPENENTITY_NAME = "FromEnv";
     const r = await cli("adopt", "--agree", "--registry", fake.url, "--json");
@@ -460,7 +496,7 @@ describe("capabilities and find", () => {
     const r = await cli(...adoptArgs("--capabilities", "code-review,defi:smart-contracts", "--json"));
     expect(r.code).toBe(0);
     expect(fake.entities.get(JSON.parse(r.out).eid)!.document.capabilities).toEqual(["code-review", "defi:smart-contracts"]);
-    expect((await cli(...adoptArgs("--capabilities", "Bad Slug"))).code).toBe(3);
+    expect((await cli(...adoptArgs("--new", "--capabilities", "Bad Slug"))).code).toBe(3);
   });
   it("find queries the directory with its filters", async () => {
     await cli(...adoptArgs("--capabilities", "code-review"));

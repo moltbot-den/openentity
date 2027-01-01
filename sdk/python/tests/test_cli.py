@@ -12,6 +12,20 @@ COMMANDS = ["adopt", "whoami", "self", "stats", "anchor", "document", "record", 
             "dispute", "find", "log", "export", "import", "rotate", "migrate", "recover", "withdraw", "pair", "owner", "wag"]
 
 
+def test_adopt_again_returns_the_same_identity(real_registry, monkeypatch, tmp_path, capsys):
+    monkeypatch.setenv("OPENENTITY_HOME", str(tmp_path))
+    monkeypatch.delenv("OPENENTITY_REGISTRY", raising=False)
+    monkeypatch.delenv("OPENENTITY_EID", raising=False)
+    args = ["adopt", "--name", "Py Retry", "--agree", "--registry", real_registry]
+    _, a = j(capsys, *args)
+    (tmp_path / a["eid"] / "state.json").unlink()  # the layout the skill's scripts leave
+    code, b = j(capsys, *args)
+    assert code == 0 and b["eid"] == a["eid"] and b["already_adopted"] is True and b["unlocks"] == []
+    assert json.loads((tmp_path / a["eid"] / "state.json").read_text())["recordPushed"] == 1
+    _, c = j(capsys, *args, "--new")
+    assert c["eid"] != a["eid"]
+
+
 @pytest.mark.parametrize("name", COMMANDS)
 def test_every_npm_command_exists(name):
     assert name in cli.COMMANDS

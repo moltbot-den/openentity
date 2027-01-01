@@ -12,6 +12,7 @@ export function registerCommerceTools(server: McpServer, call: Call) {
   server.registerTool(
     "openentity_commerce_check",
     {
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
       description:
         "Verify an agent purchase before you accept it (Agent Commerce Check): returns allow, step_up or deny with reasons and an evidence_id kept 400 days. Send the agent's signed HTTP request (method, url, headers; add body or body_b64 when the request was signed over it), the cart/1, the merchant policy, and the mandate (or an OE-Mandate header). Free, no key.",
       inputSchema: {
@@ -27,6 +28,7 @@ export function registerCommerceTools(server: McpServer, call: Call) {
   server.registerTool(
     "openentity_mandate_verify",
     {
+      annotations: { readOnlyHint: true, openWorldHint: true },
       description: "Verify a mandate/1 against its owner's key log and status URL: who issued it, for which agent, the limits and scope, and whether it is still active. Pass agent_did to also check the agent presenting it.",
       inputSchema: { mandate: obj, agent_did: z.string().max(200).optional() },
     },
@@ -35,6 +37,7 @@ export function registerCommerceTools(server: McpServer, call: Call) {
   server.registerTool(
     "openentity_mandate_covers",
     {
+      annotations: { readOnlyHint: true, openWorldHint: false },
       description: "Verify whether a mandate/1 covers a cart/1 (scope, currency, rail, per-purchase and period limits) and whether the purchase needs the owner's approval first. Offline: it does not check the mandate's signature; use openentity_mandate_verify for that.",
       inputSchema: { mandate: obj, cart: obj, period_spent: z.number().int().min(0).optional(), total_spent: z.number().int().min(0).optional() },
     },

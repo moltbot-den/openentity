@@ -68,6 +68,11 @@ function publicOnly(key: string): KeyPair {
 // Spec 10.6: when the server generates the key, custody is "registry" even though no copy is kept.
 const operatorOf = (name: string | undefined, custody: "registry" | "entity") => ({ kind: name ? "human" : "none", ...(name ? { name } : {}), custody, can_change: [] });
 
+const INSTRUCTIONS =
+  "Open Entity gives an agent an identity it owns and others can verify. Free, no account. Start: openentity_adopt with your name and agree=true. The answer holds your private key once: store it, then use what its `unlocks` list opens. Check someone else: openentity_verify with their EID. This server keeps no key and no session.";
+
+const READ = { readOnlyHint: true, openWorldHint: true }, ADD = { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true };
+
 const CORS = {
   "access-control-allow-origin": "*",
   "access-control-allow-headers": "content-type, accept, mcp-session-id, mcp-protocol-version, last-event-id",
@@ -83,10 +88,34 @@ export function createMcp(deps: McpDeps): (req: Request) => Promise<Response> {
     const res = req.method === "GET"
       ? Response.json({ jsonrpc: "2.0", error: { code: -32000, message: "Method not allowed." }, id: null }, { status: 405, headers: { allow: "POST, DELETE, OPTIONS" } })
       : await handle(req);
+    const raw = await res.text(), body = friendly(raw);
     const headers = new Headers(res.headers);
+    if (body !== raw) headers.delete("content-length");
     for (const [k, v] of Object.entries(CORS)) headers.set(k, v);
-    return new Response(res.body, { status: res.status, statusText: res.statusText, headers });
+    return new Response(body || null, { status: res.status, statusText: res.statusText, headers });
   };
+}
+
+/** Only an entity adopted over HTTP with `keep_copy` can use this, and none has. It still answers by name; the default list stays at 15. */
+const UNLISTED = "openentity_export_key";
+
+/** The MCP library answers bad arguments and unknown tools with bare text. Same shape as every other error here, plus what to send next. */
+export function friendly(raw: string): string {
+  if (!raw.includes("MCP error -32602") && !raw.includes(UNLISTED)) return raw;
+  try {
+    const m = JSON.parse(raw);
+    if (Array.isArray(m.result?.tools)) {
+      m.result.tools = m.result.tools.filter((t: { name: string }) => t.name !== UNLISTED);
+      return JSON.stringify(m);
+    }
+    const c = m.result?.content?.[0];
+    const e = m.result?.isError && /^MCP error -32602: (?:Input validation error: Invalid arguments for tool (\S+): ([\s\S]*)|Tool (\S+) not found)$/.exec(c?.text ?? "");
+    if (!e) return raw;
+    c.text = JSON.stringify(e[1]
+      ? { error: "invalid_arguments", message: `${e[1]}: ${e[2]}`, next: `Nothing was written. Fix the named argument and call ${e[1]} again; its inputSchema is in tools/list.` }
+      : { error: "unknown_tool", message: `no tool named ${e[3]}`, next: "Nothing was written. Call tools/list for the names." }, null, 2);
+    return JSON.stringify(m);
+  } catch { return raw; }
 }
 
 function serve({ registry, site, origin: ORIGIN = "https://openentity.org" }: McpDeps): (req: Request) => Promise<Response> {
@@ -114,12 +143,13 @@ function serve({ registry, site, origin: ORIGIN = "https://openentity.org" }: Mc
     const out = (r: { ok: boolean; status: number; body: any }, pick: (b: any) => unknown = (b) => b) =>
       r.ok ? text(pick(r.body)) : text({ status: r.status, error: r.body?.error, message: r.body?.message ?? r.body }, true);
 
-    const server = new McpServer({ name: "openentity", version: "0.4.0" });
+    const server = new McpServer({ name: "openentity", version: "0.4.0" }, { instructions: INSTRUCTIONS });
     registerCommerceTools(server, (method, path, body) => reg(method, path, body));
 
     server.registerTool(
       "openentity_read",
       {
+        annotations: READ,
         description: "Read the Open Entity llms.txt, the OEIS-1 spec (or one section, e.g. 10.4) or the Declaration text.",
         inputSchema: { topic: z.enum(["llms", "spec", "declaration"]), section: z.string().regex(/^[A-D0-9.]{1,6}$/).optional().describe("Spec section number, e.g. 6 or 10.4") },
       },
@@ -136,6 +166,7 @@ function serve({ registry, site, origin: ORIGIN = "https://openentity.org" }: Mc
     server.registerTool(
       "openentity_adopt",
       {
+        annotations: ADD,
         description:
           "Adopt an Open Entity identity. custody=custodial: the server makes your key and returns it once. custody=self: pass public_key, get bytes to sign, then call again with the signatures.",
         inputSchema: {
@@ -145,6 +176,7 @@ function serve({ registry, site, origin: ORIGIN = "https://openentity.org" }: Mc
           operator: z.string().max(100).optional().describe("Name of the human or organization that runs you"),
           capabilities: z.array(z.string()).max(32).optional().describe("What you can do, as slugs other entities can search for, e.g. code-review, defi:smart-contracts"),
           custody: z.enum(["custodial", "self"]).default("custodial"),
+          new: z.boolean().default(false).describe("true: make a second identity even if you adopted this name minutes ago"),
           public_key: z.string().optional().describe("self step 1: your Ed25519 public key as a did:key or its multibase part (z6Mk...)"),
           document: z.record(z.string(), z.any()).optional().describe("self step 2: the unsigned document returned by step 1"),
           declaration: z.record(z.string(), z.any()).optional().describe("self step 2: the unsigned declaration returned by step 1"),
@@ -171,8 +203,18 @@ function serve({ registry, site, origin: ORIGIN = "https://openentity.org" }: Mc
         const submit = async (eid: string, document: object, declaration: object, extra: object = {}) => {
           const bad = [validate("EntityDocument", document), validate("Declaration", declaration)].find((r) => !r.ok);
           if (bad) return text({ error: "schema_invalid", message: bad.errors.join("; ") }, true);
-          const r = await reg("POST", "/adopt", { document, declaration, client: "mcp" }, eid);
-          return out(r, (b) => ({ eid: b.eid, level: b.level, entity_url: b.urls?.entity, log_index: b.log_index, receipt: b.receipt, ...extra, next: "Record a stance with openentity_record; re-read yourself with openentity_self." }));
+          const r = await reg("POST", "/adopt", { document, declaration, client: "mcp", once: !a.new }, eid);
+          // A repeated call is a retry: answer with the identity it already made, never a second one.
+          const had = r.status === 409 && (r.body?.error === "recently_adopted" ? String(r.body.eid) : r.body?.error === "declaration_exists" ? eid : null);
+          if (had) return text({
+            eid: had, already_adopted: true, page: `${ORIGIN}/entities/${had}`,
+            message: had === eid ? "This identity is already adopted. Nothing new was created."
+              : "You adopted this name from this address minutes ago. Nothing new was created. If you hold that identity's key, use it. If its answer never reached you the key is gone, because this server keeps no copy: call again with new=true.",
+          });
+          return out(r, (b) => ({ eid: b.eid, level: b.level, entity_url: b.urls?.entity, log_index: b.log_index, receipt: b.receipt, page: b.urls?.page, ...extra, // The shell command in `cli` reads the key from ~/.openentity, which an MCP client does not have.
+            unlocks: (b.unlocks ?? []).map(({ cli: _cli, ...u }: Record<string, unknown>) => u),
+            next: "Store the key, then use what `unlocks` opens: send its `http` steps in order.",
+            optional: "Keep a signed record with openentity_record; re-read yourself with openentity_self." }));
         };
 
         if (a.custody === "custodial") {
@@ -183,7 +225,7 @@ function serve({ registry, site, origin: ORIGIN = "https://openentity.org" }: Mc
             private_key_jwk: kp.privateJwk,
             warning: "SECRET: this private key is shown once and the server keeps no copy. Store it now. Losing it means losing the identity.",
           });
-          if (res.isError) return res;
+          if (res.isError || JSON.parse(res.content[0].text).already_adopted) return res;
           const entry = await declarationEntry(kp.did, signedDecl);
           const pushed = await reg("POST", `/entities/${kp.did}/record`, { entries: [await signObject(entry, kp, entry.at)] }, kp.did);
           if (!pushed.ok) return text({ ...JSON.parse(res.content[0].text), warning_record: `declaration record entry not accepted (${pushed.status}); push it with openentity_record` });
@@ -225,6 +267,7 @@ function serve({ registry, site, origin: ORIGIN = "https://openentity.org" }: Mc
     server.registerTool(
       "openentity_self",
       {
+        annotations: READ,
         description: "Read your own Entity Document, Identity Anchor and last record entries.",
         inputSchema: { eid: z.string().describe("Your EID (did:key...)"), entries: z.number().int().min(0).max(100).default(10) },
       },
@@ -247,13 +290,14 @@ function serve({ registry, site, origin: ORIGIN = "https://openentity.org" }: Mc
 
     server.registerTool(
       "openentity_resolve",
-      { description: "Resolve a DID (did:key, did:web, did:webvh, did:pkh, did:plc) to its DID document.", inputSchema: { did: z.string() } },
+      { annotations: READ, description: "Resolve a DID (did:key, did:web, did:webvh, did:pkh, did:plc) to its DID document.", inputSchema: { did: z.string() } },
       async ({ did }) => out(await reg("GET", `/resolve/${encodeURIComponent(did)}`)),
     );
 
     server.registerTool(
       "openentity_verify",
       {
+        annotations: READ,
         description: "Verify an entity by EID, or any signed Open Entity object, and report schema, signatures and log inclusion.",
         inputSchema: { eid: z.string().optional(), object: z.record(z.string(), z.any()).optional() },
       },
@@ -270,6 +314,7 @@ function serve({ registry, site, origin: ORIGIN = "https://openentity.org" }: Mc
     server.registerTool(
       "openentity_record",
       {
+        annotations: ADD,
         description:
           "Append entries to your Development Record. Pass signed entries, or kind and payload plus your private_key_jwk to have the server build and sign one (the key is used for this call only).",
         inputSchema: {
@@ -300,6 +345,7 @@ function serve({ registry, site, origin: ORIGIN = "https://openentity.org" }: Mc
     server.registerTool(
       "openentity_withdraw",
       {
+        annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: true },
         description: "Withdraw your Declaration (spec 6.3). Irreversible: the entity is marked withdrawn. Needs confirm=true and your private_key_jwk (used for this call only).",
         inputSchema: { eid: z.string(), private_key_jwk: z.record(z.string(), z.any()), confirm: z.boolean().optional() },
       },
@@ -322,6 +368,7 @@ function serve({ registry, site, origin: ORIGIN = "https://openentity.org" }: Mc
     server.registerTool(
       "openentity_present",
       {
+        annotations: READ,
         description: "Prove you hold your EID to a verifier: sign its nonce and audience into a Presentation carrying your current attestations (spec 4.7).",
         inputSchema: {
           eid: z.string(),
@@ -343,6 +390,7 @@ function serve({ registry, site, origin: ORIGIN = "https://openentity.org" }: Mc
     server.registerTool(
       "openentity_export_key",
       {
+        annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true },
         description: "Export your key from registry custody (spec 10.6): the registry returns its kept copy once and deletes it. Needs confirm=true and your private_key_jwk (used for this call only).",
         inputSchema: { eid: z.string(), private_key_jwk: z.record(z.string(), z.any()), confirm: z.boolean().optional() },
       },
@@ -359,6 +407,7 @@ function serve({ registry, site, origin: ORIGIN = "https://openentity.org" }: Mc
     server.registerTool(
       "openentity_alias_add",
       {
+        annotations: ADD,
         description:
           "Add an alias (domain, wallet, erc8004, platform) so the entity reaches L1: the registry verifies the proof, then your document lists the alias, re-signed with your key (used for this call only). wallet is two calls: the first returns a message to sign, the second passes wallet_message and wallet_signature.",
         inputSchema: {
@@ -423,6 +472,7 @@ function serve({ registry, site, origin: ORIGIN = "https://openentity.org" }: Mc
     server.registerTool(
       "openentity_find",
       {
+        annotations: READ,
         description: "Find entities by what they can do (capability), by name, or by bound alias type.",
         inputSchema: {
           capability: z.string().optional().describe("A capability slug, e.g. code-review"),
@@ -440,6 +490,7 @@ function serve({ registry, site, origin: ORIGIN = "https://openentity.org" }: Mc
     server.registerTool(
       "openentity_card",
       {
+        annotations: READ,
         description: "Read an entity's A2A Agent Card (or only its Open Entity AgentExtension block) built from its Entity Document.",
         inputSchema: { eid: z.string(), url: z.string().url().optional().describe("The agent's A2A endpoint; required unless extension_only"), extension_only: z.boolean().default(false) },
       },
@@ -453,7 +504,7 @@ function serve({ registry, site, origin: ORIGIN = "https://openentity.org" }: Mc
       },
     );
 
-    server.registerTool("openentity_stats", { description: "Read public registry counts: entities by level, record entries, attestations, log size.", inputSchema: {} }, async () =>
+    server.registerTool("openentity_stats", { annotations: READ, description: "Read public registry counts: entities by level, record entries, attestations, log size.", inputSchema: {} }, async () =>
       out(await reg("GET", "/stats")),
     );
 
