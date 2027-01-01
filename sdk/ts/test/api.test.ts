@@ -65,7 +65,7 @@ describe("registry client", () => {
       const u = new URL(url);
       if (init?.method === "POST") posts.push(JSON.parse(init.body as string));
       // The head is on a later page than the first, as in a record of more than one page.
-      const page = { head: served.head, entries: u.searchParams.get("after") === "6" ? served.entries : [] };
+      const page = { ...served, ...("entries" in served ? { entries: u.searchParams.get("after") === "6" ? served.entries : [] } : {}) };
       return new Response(JSON.stringify(u.pathname === "/v1/spec" ? { stamp_bits: 4 } : u.pathname.endsWith("/record") && !init?.method ? page : { ok: true }));
     }) as typeof fetch;
     const go = () => oe.record(kp, [["stance", { a: 1 }], ["stance", { a: 2 }]], { registry: "https://r.example" });
@@ -78,11 +78,16 @@ describe("registry client", () => {
         expect(b.prev).toBe(await oe.sha256Hex(oe.canonicalize(a)));
       }
       posts = [];
-      const foreign = await entry(other, 7), fake = "ab".repeat(32);
+      const foreign = await entry(other, 7), fake = "ab".repeat(32), sign = (o: object) => oe.signObject({ spec: oe.SPEC, eid: kp.did, seq: 7, ...o } as any, kp);
+      // Objects this key did sign, which are not record entries: a document, one without a type, a redaction served as an entry and the reverse.
+      const doc = await sign({ name: "A" }), other7 = await sign({ type: "Dispute" }), noHash = await sign({ type: "Redaction" }), nullHash = await sign({ type: "Redaction", entry_sha256: null }), short = await sign({ type: "Redaction", entry_sha256: "ab" });
+      const red = (redaction: unknown, h: unknown) => ({ head: { seq: 7, hash: h }, entries: [{ seq: 7, redacted: true, hash: h, redaction }] });
       for (const bad of [{ head: { seq: 7, hash: fake }, entries: [last] }, { head: { seq: 7, hash }, entries: [] }, { head: { seq: 7, hash: await oe.recordEntryHash(foreign) }, entries: [foreign] },
-        { head: { seq: 7, hash: fake }, entries: [{ seq: 7, redacted: true, hash: fake }] }, { head: { seq: 7, hash: fake }, entries: [{ seq: 7, redacted: true, hash: fake, redaction }] }]) {
+        red(undefined, fake), red(redaction, fake), { head: { seq: 7, hash: await oe.recordEntryHash(doc) }, entries: [doc] }, { head: { seq: 7, hash: await oe.recordEntryHash(other7) }, entries: [other7] },
+        { head: { seq: 7, hash: await oe.recordEntryHash(redaction) }, entries: [redaction] }, red({ ...last }, hash), red(noHash, undefined), red(nullHash, null), red(short, "ab"), { head: { seq: 7 }, entries: [last] },
+        {}, { head: 7 }, { head: {} }, { head: { seq: "7", hash } }, { head: { seq: 7, hash }, entries: "x" }, { head: { seq: 7, hash }, entries: [null, 1] }, red("x", hash)] as any[]) {
         served = bad;
-        await expect(go()).rejects.toThrow(/nothing was signed/);
+        await expect(go(), JSON.stringify(bad)).rejects.toThrow(/nothing was signed/);
       }
       expect(posts).toEqual([]);
     } finally {

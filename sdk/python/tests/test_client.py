@@ -388,8 +388,16 @@ def test_a_record_head_the_registry_made_up_is_never_signed():
     assert core.own_record_head(lambda path: {"head": None, "entries": []}, eid) is None
     for e in (last, {"seq": 7, "redacted": True, "hash": h, "redaction": red}):
         assert core.own_record_head(serve(h, e), eid) == {"seq": 7, "hash": h}
-    for bad in (serve(fake, last), serve(h), serve(core.record_entry_hash(foreign), foreign), serve(fake, {"seq": 7, "redacted": True, "hash": fake}),
-                serve(fake, {"seq": 7, "redacted": True, "hash": fake, "redaction": red})):
+    sign = lambda **o: core.sign_object({"spec": core.SPEC, "eid": eid, "seq": 7, **o}, KP)
+    # Objects this key did sign, which are not record entries: a document, a dispute, a redaction served as an entry and the reverse.
+    doc, dispute = sign(name="A"), sign(type="Dispute")
+    redacted = lambda r, hash_: serve(hash_, {"seq": 7, "redacted": True, "hash": hash_, "redaction": r})
+    page = lambda answer: lambda path: answer
+    for bad in (serve(fake, last), serve(h), serve(core.record_entry_hash(foreign), foreign), redacted(None, fake), redacted(red, fake),
+                serve(core.record_entry_hash(doc), doc), serve(core.record_entry_hash(dispute), dispute), serve(core.record_entry_hash(red), red), redacted(last, h),
+                redacted(sign(type="Redaction"), None), redacted(sign(type="Redaction", entry_sha256=None), None), redacted(sign(type="Redaction", entry_sha256="ab"), "ab"),
+                page({"head": {"seq": 7}, "entries": [last]}), page({}), page([]), page(None), page({"head": 7}), page({"head": {}}), page({"head": {"seq": "7", "hash": h}}),
+                page({"head": {"seq": 7, "hash": h}, "entries": "x"}), page({"head": {"seq": 7, "hash": h}, "entries": [None, 1]}), redacted("x", h)):
         with pytest.raises(VerificationError, match="nothing was signed"):
             core.own_record_head(bad, eid)
 

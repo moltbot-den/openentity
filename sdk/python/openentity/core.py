@@ -383,21 +383,32 @@ def own_document(doc, eid: str, resolver=default_resolver) -> dict:
 def own_record_head(get, eid: str, resolver=default_resolver) -> dict | None:
     """The head {seq, hash} of the entity's own record as a registry reports it, None for an empty record, or VerificationError. The next
     entry's `seq` and `prev` are signed, so they come only from an entry (or the redaction of one) that this entity signed itself.
-    `get` fetches a path under `/v1`."""
+    `get` fetches a path under `/v1`. Limits: a registry can still serve an older entry this entity did sign, and one that answers with an
+    empty record is believed. The next entry then repeats a number, which the log shows."""
     path = f"/entities/{eid}/record?after="
-    first = get(path + "0")
+
+    def read(after: int) -> dict:
+        r = get(path + str(after))
+        return r if isinstance(r, dict) else {}
+    first = read(0)
     head = first.get("head")
-    if not head:
+    if head is None and "head" in first:
         return None
-    at = lambda r: next((e for e in r.get("entries") or [] if isinstance(e, dict) and e.get("seq") == head.get("seq")), None)
-    last = at(first) or at(get(path + str(int(head.get("seq") or 0) - 1))) or {}
-    signed = (last.get("redaction") if last.get("redacted") else last) or {}
-    ok, signer = verify_object(signed, resolver)
-    hash_ = signed.get("entry_sha256") if last.get("redacted") else canonical_hash(last).hex() if ok else None
+    seq = head.get("seq") if isinstance(head, dict) else None
+    last, ok, signer, signed, hash_ = {}, False, "", {}, None
+    if type(seq) is int:
+        at = lambda r: next((e for e in (r.get("entries") if isinstance(r.get("entries"), list) else []) if isinstance(e, dict) and e.get("seq") == seq), None)
+        last = at(first) or at(read(seq - 1)) or {}
+        redacted = bool(last.get("redacted"))
+        signed = last.get("redaction") if redacted else last
+        signed = signed if isinstance(signed, dict) else {}
+        ok, signer = verify_object(signed, resolver)
+        hash_ = signed.get("entry_sha256") if redacted else canonical_hash(last).hex() if ok else None
+        ok = ok and signed.get("type") == ("Redaction" if redacted else "RecordEntry")
     if not ok or normalize_eid(signer) != normalize_eid(eid) or normalize_eid(str(signed.get("eid"))) != normalize_eid(eid) \
-            or signed.get("seq") != head.get("seq") or hash_ != head.get("hash"):
+            or type(signed.get("seq")) is not int or signed["seq"] != seq or not isinstance(hash_, str) or not re.fullmatch(r"[0-9a-f]{64}", hash_) or hash_ != head.get("hash"):
         raise VerificationError(f"the registry's last record entry is not signed by {eid}, so nothing was signed")
-    return {"seq": head["seq"], "hash": hash_}
+    return {"seq": seq, "hash": hash_}
 
 
 # ---- presentations (spec 4.7) ----

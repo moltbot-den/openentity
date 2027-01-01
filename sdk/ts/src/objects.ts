@@ -207,16 +207,19 @@ export async function ownDocument<T = any>(doc: unknown, eid: string, resolver?:
 /**
  * The head of the entity's own record as a registry reports it, or null for an empty record, or a throw. The next entry's `seq` and `prev`
  * are signed, so they come only from an entry (or the redaction of one) that this entity signed itself. `get` fetches a path under `/v1`.
+ * Limits: a registry can still serve an older entry this entity did sign, and one that answers with an empty record is believed. The next
+ * entry then repeats a number, which the log shows.
  */
 export async function ownRecordHead(get: (path: string) => Promise<any>, eid: string, resolver?: Resolver): Promise<{ seq: number; hash: string } | null> {
   const path = `/entities/${encodeURIComponent(eid)}/record?after=`, first = await get(path + 0), head = first?.head;
-  if (!head) return null;
-  const at = (r: any) => r?.entries?.find?.((e: any) => e?.seq === head.seq);
-  const last = at(first) ?? at(await get(path + (Number(head.seq) - 1)));
+  if (head === null) return null;
+  const at = (r: any) => (Array.isArray(r?.entries) ? r.entries.find((e: any) => e?.seq === head.seq) : undefined);
+  const last = Number.isInteger(head?.seq) ? at(first) ?? at(await get(path + (head.seq - 1))) : undefined;
   const signed = last?.redacted ? last.redaction : last;
-  const r = signed ? await verifyObject(signed, resolver) : { ok: false as const, signer: undefined };
+  const r = signed && typeof signed === "object" ? await verifyObject(signed, resolver) : { ok: false as const, signer: undefined };
   const hash = last?.redacted ? signed?.entry_sha256 : r.ok ? await recordEntryHash(last) : undefined;
-  if (!r.ok || normalizeEid(r.signer ?? "") !== normalizeEid(eid) || normalizeEid(String(signed.eid)) !== normalizeEid(eid) || signed.seq !== head.seq || hash !== head.hash)
+  if (!r.ok || signed.type !== (last.redacted ? "Redaction" : "RecordEntry") || normalizeEid(r.signer ?? "") !== normalizeEid(eid) || normalizeEid(String(signed.eid)) !== normalizeEid(eid)
+    || signed.seq !== head.seq || typeof hash !== "string" || !/^[0-9a-f]{64}$/.test(hash) || hash !== head.hash)
     throw new OpenEntityError("verification_failed", `the registry's last record entry is not signed by ${eid}, so nothing was signed`);
   return { seq: head.seq, hash };
 }

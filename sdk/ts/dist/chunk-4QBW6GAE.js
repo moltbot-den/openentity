@@ -1993,13 +1993,13 @@ async function ownDocument(doc, eid, resolver) {
 }
 async function ownRecordHead(get, eid, resolver) {
   const path2 = `/entities/${encodeURIComponent(eid)}/record?after=`, first = await get(path2 + 0), head = first?.head;
-  if (!head) return null;
-  const at = (r2) => r2?.entries?.find?.((e) => e?.seq === head.seq);
-  const last = at(first) ?? at(await get(path2 + (Number(head.seq) - 1)));
+  if (head === null) return null;
+  const at = (r2) => Array.isArray(r2?.entries) ? r2.entries.find((e) => e?.seq === head.seq) : void 0;
+  const last = Number.isInteger(head?.seq) ? at(first) ?? at(await get(path2 + (head.seq - 1))) : void 0;
   const signed = last?.redacted ? last.redaction : last;
-  const r = signed ? await verifyObject(signed, resolver) : { ok: false, signer: void 0 };
+  const r = signed && typeof signed === "object" ? await verifyObject(signed, resolver) : { ok: false, signer: void 0 };
   const hash = last?.redacted ? signed?.entry_sha256 : r.ok ? await recordEntryHash(last) : void 0;
-  if (!r.ok || normalizeEid(r.signer ?? "") !== normalizeEid(eid) || normalizeEid(String(signed.eid)) !== normalizeEid(eid) || signed.seq !== head.seq || hash !== head.hash)
+  if (!r.ok || signed.type !== (last.redacted ? "Redaction" : "RecordEntry") || normalizeEid(r.signer ?? "") !== normalizeEid(eid) || normalizeEid(String(signed.eid)) !== normalizeEid(eid) || signed.seq !== head.seq || typeof hash !== "string" || !/^[0-9a-f]{64}$/.test(hash) || hash !== head.hash)
     throw new OpenEntityError("verification_failed", `the registry's last record entry is not signed by ${eid}, so nothing was signed`);
   return { seq: head.seq, hash };
 }
