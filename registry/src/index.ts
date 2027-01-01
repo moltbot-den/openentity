@@ -254,7 +254,7 @@ const onceKey = async (c: C, name: unknown) => `ra:${await salted(c.env, `${clie
 async function recentlyAdopted(c: C, name: unknown): Promise<string | null> {
   const k = await onceKey(c, name);
   const r = await c.env.db.first<{ eid: string }>(
-    "SELECT e.eid FROM rate_events r JOIN entities e ON e.eid = substr(r.key, $2) WHERE r.window_start = 'ra' AND r.key LIKE $1 AND r.count > $3 AND e.withdrawn_at IS NULL ORDER BY r.count DESC LIMIT 1",
+    "SELECT e.eid FROM rate_events r JOIN entities e ON e.eid = substr(r.key, CAST($2 AS int)) WHERE r.window_start = 'ra' AND r.key LIKE $1 AND r.count > $3 AND e.withdrawn_at IS NULL ORDER BY r.count DESC LIMIT 1",
     [`${k}%`, k.length + 1, Math.floor(Date.now() / 1000) - ONCE_TTL]);
   return r?.eid ?? null;
 }
