@@ -59,7 +59,7 @@ export async function revokeFor(d: Deps, a: Pick<AgentRow, "did" | "owner_did">,
   const rows = await d.db.all<{ id: string; body: string }>("SELECT id, body FROM mandates WHERE agent_did = $1 AND revoked_at IS NULL", [a.did]);
   const ids = rows.filter((r) => !keep?.(JSON.parse(r.body))).map((r) => r.id);
   if (!ids.length) return 0;
-  await d.db.run("UPDATE mandates SET revoked_at = $2, revoke_reason = $3 WHERE id = ANY($1::text[]) AND revoked_at IS NULL", [ids, now(), reason]);
+  await d.db.run("UPDATE mandates SET revoked_at = $2, revoke_reason = $3 WHERE id IN (SELECT jsonb_array_elements_text($1::jsonb)) AND revoked_at IS NULL", [JSON.stringify(ids), now(), reason]);
   await push(d, a.did, a.owner_did);
   return ids.length;
 }

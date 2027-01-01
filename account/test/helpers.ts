@@ -5,6 +5,7 @@ import { canonicalize } from "@openentity/sdk";
 import { type Hono } from "hono";
 import type { Deps } from "../src/app.ts";
 import { type Db, splitSql } from "../src/db.ts";
+import { typedQuery } from "../../registry/src/db.ts";
 import { derToJose, publicKey } from "../src/keys.ts";
 import { lowS } from "../src/keylog.ts";
 import { rpFor } from "../src/passkey.ts";
@@ -16,9 +17,9 @@ export async function pgliteDb(): Promise<Db> {
   for (const s of splitSql(await readFile(new URL("../schema.sql", import.meta.url), "utf8"))) await pg.exec(s);
   type Q = Pick<InstanceType<typeof PGlite>, "query">;
   const make = (q: Q, inTx: boolean): Db => ({
-    all: async (sql, params) => (await q.query<any>(sql, params)).rows,
-    first: async (sql, params) => (await q.query<any>(sql, params)).rows[0] ?? null,
-    run: async (sql, params) => ({ changes: (await q.query(sql, params)).affectedRows ?? 0 }),
+    all: async (sql, params) => (await typedQuery(q, sql, params)).rows,
+    first: async (sql, params) => (await typedQuery(q, sql, params)).rows[0] ?? null,
+    run: async (sql, params) => ({ changes: (await typedQuery(q, sql, params)).affectedRows ?? 0 }),
     tx(fn) { return inTx ? fn(this) : pg.transaction((t) => fn(make(t, true))); },
   });
   return make(pg, false);
