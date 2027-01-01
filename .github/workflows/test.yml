@@ -20,7 +20,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-          cache: pnpm
+          # Only the node half installs with pnpm; a cache on native has no store to save and fails its post step on a cache miss.
+          cache: ${{ matrix.part == 'node' && 'pnpm' || '' }}
           cache-dependency-path: pnpm-lock.yaml
         if: hashFiles('pnpm-lock.yaml') != ''
       - uses: actions/setup-node@v4
