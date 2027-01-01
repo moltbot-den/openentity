@@ -55,6 +55,20 @@ export const LEVELS: Record<string, { name: string; how: string }> = {
   L3: { name: "Entity", how: "an accredited observer attests the stage is entity, from evidence thresholds" },
 };
 export const LEVEL_FACTS = Object.entries(LEVELS).map(([l, v]) => `${l} ${v.name}: ${v.how}.`).join(" ") + " Levels are not a ladder: reaching one does not require holding the one below.";
+/**
+ * Claims about safety we cannot back (2026-12-13: a post said Secure My Agent "proves it is safe"). It checks a setup and scores it.
+ * Any other statement that something is safe, secure or an attack needs a date and a source link in the text; a question makes no claim.
+ */
+export function safetyProblems(text: string): string[] {
+  const p: string[] = [], sourced = /\b20\d\d-\d\d-\d\d\b/.test(text) && /https:\/\//.test(text);
+  for (const raw of text.split(/(?<=[.!?])\s+|\n+/)) {
+    const product = /secure ?my ?agent/i.test(raw), s = raw.replace(/secure ?my ?agent(\.ai)?/gi, "the checker");
+    if (product && /\b(prov(e|es|en|ing)|guarante\w*|catch(es|ing)?|caught|blocks?|blocking|prevents?|protects?)\b/i.test(s)) p.push("Secure My Agent checks an agent's setup and scores it: never say it proves, guarantees, catches or blocks");
+    else if (/\bprov(e|es|en|ing)\b[^.]{0,20}\bsafe(ty)?\b/i.test(s)) p.push("nothing proves safety: say what was checked");
+    else if (!/\?\s*$/.test(raw) && !/\bis it safe\b/i.test(s) && /\b(safe|safety|safely|secure|secured|malicious|malware|attack(s|ed|ers?)?|threats?)\b/i.test(s) && !sourced) p.push("a safety claim needs a date and a source link, or leave it out");
+  }
+  return p;
+}
 const NUMBER_WORDS = "one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|dozens?|hundreds?|thousands?";
 /** Deterministic claims the spec contradicts; the judge covers the rest. */
 export function factProblems(s: Script): string[] {
@@ -91,7 +105,7 @@ export function lintScript(s: Script): string[] {
   if (s.beats.some((b) => wc(b.show) > 7)) p.push("a show line has more than 7 words");
   if (s.beats.some((b) => b.stat && !(b.stat in STAT_LABEL))) p.push("unknown stat key");
   if (s.caption.length > 220 || s.title.length > 90) p.push("caption over 220 or title over 90 characters");
-  p.push(...factProblems(s));
+  p.push(...factProblems(s), ...safetyProblems(text));
   if (!/Open Entity/.test(spoken(s))) p.push('say "Open Entity" aloud at least once');
   return p;
 }

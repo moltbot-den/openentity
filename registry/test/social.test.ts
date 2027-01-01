@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import calendar from "../social/calendar.json" with { type: "json" };
 import { configured, due, fill, linkFacets, postSocial, textFor, type Entry } from "../src/social.ts";
-import { BANNED, BRAND } from "../src/video.ts";
+import { BANNED, BRAND, safetyProblems } from "../src/video.ts";
 import { E } from "./helpers.ts";
 
 const stats = { entities: { total: 27, l2: 9 }, record_entries: 20, attestations: 34, observers: 1, log: { tree_size: 162 } };
@@ -19,6 +19,10 @@ describe("social calendar", () => {
       expect(fill(e.text, stats)).not.toMatch(/\{\w+\}/);
       expect(e.text).not.toContain(String.fromCharCode(0x2014));
     }
+  });
+
+  it("makes no safety claim in any post without a date and a source", () => {
+    for (const e of calendar as Entry[]) expect(safetyProblems(e.text), e.id).toEqual([]);
   });
 
   it("lints the agentic commerce posts like a video script: no banned word, brand form or typed count", () => {

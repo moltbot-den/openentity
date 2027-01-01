@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { postVideo, captionFor, configuredVideo, pinBoard } from "../src/video-post.ts";
 import { readFileSync } from "node:fs";
-import { dueVideos, factProblems, LEVELS, lintScript, topicFor, TOPICS, variantFor, videoProps, videoTick, type Llm, type Mark, type Script, type VideoDeps } from "../src/video.ts";
+import { dueVideos, factProblems, LEVELS, lintScript, safetyProblems, topicFor, TOPICS, variantFor, videoProps, videoTick, type Llm, type Mark, type Script, type VideoDeps } from "../src/video.ts";
 import { E } from "./helpers.ts";
 
 const stats = { entities: { total: 27, l2: 9 }, record_entries: 20, attestations: 34, observers: 1, log: { tree_size: 162 } };
@@ -36,6 +36,14 @@ describe("video topics and rotation", () => {
 });
 
 describe("script lint", () => {
+  it("refuses safety claims we cannot back, in scripts and in the briefs they come from", () => {
+    for (const t of ["Secure My Agent proves it is safe.", "Secure My Agent proves safety", "Secure My Agent catches malicious skills.", "securemyagent.ai guarantees your setup", "SecureMyAgent blocks attacks.", "Prove safety. Hold keys.", "Your agent is now secure."])
+      expect(safetyProblems(t), t).not.toEqual([]);
+    for (const t of ["Secure My Agent checks an agent's setup and scores it.", "Four questions: who is it, is it safe, who pays?", "On 2027-01-01 one skill of ten was malicious: https://securemyagent.ai/registry"])
+      expect(safetyProblems(t), t).toEqual([]);
+    expect(lintScript({ ...good, caption: "Secure My Agent proves safety for Open Entity agents." }).join("|")).toMatch(/never say it proves/);
+    for (const t of TOPICS) expect(safetyProblems(`${t.title}. ${t.brief}`), t.id).toEqual([]);
+  });
   it("passes a clean script", () => expect(lintScript(good)).toEqual([]));
   const bad = (f: (s: Script) => Script) => lintScript(f(structuredClone(good))).join("|");
   it("rejects dashes, typed counts, banned words, brand slips and unknown placeholders", () => {

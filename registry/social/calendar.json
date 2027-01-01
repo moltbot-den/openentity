@@ -147,7 +147,7 @@
  {
   "id": "2026-12-13",
   "at": "2026-12-13T15:00:00Z",
-  "text": "Agent Secret Store holds the keys an agent uses but never sees, Secure My Agent proves it is safe, ClawGRC keeps the evidence. All three speak Open Entity. https://openentity.org/guides/ecosystem"
+  "text": "Agent Secret Store holds the keys an agent uses but never sees, Secure My Agent checks its setup and scores it, ClawGRC keeps the evidence. All three speak Open Entity. https://openentity.org/guides/ecosystem"
  },
  {
   "id": "2026-12-14",

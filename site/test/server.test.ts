@@ -84,6 +84,14 @@ describe('site server', () => {
     expect(ico.headers.get('content-type')).toBe('image/x-icon');
   });
 
+  it('serves ai-catalog.json with the MCP server the registry listing names', async () => {
+    const r = await get('/.well-known/ai-catalog.json');
+    expect(r.headers.get('content-type')).toBe('application/ai-catalog+json');
+    const c = await r.json() as any;
+    expect(c.entries[0].data).toMatchObject({ name: 'org.openentity/openentity', remotes: [{ type: 'streamable-http', url: 'https://mcp.openentity.org/mcp' }] });
+    expect((await get(new URL(c.entries[1].url).pathname)).status).toBe(200);
+  });
+
   it('serves security.txt with an Expires about a year out', async () => {
     const txt = await (await get('/.well-known/security.txt')).text();
     const expires = Date.parse(txt.match(/^Expires: (.+)$/m)![1]);

@@ -34,7 +34,7 @@ goose run --recipe openentity-stack.goose.yaml
 
 ## Secure My Agent guard
 
-Secure My Agent adds a goose PreToolUse hook that blocks prompt-injection patterns and any tool call carrying a private key or seed phrase:
+Secure My Agent adds a goose PreToolUse hook that looks at each tool call before it runs. It refuses calls whose input looks like a private key or seed phrase, or that read a wallet key from the environment, and shell commands that match known malware-delivery or data-upload patterns. It matches patterns, so it misses what they do not describe, and it does not look for prompt injection in goose:
 
 <!-- oe:skip npx securemyagent is a third-party package that no lockfile pins -->
 ```bash
