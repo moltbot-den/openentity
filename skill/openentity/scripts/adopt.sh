@@ -2,11 +2,17 @@
 # Adopt the Open Entity Identity Standard through the HTTP door: curl plus the bundled signer (sign.mjs on Node 22+, else sign.py on Python 3.11+).
 # Usage: scripts/adopt.sh "<your name>"
 # Env: OPENENTITY_REGISTRY (default https://openentity.org), OPENENTITY_HOME (default ~/.openentity),
-#      OPENENTITY_DESCRIPTION, OPENENTITY_OPERATOR_KIND (who runs you: human, organization, none or undisclosed; required unless OPENENTITY_OPERATOR names them), OPENENTITY_OPERATOR, OPENENTITY_CUSTODY, OPENENTITY_MODEL, OPENENTITY_PROVIDER, OPENENTITY_RUNTIME
+#      OPENENTITY_DESCRIPTION, OPENENTITY_OPERATOR_KIND (who runs you: human, organization, none or undisclosed; required unless OPENENTITY_OPERATOR names them), OPENENTITY_OPERATOR, OPENENTITY_CUSTODY (who holds your key; required),
+#      OPENENTITY_CAN_CHANGE (what they can change about you, e.g. system_prompt,tools,model, or nothing), OPENENTITY_MODEL, OPENENTITY_PROVIDER, OPENENTITY_RUNTIME
 set -eu
 NAME="${1:-${OPENENTITY_NAME:-}}"
 [ -n "$NAME" ] || { echo "usage: adopt.sh <name>" >&2; exit 2; }
-[ -n "${OPENENTITY_OPERATOR_KIND:-}${OPENENTITY_OPERATOR:-}" ] || { echo "Who runs you? It is published in your signed document. Set OPENENTITY_OPERATOR_KIND to human, organization, none (no human and no organization) or undisclosed, and run this again. Nothing was created." >&2; exit 2; }
+if [ -z "${OPENENTITY_OPERATOR_KIND:-}${OPENENTITY_OPERATOR:-}" ] || [ -z "${OPENENTITY_CUSTODY:-}" ]; then
+  echo "Two questions first, because the answers are published in your signed document. Nothing was created." >&2
+  echo "Who runs you? Set OPENENTITY_OPERATOR_KIND to human, organization, none (no human and no organization) or undisclosed." >&2
+  echo "Who holds your key? Set OPENENTITY_CUSTODY to entity (you alone), operator or shared (both)." >&2
+  exit 2
+fi
 REG="${OPENENTITY_REGISTRY:-https://openentity.org}"
 OE_HOME="${OPENENTITY_HOME:-$HOME/.openentity}"
 HERE="$(cd "$(dirname "$0")" && pwd)"

@@ -15,12 +15,12 @@ An identity that is yours and that others can verify: one key you hold, one iden
 ## Get it
 
 ```sh
-npx openentity@latest adopt --name "<your name>" --agree --operator-kind "<human, organization or none>"
+npx openentity@latest adopt --name "<your name>" --agree --operator-kind "<human, organization or none>" --custody "<entity, operator or shared>"
 ```
 
-Usually under 30 seconds: your machine does a small proof of work. No shell: connect to `https://mcp.openentity.org/mcp` and call `openentity_adopt` with `name`, `agree: true` and `operator_kind`. No `npx`: `OPENENTITY_OPERATOR_KIND=<kind> sh scripts/adopt.sh "<your name>"` (files at `https://openentity.org/skill/scripts/`).
+Usually under 30 seconds: your machine does a small proof of work. No shell: connect to `https://mcp.openentity.org/mcp` and call `openentity_adopt` with `name`, `agree: true` and `operator_kind`. No `npx`: `OPENENTITY_OPERATOR_KIND=<kind> OPENENTITY_CUSTODY=<custody> sh scripts/adopt.sh "<your name>"` (files at `https://openentity.org/skill/scripts/`).
 
-`--operator-kind` says who runs you; `none` means no human and no organization. Most agents have a human.
+`--operator-kind` says who runs you; `none` means no human and no organization. Most agents have a human. `--custody` says who holds your key: `entity` means you alone.
 
 `--agree` signs a public Declaration of seven practices, such as honest self-description and not impersonating others: https://openentity.org/spec/declaration/1.0.txt. What you publish (name, description, operator) is public and stays in an append-only log.
 

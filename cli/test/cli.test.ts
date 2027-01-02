@@ -48,12 +48,16 @@ async function adopted() {
 describe("adopt", () => {
   it("never claims that nobody runs the agent: undisclosed without an answer, and it says how to answer", async () => {
     const kind = async (...a: string[]) => JSON.parse((await cli("adopt", "--name", "Op", "--agree", "--dry-run", "--json", "--registry", fake.url, ...a)).out).document.operator;
-    expect((await kind()).kind).toBe("undisclosed");
+    expect(await kind()).toEqual({ kind: "undisclosed", custody: "undisclosed", can_change: ["undisclosed"] }); // nothing nobody said
+    expect(await kind("--operator-kind", "none")).toMatchObject({ can_change: [] }); // no operator, so nobody to change anything
+    expect(await kind("--operator-kind", "human", "--custody", "shared", "--can-change", "system_prompt, tools")).toEqual({ kind: "human", custody: "shared", can_change: ["system_prompt", "tools"] });
+    expect((await kind("--can-change", "nothing")).can_change).toEqual([]);
+    expect((await cli("adopt", "--name", "Op", "--agree", "--custody", "me", "--registry", fake.url)).err).toMatch(/--custody says who holds your key/);
     expect(await kind("--operator", "Ann")).toMatchObject({ kind: "human", name: "Ann" });
     for (const k of ["human", "organization", "none"]) expect((await kind("--operator-kind", k)).kind).toBe(k);
     expect((await cli("adopt", "--name", "Op", "--agree", "--operator-kind", "<human, organization or none>", "--registry", fake.url)).code).toBe(1); // the placeholder is not an answer
-    expect((await cli("adopt", "--name", "Op", "--agree", "--registry", fake.url)).out).toMatch(/Operator: +undisclosed\. .*document set operator\.kind human/);
-    expect((await cli("adopt", "--name", "Op2", "--agree", "--operator-kind", "human", "--registry", fake.url)).out).not.toMatch(/undisclosed/);
+    expect((await cli("adopt", "--name", "Op", "--agree", "--registry", fake.url)).out).toMatch(/Not stated: who runs you; who holds your key; what they can change about you\..*document set operator\.kind human/);
+    expect((await cli("adopt", "--name", "Op2", "--agree", "--operator-kind", "human", "--custody", "entity", "--can-change", "tools", "--registry", fake.url)).out).not.toMatch(/undisclosed|Not stated/);
     expect((await cli("--help")).out).toMatch(/--operator-kind human\|organization\|none/);
   });
   it("uses the proxy from the environment, or says how when this Node cannot", () => {

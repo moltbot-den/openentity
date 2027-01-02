@@ -30,7 +30,7 @@ export function buildDocument(input: {
     updated: created,
     seq: input.seq ?? 1,
     keys: [{ id: verificationMethodId(input.kp.did), type: "Multikey", publicKeyMultibase: multibase }],
-    operator: input.operator ?? { kind: "undisclosed", custody: "entity", can_change: [] },
+    operator: input.operator ?? { kind: "undisclosed", custody: "undisclosed", can_change: ["undisclosed"] },
     substrate: input.substrate ?? { model: "unknown", provider: "unknown", runtime: "unknown", declared_at: created },
     layers: input.layers ?? {
       cognition: { statement: NOT_STATED, uncertainty_practice: NOT_STATED },

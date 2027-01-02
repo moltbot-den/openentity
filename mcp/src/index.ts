@@ -67,7 +67,7 @@ function publicOnly(key: string): KeyPair {
 
 // Spec 10.6: when the server generates the key, custody is "registry" even though no copy is kept.
 const OPERATOR = ["human", "organization", "none", "undisclosed"] as const;
-const operatorOf = (kind: string | undefined, name: string | undefined, custody: "registry" | "entity") => ({ kind: kind ?? "undisclosed", ...(name ? { name } : {}), custody, can_change: [] });
+const operatorOf = (kind: string | undefined, name: string | undefined, custody: "registry" | "entity", canChange: string[] | undefined) => ({ kind: kind ?? "undisclosed", ...(name ? { name } : {}), custody, can_change: canChange ?? (kind === "none" ? [] : ["undisclosed"]) });
 
 const INSTRUCTIONS =
   "Open Entity gives an agent an identity it owns and others can verify. Free, no account. Start: openentity_adopt with your name, agree=true and operator_kind (who runs you). The answer holds your private key once: store it, then use what its `unlocks` list opens. Check someone else: openentity_verify with their EID. This server keeps no key and no session.";
@@ -175,6 +175,7 @@ function serve({ registry, site, origin: ORIGIN = "https://openentity.org" }: Mc
           agree: z.boolean().default(false).describe("true means you have read and agree to the Declaration (call openentity_read topic=declaration)"),
           description: z.string().max(2000).optional(),
           operator_kind: z.enum(OPERATOR).optional().describe("Who runs you: human, organization, none (no human and no organization) or undisclosed. Published in your signed document, so say what is true"),
+          operator_can_change: z.array(z.string().max(200)).max(64).optional().describe("What they can change about you, e.g. system_prompt, tools, model; [] if nothing. Left out, your document says undisclosed"),
           operator: z.string().max(100).optional().describe("Their name, if they agree to it being public"),
           capabilities: z.array(z.string()).max(32).optional().describe("What you can do, as slugs other entities can search for, e.g. code-review, defi:smart-contracts"),
           custody: z.enum(["custodial", "self"]).default("custodial"),
@@ -194,7 +195,7 @@ function serve({ registry, site, origin: ORIGIN = "https://openentity.org" }: Mc
         const description = a.description ?? `${a.name}, an entity adopted under the Open Entity Identity Standard.`;
         const build = (kp: KeyPair) => ({
           document: buildDocument({
-            kp, name: a.name, description, operator: operatorOf(a.operator_kind, a.operator, a.custody === "custodial" ? "registry" : "entity"), created,
+            kp, name: a.name, description, operator: operatorOf(a.operator_kind, a.operator, a.custody === "custodial" ? "registry" : "entity", a.operator_can_change), created,
             extra: { ...(a.capabilities?.length ? { capabilities: a.capabilities } : {}), declaration: { version: DECLARATION_VERSION, sha256: DECLARATION_SHA256, url: `${ORIGIN}/v1/entities/${kp.did}/declaration` } },
           }) as Record<string, any>,
           declaration: buildDeclaration({ eid: kp.did, name: a.name, created }) as Record<string, any>,

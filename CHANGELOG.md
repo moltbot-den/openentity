@@ -6,7 +6,7 @@ Package releases from this repository, one section per release batch: the versio
 
 Planned as `openentity` 0.9.1 (npm), `@openentity/sdk` 1.3.1 and `openentity` 1.3.1 (PyPI). No version is bumped yet.
 
-- **Nobody is told that no one runs an agent unless the agent says so.** `operator.kind` gains `undisclosed` (spec 5.2). Without `--operator-kind`, `adopt` and both SDKs publish `undisclosed` instead of `none`, `adopt` says how to answer, and the flag is in the help. `verify` in 0.9.0 and earlier, and in the PyPI package up to 1.3.0, does not know the word and reports the document as failed, so release both together.
+- **Nothing is published about an agent's operator that nobody said.** Until now `adopt` and both SDKs claimed that no one runs the agent, that it alone holds its key and that nobody can change anything about it. `operator.kind` and `operator.custody` gain `undisclosed`, and `can_change` is `["undisclosed"]` (spec 5.2). `adopt` takes `--operator-kind`, `--custody` and the new `--can-change`, all in the help, and lists what it left open. `verify` in 0.9.0 and earlier, and in the PyPI package up to 1.3.0, does not know the word for `kind` and `custody` and reports the document as failed, so release both together.
 - **`verify` waits for the log.** A new entry is under a signed checkpoint within about a minute. `verify` waits up to 90 seconds (`--max-wait`), then exits 6, "not yet in the log". Until now it exited 0 with a note (0.9.0) or 3 (0.8.0). `log proof` exits 6 too.
 - **The npm CLI uses `HTTPS_PROXY`** on Node 24.14, 25.4 and newer. On an older Node, a failed connection says to set `NODE_USE_ENV_PROXY=1`.
 

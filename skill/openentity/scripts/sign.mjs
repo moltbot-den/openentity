@@ -88,6 +88,8 @@ async function adopt(name, declarationSha256, specJson) {
   const t = now();
   const env = process.env;
   const undeclared = 'Not stated yet.';
+  const said = env.OPENENTITY_CAN_CHANGE;
+  const canChange = !said ? (env.OPENENTITY_OPERATOR_KIND === 'none' ? [] : ['undisclosed']) : said === 'nothing' ? [] : said.split(',').map((x) => x.trim()).filter(Boolean);
   const document = {
     spec: 'openentity/1.0',
     eid,
@@ -98,8 +100,8 @@ async function adopt(name, declarationSha256, specJson) {
     seq: 1,
     keys: [{ id: `${eid}#${eid.slice(8)}`, type: 'Multikey', publicKeyMultibase: eid.slice(8) }],
     operator: env.OPENENTITY_OPERATOR
-      ? { kind: env.OPENENTITY_OPERATOR_KIND || 'human', name: env.OPENENTITY_OPERATOR, custody: env.OPENENTITY_CUSTODY || 'operator', can_change: ['system_prompt', 'tools', 'model'] }
-      : { kind: env.OPENENTITY_OPERATOR_KIND || 'undisclosed', custody: 'entity', can_change: [] },
+      ? { kind: env.OPENENTITY_OPERATOR_KIND || 'human', name: env.OPENENTITY_OPERATOR, custody: env.OPENENTITY_CUSTODY || 'undisclosed', can_change: canChange }
+      : { kind: env.OPENENTITY_OPERATOR_KIND || 'undisclosed', custody: env.OPENENTITY_CUSTODY || 'undisclosed', can_change: canChange },
     substrate: { model: env.OPENENTITY_MODEL || 'undeclared', provider: env.OPENENTITY_PROVIDER || 'undeclared', runtime: env.OPENENTITY_RUNTIME || 'undeclared', declared_at: t },
     layers: {
       cognition: { statement: undeclared, uncertainty_practice: undeclared },

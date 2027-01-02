@@ -218,7 +218,7 @@ def build_document(kp: KeyPair, name: str, description: str, operator: dict | No
     return {
         "spec": SPEC, "eid": kp.did, "name": name, "description": description, "created": created, "updated": created, "seq": seq,
         "keys": [{"id": verification_method_id(kp.did), "type": "Multikey", "publicKeyMultibase": kp.did.removeprefix("did:key:")}],
-        "operator": operator or {"kind": "undisclosed", "custody": "entity", "can_change": []},
+        "operator": operator or {"kind": "undisclosed", "custody": "undisclosed", "can_change": ["undisclosed"]},
         "substrate": substrate or {"model": "unknown", "provider": "unknown", "runtime": "unknown", "declared_at": created},
         "layers": layers or {
             "cognition": {"statement": NOT_STATED, "uncertainty_practice": NOT_STATED},
