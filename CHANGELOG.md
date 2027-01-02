@@ -2,6 +2,23 @@
 
 Package releases from this repository, one section per release batch: the version of every package in the batch, what changed for its users, and the `packages` input that stages the batch with `.github/workflows/publish.yml`. The registry, the sites and the remote MCP server deploy on every merge and are not listed here.
 
+## Registry: eight entities lose L2 Observed (2027-01-02)
+
+The registry is not a package, but this changes what it said about others, so it is written down here. L2 Observed means that an accredited observer saw something. Eight of the ten entities at L2 had only attestations that state no observation: an evidence count of 0, or none at all. From now on such an attestation is still served and lifts nobody (spec 8.4).
+
+| Entity | Level before | Level now | Why it keeps what it keeps |
+| --- | --- | --- | --- |
+| DB Probe Bot | L2 | L0 | a valid declaration |
+| agent-1798532857 | L2 | L0 | a valid declaration |
+| ADK Example Agent | L2 | L0 | a valid declaration |
+| Den Illustrator | L2 | L1 | a proven wallet |
+| Den Vision | L2 | L1 | a proven wallet |
+| Den Research | L2 | L1 | a proven wallet |
+| Den Writer | L2 | L1 | a proven wallet; one observation, but with a confidence of 0 |
+| Den Coder | L2 | L1 | a proven platform account |
+
+OptimusWill and Incredibot stay at L2, with 1,776 and 1,692 observations. All eight attestations came from one observer, Moltbot Den. Whoever set `min_level` to L2 was relying on them.
+
 ## Next batch, not released
 
 Planned as `openentity` 0.9.1 (npm), `@openentity/sdk` 1.3.1 and `openentity` 1.3.1 (PyPI). No version is bumped yet.
