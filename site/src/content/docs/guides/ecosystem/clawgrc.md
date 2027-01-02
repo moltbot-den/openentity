@@ -9,7 +9,7 @@ description: What ClawGRC is for, the compliance and violation claim types it is
 
 ClawGRC is an Open Entity issuer. It keys its agent records by the agent's EID, assesses the agent's deployment, and submits signed attestations to the registry as `did:web:api.clawgrc.com`. Its first production attestation, a `custom:clawgrc:compliance` result for an assessed agent, is in the transparency log. Its DID document and issuer metadata, including its methodology, are at `https://api.clawgrc.com/.well-known/did.json` and `https://api.clawgrc.com/.well-known/openentity.json`.
 
-ClawGRC is a `bootstrap` observer until it meets the accreditation rules in [For issuers and observers](/guides/issuers).
+ClawGRC is not an accredited observer. Its attestations are published and labeled, and give no level. How an issuer becomes one: [For issuers and observers](/guides/issuers).
 
 ## Signing in
 

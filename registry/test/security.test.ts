@@ -1,7 +1,7 @@
 import dns from "node:dns/promises";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { generateKeyPair } from "../src/sdk.ts";
-import { clientIp, scheduled } from "../src/index.ts";
+import { accreditObserver, clientIp, scheduled } from "../src/index.ts";
 import { E, adopted, call, mockFetch, signed, write } from "./helpers.ts";
 import { app } from "../src/index.ts";
 
@@ -38,27 +38,49 @@ describe("observer accreditation", () => {
     }
     mockFetch({ "evil-obs.example/.well-known/openentity.json": () => ({ name: "Evil", extensions: { "openentity:observer": { methodology: "javascript:alert(1)" }, "openentity:trust_policy": { url: "https://evil-obs.example/policy" } } }) });
     await scheduled(E);
-    const o = await E.db.first("SELECT methodology_url, trust_policy_url FROM observers WHERE did = $1", [did]);
+    const o = await E.db.first("SELECT methodology_url, trust_policy_url FROM observer_requests WHERE did = $1", [did]);
     expect(o).toEqual({ methodology_url: null, trust_policy_url: "https://evil-obs.example/policy" });
   });
 });
 
-describe("observer bootstrap exit (spec 8.4)", () => {
-  it("counts only subjects the observer does not operate", async () => {
+describe("who becomes an observer (spec 8.4)", () => {
+  const well = (host: string) => mockFetch({ [`${host}/.well-known/openentity.json`]: () => ({ name: "FP", extensions: { "openentity:observer": { methodology: `https://${host}/m` } } }) });
+  const entities = async (n: number, contact: string) => { const out: string[] = []; for (let i = 0; i < n; i++) out.push((await adopted(`E${contact}${i}`, { operator: { kind: "organization", name: "Op", contact: `ops@${contact}`, custody: "operator", can_change: [] } })).kp.did); return out; };
+  // What a hostile issuer would send: a claim of the highest stage, with an evidence count it made up.
+  const claim = JSON.stringify({ claim_type: "stage", claim: { stage: "entity", profile: "entity-framework/1.0" }, evidence: { count: 9999 }, confidence: 1 });
+  const attest = async (did: string, subs: string[], tag: string) => { for (const [i, s] of subs.entries()) await E.db.run("INSERT INTO attestations (sha256, issuer, subject, claim_type, json, created, expires) VALUES ($1, $2, $3, 'stage', $4, '2027-01-01T00:00:00Z', '2099-01-01T00:00:00Z')", [`${tag}${i}`, did, s, claim]); };
+  const level = async (eid: string) => (await call("GET", `/entities/${eid}`)).body.level;
+  const listed = async () => (await call("GET", "/observers")).body;
+
+  it("guard: a domain and ten free identities make nobody an observer and lift nobody; it is listed as asked until a person decides", async () => {
+    const did = "did:web:ten-friends.example", friends = await entities(10, "other.example");
+    well("ten-friends.example");
+    await attest(did, friends, "tf");
+    await scheduled(E);
+    await scheduled(E);
+    expect(await E.db.first("SELECT 1 FROM observers WHERE did = $1", [did])).toBeNull();
+    for (const f of friends) expect(await level(f)).toBe("L0");
+    const l = await listed();
+    expect(l.observers.map((o: any) => o.did)).not.toContain(did);
+    expect(l.asked).toContainEqual({ did, name: "FP", methodology_url: "https://ten-friends.example/m", trust_policy_url: null, asked_at: expect.any(String) });
+
+    expect(await accreditObserver(E, "did:web:never-asked.example")).toBe(false); // only somebody who asked
+    expect(await accreditObserver(E, did)).toBe(true); // the steward said yes
+    await scheduled(E);
+    expect((await listed()).asked.map((o: any) => o.did)).not.toContain(did);
+    expect((await listed()).observers.find((o: any) => o.did === did)).toMatchObject({ bootstrap: false });
+    expect(await level(friends[0])).toBe("L3");
+  });
+  it("counts only subjects the applicant does not operate, and changes nothing about an observer there is", async () => {
     const did = "did:web:fp-obs.example";
-    const mk = async (n: number, contact: string) => { const out: string[] = []; for (let i = 0; i < n; i++) out.push((await adopted(`E${contact}${i}`, { operator: { kind: "organization", name: "Op", contact: `ops@${contact}`, custody: "operator", can_change: [] } })).kp.did); return out; };
-    const ins = async (subs: string[], tag: string) => { for (const [i, s] of subs.entries()) await E.db.run("INSERT INTO attestations (sha256, issuer, subject, claim_type, json, created, expires) VALUES ($1, $2, $3, 'identity', '{}', 'x', 'x')", [`${tag}${i}`, did, s]); };
+    well("fp-obs.example");
+    await attest(did, [...(await entities(10, "fp-obs.example")), ...(await entities(9, "other.example"))], "own");
+    await scheduled(E);
+    expect((await listed()).asked.map((o: any) => o.did)).not.toContain(did);
     await E.db.run("INSERT INTO observers (did, name, accredited_at, bootstrap) VALUES ($1, 'FP', 'x', 1)", [did]);
-    mockFetch({ "fp-obs.example/.well-known/openentity.json": () => ({ name: "FP", extensions: { "openentity:observer": { methodology: "https://fp-obs.example/m" } } }) });
-    await ins(await mk(10, "fp-obs.example"), "own");
+    await attest(did, await entities(1, "other.example"), "ind");
     await scheduled(E);
-    expect((await E.db.first("SELECT bootstrap FROM observers WHERE did = $1", [did]))?.bootstrap).toBe(1);
-    await ins(await mk(9, "other.example"), "ind");
-    await scheduled(E);
-    expect((await E.db.first("SELECT bootstrap FROM observers WHERE did = $1", [did]))?.bootstrap).toBe(1);
-    await ins(await mk(1, "other.example"), "ind9");
-    await scheduled(E);
-    expect((await E.db.first("SELECT bootstrap FROM observers WHERE did = $1", [did]))?.bootstrap).toBe(0);
+    expect(await E.db.first("SELECT bootstrap, accredited_at FROM observers WHERE did = $1", [did])).toEqual({ bootstrap: 1, accredited_at: "x" }); // the mark is the steward's too
   });
 });
 

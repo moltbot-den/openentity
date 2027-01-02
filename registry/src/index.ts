@@ -817,7 +817,10 @@ app.post("/withdraw", async (c) => {
 
 app.get("/observers", async (c) => {
   const rows = await c.env.db.all("SELECT o.*, (SELECT COUNT(DISTINCT subject) FROM attestations a WHERE a.issuer = o.did) AS entities_observed FROM observers o ORDER BY accredited_at");
-  return c.json({ observers: rows.map((o) => ({ did: o.did, name: o.name, methodology_url: o.methodology_url, trust_policy_url: o.trust_policy_url, accredited_at: o.accredited_at, bootstrap: !!o.bootstrap, entities_observed: o.entities_observed })) });
+  // Asked, and not decided: these count for nothing. (A deploy applies the schema after the code, so the table may be a minute away.)
+  const asked = await c.env.db.all("SELECT * FROM observer_requests ORDER BY asked_at DESC LIMIT 100").catch(() => []);
+  return c.json({ observers: rows.map((o) => ({ did: o.did, name: o.name, methodology_url: o.methodology_url, trust_policy_url: o.trust_policy_url, accredited_at: o.accredited_at, bootstrap: !!o.bootstrap, entities_observed: o.entities_observed })),
+    asked: asked.map((o) => ({ did: o.did, name: o.name, methodology_url: o.methodology_url, trust_policy_url: o.trust_policy_url, asked_at: o.asked_at })) });
 });
 
 /** Reads that fetch from a host the caller names (did:web, did:plc) have no stamp; this per-address minute budget stops them being used to flood a third party. */
@@ -1069,8 +1072,12 @@ app.get("/subscribe/confirm", async (c) => {
 
 // ---------- scheduled work ----------
 
-/** Accredits observers that meet spec 8.4 on their own; clears the bootstrap mark when they do. */
-async function accreditObservers(env: Env) {
+/**
+ * Lists who meets the published conditions of spec 8.4 as having asked. It never makes an observer and never changes one: ten identities cost
+ * nothing, and the issuer writes its own evidence count, so a program cannot tell an observer from somebody who made ten friends. One domain
+ * with ten free identities once gave its own identity "L3 independent" in a test. A person decides (accreditObserver).
+ */
+async function noteObserverRequests(env: Env) {
   const rows = await env.db.all<{ issuer: string }>("SELECT issuer FROM attestations GROUP BY issuer HAVING COUNT(DISTINCT subject) >= 10");
   for (const { issuer } of rows) {
     // Spec 8.4: the 10 must be entities the issuer does not operate; first-party attestations are not independent evidence.
@@ -1078,8 +1085,7 @@ async function accreditObservers(env: Env) {
     let independent = 0;
     for (const { subject } of subjects) if (!(await firstPartyIssuers(env.db, subject))(issuer)) independent++;
     if (independent < 10) continue;
-    const existing = await env.db.first<{ bootstrap: number }>("SELECT bootstrap FROM observers WHERE did = $1", [issuer]);
-    if (existing?.bootstrap === 0) continue;
+    if (await env.db.first("SELECT 1 FROM observers WHERE did = $1 UNION ALL SELECT 1 FROM observer_requests WHERE did = $1", [issuer])) continue;
     const alias = (await listedAliases(env.db, issuer, ["domain"]))[0];
     const domain = issuer.startsWith("did:web:") ? issuer.slice(8).split(":")[0] : alias?.slice(8);
     if (!domain || !DOMAIN.test(domain)) continue;
@@ -1088,9 +1094,21 @@ async function accreditObservers(env: Env) {
     if (!ext) continue;
     // The site links these two URLs, so only https survives (a javascript: URL would run on openentity.org).
     const https = (u: unknown) => (typeof u === "string" && /^https:\/\//i.test(u) ? u : null);
-    await env.db.run("INSERT INTO observers (did, name, methodology_url, trust_policy_url, accredited_at, bootstrap) VALUES ($1, $2, $3, $4, $5, 0) ON CONFLICT (did) DO UPDATE SET bootstrap = 0, methodology_url = excluded.methodology_url",
+    await env.db.run("INSERT INTO observer_requests (did, name, methodology_url, trust_policy_url, asked_at) VALUES ($1, $2, $3, $4, $5) ON CONFLICT (did) DO NOTHING",
       [issuer, String(wk.name ?? domain).slice(0, 200), https(ext.methodology ?? ext.methodology_url), https(wk.extensions?.["openentity:trust_policy"]?.url), nowIso()]);
   }
+}
+
+/**
+ * The steward's decision: an issuer that asked becomes an observer. Only reachable by invoking the Lambda with AWS credentials
+ * (infra/lambda/handler.ts, job `accredit-observer`), never over HTTP. The next scheduled run recomputes the levels it supports.
+ */
+export async function accreditObserver(env: Env, did: string): Promise<boolean> {
+  return env.db.tx(async (tx) => {
+    const r = await tx.run("INSERT INTO observers (did, name, methodology_url, trust_policy_url, accredited_at, bootstrap) SELECT did, name, methodology_url, trust_policy_url, $2, 0 FROM observer_requests WHERE did = $1 ON CONFLICT (did) DO NOTHING", [did, nowIso()]);
+    await tx.run("DELETE FROM observer_requests WHERE did = $1", [did]);
+    return r.changes > 0;
+  });
 }
 
 /**
@@ -1147,7 +1165,7 @@ export async function scheduled(env: Env) {
     await step(`snapshot ${day}`, () => snapshot(env, day));
     await step(`export ${day}`, () => exportObjects(env, day));
   }
-  await step("accreditObservers", () => accreditObservers(env));
+  await step("observerRequests", () => noteObserverRequests(env));
   // Stored levels follow the aliases an entity lists (spec 3.4); this puts rows written before that rule right.
   // Also entities with attestations: an expired attestation drops the level with no write to trigger a refresh, and a crash between a write and its refreshLevel leaves it stale.
   // ponytail: first 500 entities with a verified alias or an attestation per run; page by eid if there are ever more.

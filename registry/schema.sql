@@ -104,6 +104,12 @@ CREATE TABLE IF NOT EXISTS observers (
   accredited_at TEXT NOT NULL, bootstrap BIGINT NOT NULL DEFAULT 0
 );
 
+-- Who meets the published conditions and asks to be an observer (spec 8.4). Kept apart from `observers`, which every level query joins:
+-- nobody gets there without the steward's decision (index.ts accreditObserver).
+CREATE TABLE IF NOT EXISTS observer_requests (
+  did TEXT PRIMARY KEY, name TEXT, trust_policy_url TEXT, methodology_url TEXT, asked_at TEXT NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS stats_daily (
   date TEXT PRIMARY KEY, entities_l0 BIGINT, entities_l1 BIGINT, entities_l2 BIGINT, entities_l3 BIGINT,
   adoptions BIGINT, record_entries BIGINT, attestations BIGINT, observers BIGINT

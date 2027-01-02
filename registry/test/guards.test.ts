@@ -101,11 +101,11 @@ describe("guards that had no test (conformance matrix rows 8, 33, 35, 36, 41, 46
     expect((await call("GET", `/entities/${kp.did}`)).body).toMatchObject({ level: "L2", level_label: "first-party" });
   });
 
-  it("a registry does not accredit an observer that publishes no methodology (spec 8.4)", async () => {
+  it("an issuer that publishes no methodology has not asked to be an observer (spec 8.4)", async () => {
     const did = "did:web:nometh-obs.example";
     for (let i = 0; i < 10; i++) await E.db.run("INSERT INTO attestations (sha256, issuer, subject, claim_type, json, created, expires) VALUES ($1, $2, $3, 'identity', '{}', 'x', 'x')", [`nm${i}`, did, `did:key:z6Mknm${i}`]);
     mockFetch({ "nometh-obs.example/.well-known/openentity.json": () => ({ name: "NoMethodology", extensions: {} }) });
     await scheduled(E);
-    expect(await E.db.first("SELECT did FROM observers WHERE did = $1", [did])).toBeNull();
+    expect(await E.db.first("SELECT did FROM observer_requests WHERE did = $1", [did])).toBeNull();
   });
 });
