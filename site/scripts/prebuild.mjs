@@ -62,6 +62,11 @@ async function main() {
   await cp(join(repo, 'skill/openentity'), join(pub, 'skill'), { recursive: true });
   await cp(join(repo, 'skill/openentity/SKILL.md'), join(pub, 'skill.md')); // agents guess /skill.md first
 
+  // /start.md: the /start page as plain Markdown, for agents.
+  const start = await readFile(join(docs, 'start.md'), 'utf8');
+  const [, title, text] = start.match(/^---\ntitle: "(.*)"\n[\s\S]*?\n---\n([\s\S]*)$/);
+  await writeFile(join(pub, 'start.md'), `# ${title}\n${text}`);
+
   // /verify.js: the in-browser verifier on entity pages, bundled from the SDK.
   await build({ entryPoints: [join(site, 'scripts/verify-client.ts')], outfile: join(pub, 'verify.js'), bundle: true, format: 'esm', minify: true, target: 'es2022', logLevel: 'warning' });
 

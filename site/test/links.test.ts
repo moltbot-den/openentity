@@ -8,7 +8,7 @@ const root = join(import.meta.dirname, '..', '..');
 const sites: Record<string, string> = { 'openentity.org': join(root, 'site', 'dist'), 'oeis.dev': join(root, 'site-dev', 'dist') };
 
 // Served by the app Lambda, not built: the registry API, well-known files, and the per-entity pages.
-const dynamic = /^\/(v1|\.well-known|entities\/|e\/|mcp)/;
+const dynamic = /^\/(catalog\.json$|v1|\.well-known|entities\/|e\/|mcp)/;
 
 function walk(dir: string): string[] {
   return readdirSync(dir).flatMap((f) => {

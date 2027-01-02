@@ -4,6 +4,7 @@
 import { readFile, stat } from 'node:fs/promises';
 import { extname, join, normalize, sep } from 'node:path';
 import { aiCatalog } from './ai-catalog.ts';
+import { catalogHandler } from './catalog.ts';
 import {
   REGISTRY_DID,
   SITE,
@@ -31,6 +32,8 @@ interface SiteOptions {
   /** A built file from site/dist by exact path (`/index.html`, `/_astro/x.css`), or null. */
   asset: (path: string) => Promise<Response | null>;
   vars: { TURNSTILE_SITE_KEY?: string; CF_ANALYTICS_TOKEN?: string };
+  /** Reads the products' parts of /catalog.json. Default: the network. */
+  fetch?: typeof fetch;
 }
 
 const JSON_HEADERS = { 'content-type': 'application/json; charset=utf-8', 'access-control-allow-origin': '*' };
@@ -121,7 +124,7 @@ const insertBefore = (html: string, marker: string, add: string) => {
   return i < 0 ? html : html.slice(0, i) + add + html.slice(i);
 };
 
-export function createSite({ registry: callRegistry, asset, vars }: SiteOptions): (req: Request) => Promise<Response> {
+export function createSite({ registry: callRegistry, asset, vars, fetch: get }: SiteOptions): (req: Request) => Promise<Response> {
   /** GET a registry path; null when unreachable or not 2xx. */
   async function registry(path: string): Promise<any | null> {
     return (await registryStatus(path)).data;
@@ -142,6 +145,8 @@ export function createSite({ registry: callRegistry, asset, vars }: SiteOptions)
     if (!statsMemo || Date.now() - statsMemo.at > 30_000) statsMemo = { at: Date.now(), data: registry('/v1/stats') };
     return statsMemo.data;
   };
+
+  const catalog = catalogHandler(get);
 
   async function registryFragment(kind: string | null, url: URL): Promise<string | null> {
     switch (kind) {
@@ -301,6 +306,12 @@ export function createSite({ registry: callRegistry, asset, vars }: SiteOptions)
 
     if (path === '/.well-known/ai-catalog.json') {
       return new Response(JSON.stringify(aiCatalog, null, 2), { headers: { 'content-type': 'application/ai-catalog+json', 'access-control-allow-origin': '*', 'cache-control': 'public, max-age=3600' } });
+    }
+
+    if (path === '/catalog.json') {
+      const res = json(await catalog());
+      res.headers.set('cache-control', 'public, max-age=300');
+      return res;
     }
 
     if (path === '/.well-known/security.txt' || path === '/security.txt') {

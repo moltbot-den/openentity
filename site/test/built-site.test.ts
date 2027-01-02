@@ -194,7 +194,8 @@ describe('truth rules', () => {
   // No hand-typed counts: after removing data-stat elements, code, and the allowed literals below,
   // no digit may remain in a page's visible text. The spec page is exempt: it is the normative text,
   // and its numbers are protocol parameters, not counts.
-  const EXEMPT = new Set(['/spec/1.0']);
+  // /start is exempt too: its numbers are step labels, the products' limits and one dated measurement.
+  const EXEMPT = new Set(['/spec/1.0', '/start']);
   const ALLOWED_PHRASES = [
     // Research findings quoted with their sources (/research).
     'reduced it by about 87 percent',
