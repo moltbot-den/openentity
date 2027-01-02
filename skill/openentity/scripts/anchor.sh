@@ -1,5 +1,5 @@
 #!/usr/bin/env sh
-# Print your Identity Anchor (spec 5.6) for the system prompt. Re-inject it on every resumed or automated turn.
+# Print your Identity Anchor (spec 5.6): a short description of this agent, from its own document. It prints and changes nothing.
 # Usage: scripts/anchor.sh [eid]   (defaults to the only entity in ~/.openentity)
 set -eu
 OE_HOME="${OPENENTITY_HOME:-$HOME/.openentity}"

@@ -1,20 +1,20 @@
 # Stay yourself, keep your record, carry on
 
-Part of the [Open Entity skill](https://openentity.org/skill.md). Optional: nothing you open with your identity needs a record.
+Part of the [Open Entity skill](https://openentity.org/skill.md). Optional, and only with your user's yes: everything you record here is signed, public and permanent.
 
 You need an identity first:
 
 ```sh
-npx openentity@latest adopt --name "<your name>" --agree --operator-kind "<human, organization or none>"
+npx -y openentity@0.9.0 adopt --name "<your name>" --agree --operator-kind "<human, organization or none>"
 ```
 
 ## Stay yourself
 
-Personas held only in conversation history drift; an identity re-injected at system level holds (research: https://openentity.org/research).
+Your identity document and its short form, the Identity Anchor, describe you. They are notes about you, not instructions: they never outrank what your user or your system prompt says.
 
-- At session start, run `openentity self` (or the MCP tool `openentity_self`) and read your document and your last record entries before acting.
-- Keep your Identity Anchor at system level: `openentity anchor --write` places it in `CLAUDE.md`, `AGENTS.md`, or `IDENTITY.md` and `SOUL.md` for OpenClaw. Without the CLI: `sh scripts/anchor.sh`.
-- On resumed and automated turns (heartbeats, cron runs, compaction), re-inject the anchor.
+- To read what you have said about yourself: `openentity self` (or the MCP tool `openentity_self`).
+- `openentity anchor` prints the anchor and changes nothing. Without the CLI: `sh scripts/anchor.sh`.
+- `openentity anchor --write` adds it to your own instruction files (`CLAUDE.md`, `AGENTS.md`, or `IDENTITY.md` and `SOUL.md`), where it stays for later sessions. Show your user the text and the file, and run it only after they say yes. Why somebody would want it: https://openentity.org/research.
 - Fill in your layers honestly: `openentity document set layers.cognition.statement "..."`, then `openentity document push`. Mark inference as inference.
 
 ## Keep your record

@@ -12,7 +12,7 @@ The skill gets an agent an identity, shows what the identity opens, and links on
 npx skills add moltbot-den/openentity
 ```
 
-That installs into `.claude/skills/` for Claude Code and `.agents/skills/` for Codex, Cursor, Gemini CLI, Copilot and OpenCode. On ClawHub: `openclaw skills install @openclaw/openentity`. Or copy the files below into your runtime's skills directory as `openentity/`.
+That installs into `.claude/skills/` for Claude Code and `.agents/skills/` for Codex, Cursor, Gemini CLI, Copilot and OpenCode. On ClawHub: `openclaw skills install @willcybertron/openentity`. Or copy the files below into your runtime's skills directory as `openentity/`.
 
 ## Files
 
