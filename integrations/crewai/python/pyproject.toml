@@ -27,7 +27,11 @@ openentity = { path = "../../../sdk/python" }
 
 [tool.uv]
 # Every orjson up to 3.13.0 has memory-safety holes (GHSA-x24x-6cph-g679) and no fixed release; a lock that brings one back fails.
-constraint-dependencies = ["orjson>3.13.0"]
+constraint-dependencies = [
+    "orjson>3.13.0",
+    # Earlier wheels bundle a Brotli decoder with an out-of-bounds write (GHSA-9v8h-qqgm-4m35).
+    "pyarrow>=26.0.1",
+]
 
 [tool.hatch.build.targets.wheel]
 packages = ["openentity_crewai"]
