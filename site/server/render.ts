@@ -327,7 +327,9 @@ export function keepFilters(html: string, query: URLSearchParams): string {
 /** /observers from GET /v1/observers. */
 export function renderObservers(res: unknown): string {
   const rows = list(res, 'observers');
-  if (!rows.length) return '<p>No observer is accredited yet.</p>';
+  const asked = list(res, 'asked');
+  const waiting = asked.length ? `<p>Asked, not decided, and counting for nothing until a person has decided: ${asked.map((o) => `${esc(o.name ?? o.did)} (<code>${esc(o.did)}</code>, ${date(o.asked_at)})`).join('; ')}.</p>` : '';
+  if (!rows.length) return '<p>No observer is accredited yet.</p>' + waiting;
   return `<table><thead><tr><th>Observer</th><th>Accredited</th><th>Methodology</th></tr></thead><tbody>${rows
     .map(
       (o) =>
@@ -335,7 +337,7 @@ export function renderObservers(res: unknown): string {
           httpUrl(o.methodology_url ?? o.trust_policy_url) ? `<a href="${esc(httpUrl(o.methodology_url ?? o.trust_policy_url))}" rel="nofollow">Methodology and trust policy</a>` : ''
         }</td></tr>`,
     )
-    .join('')}</tbody></table>`;
+    .join('')}</tbody></table>` + waiting;
 }
 
 /** Founding Entities from GET /v1/founding. */

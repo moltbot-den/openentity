@@ -6,7 +6,7 @@ import { handle } from "hono/aws-lambda";
 import { s3Blobs } from "../../registry/src/blob.ts";
 import { type Db, dataApiDb } from "../../registry/src/db.ts";
 import type { Env } from "../../registry/src/env.ts";
-import { incorporate, app as registry, scheduled, socialTick, videoRun } from "../../registry/src/index.ts";
+import { accreditObserver, incorporate, app as registry, scheduled, socialTick, videoRun } from "../../registry/src/index.ts";
 import { backfillObjects } from "../../registry/src/log.ts";
 import { logged } from "../../registry/src/reqlog.ts";
 import { createSite, fsAssets } from "../../site/server/index.ts";
@@ -122,6 +122,7 @@ const onHttp = handle(http);
 export const handler = async (event: any, context: any) => {
   if (event?.source === "openentity.job") {
     // One-off, by `aws lambda invoke`: write objects/<date>.jsonl for every past day that lacks one (idempotent).
+    if (event.job === "accredit-observer") return accreditObserver((await boot()).env, String(event.did)); // the steward approved this applicant (spec 8.4)
     return event.job === "backfill-objects" ? backfillObjects((await boot()).env, new Date(Date.now() - 86400_000).toISOString().slice(0, 10)) : undefined;
   }
   if (event?.source !== "openentity.cron") return onHttp(event, context);

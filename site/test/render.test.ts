@@ -211,6 +211,8 @@ describe('observer links', () => {
     const html = renderObservers({ observers: [{ did: 'did:web:o.example', name: 'O', methodology_url: 'javascript:alert(1)' }] });
     expect(html).not.toContain('javascript:');
     expect(renderObservers({ observers: [{ did: 'did:web:o.example', methodology_url: 'https://o.example/m' }] })).toContain('href="https://o.example/m"');
+    const asked = renderObservers({ observers: [], asked: [{ did: 'did:web:a.example', name: '<b>A</b>', asked_at: '2027-01-02T00:00:00Z' }] });
+    expect(asked).toMatch(/Asked, not decided.*&lt;b&gt;A&lt;\/b&gt;.*did:web:a\.example/);
   });
 });
 

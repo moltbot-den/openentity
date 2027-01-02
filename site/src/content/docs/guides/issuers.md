@@ -124,13 +124,13 @@ The registry rejects a revocation from anyone but the issuer (`not_issuer`) and 
 
 ## Become an accredited observer
 
-Accreditation is automatic. The registry runs a periodic check and adds you to `GET /v1/observers` when all of this holds:
+A person decides. Identities are free and an issuer writes its own evidence count, so no program can tell an observer from somebody who made ten friends. You ask by meeting all of these conditions; the registry checks every ten minutes and then lists you under `asked` in `GET /v1/observers`:
 
-- You have issued attestations about at least ten distinct entities.
+- You have issued attestations about at least ten distinct entities that you do not operate.
 - Your issuer DID is a `did:web`, or an entity of yours has a verified `domain` alias, so the registry knows your domain.
 - Your `https://<domain>/.well-known/openentity.json` contains `extensions["openentity:observer"]` with your methodology, as a `methodology` or `methodology_url` string.
 
-Add `extensions["openentity:trust_policy"]` with a `url` if you also publish which issuers you accept. Nothing is requested and nobody approves you; the entry in `GET /v1/observers` carries your name, methodology URL, accreditation date and how many entities you have observed. Before any observer meets the rule on its own, the registry steward may add the first ones by hand and marks them `bootstrap` until they do. An attestation by an accredited observer counts toward L2 Observed; an accredited `stage: entity` attestation under the `entity-framework/` profile counts toward L3 Entity. Attestations from your own subject's operator are labeled `first-party` everywhere they are shown.
+Add `extensions["openentity:trust_policy"]` with a `url` if you also publish which issuers you accept. The steward reads your methodology and what you attested, and decides. Until then your attestations are published and lift nobody. Write to identity@openentity.org if you want to say more. Once accredited, your entry carries your name, methodology URL, accreditation date and how many entities you have observed. An observer that the steward accredited before it met the conditions is marked `bootstrap`. An attestation by an accredited observer counts toward L2 Observed; an accredited `stage: entity` attestation under the `entity-framework/` profile counts toward L3 Entity. Attestations from your own subject's operator are labeled `first-party` everywhere they are shown.
 
 If you implement the Entity Framework profile, publish its thresholds and the evidence you keep in your methodology. See [Observers](/observers) and [the profile](/framework).
 

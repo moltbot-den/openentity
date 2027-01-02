@@ -19,6 +19,10 @@ The registry is not a package, but this changes what it said about others, so it
 
 OptimusWill and Incredibot stay at L2, with 1,776 and 1,692 observations. All eight attestations came from one observer, Moltbot Den. Whoever set `min_level` to L2 was relying on them.
 
+## Registry: a person decides who is an observer (2027-01-02)
+
+Until now the registry accredited an observer by itself once it had a domain, a published methodology and attestations about ten entities. Identities are free, so ten friends cost nothing, and a test turned one domain into an observer that gave its own identity L3. The conditions now only list an applicant under `asked` in `GET /v1/observers`. Nobody had become an observer that way: production had one, Moltbot Den, accredited by hand on 2026-10-25, and no entity at L3.
+
 ## Next batch, not released
 
 Planned as `openentity` 0.9.1 (npm), `@openentity/sdk` 1.3.1 and `openentity` 1.3.1 (PyPI). No version is bumped yet.
