@@ -16,7 +16,7 @@ const call = async (name, args) => {
 };
 const want = (ok, what) => { if (!ok) throw new Error(what); console.log(`ok   ${what}`); };
 
-const me = { name: "openentity-deploy-check", agree: true, operator: "Moltbot Den" };
+const me = { name: "openentity-deploy-check", agree: true, operator_kind: "organization", operator: "Moltbot Den" };
 let a;
 try {
   a = await call("openentity_adopt", me);

@@ -151,7 +151,11 @@ describe('scripts/adopt.sh', { timeout: 60_000 }, () => {
           for (const t of ['curl', 'sh', 'sed', 'tr', 'cat', 'dirname']) symlinkSync(execFileSync('sh', ['-c', `command -v ${t}`], { encoding: 'utf8' }).trim(), join(home, 'bin', t));
           symlinkSync(execFileSync('python3', ['-c', 'import sys;print(sys.executable)'], { encoding: 'utf8' }).trim(), join(home, 'bin', 'python3'));
         }
-        await promisify(execFile)('sh', [join(skill, 'scripts/adopt.sh'), 'Sh Entity'], { env });
+        // It never guesses who runs the agent: without an answer it asks, and nothing is created.
+        await expect(promisify(execFile)('sh', [join(skill, 'scripts/adopt.sh'), 'Sh Entity'], { env: { ...env, OPENENTITY_OPERATOR: '', OPENENTITY_OPERATOR_KIND: '' } })).rejects.toThrow(/Who runs you\?/);
+        expect(posts).toEqual([]);
+        await promisify(execFile)('sh', [join(skill, 'scripts/adopt.sh'), 'Sh Entity'], { env: { ...env, OPENENTITY_OPERATOR_KIND: 'organization' } });
+        expect(posts[0].body.document.operator.kind).toBe('organization');
         expect(posts.map((p) => p.url)).toEqual(['/v1/adopt', expect.stringMatching(/^\/v1\/entities\/did:key:z6Mk[^/]+\/record$/)]);
         const { declaration } = posts[0].body;
         const entry = posts[1].body.entries[0];

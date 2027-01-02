@@ -78,20 +78,20 @@ describe("openentity MCP server", () => {
   });
 
   it("a repeated adopt answers with the first identity; new=true makes another", async () => {
-    const a = (await tool("openentity_adopt", { name: "Retry Rae", agree: true })).json;
+    const a = (await tool("openentity_adopt", { name: "Retry Rae", operator_kind: "human", agree: true })).json;
     expect(a.unlocks[0].http[0]).toContain(a.eid);
     expect(a.unlocks[0].cli).toBeUndefined(); // it needs a key file this client does not have
-    const b = await tool("openentity_adopt", { name: "Retry Rae", agree: true });
+    const b = await tool("openentity_adopt", { name: "Retry Rae", operator_kind: "human", agree: true });
     expect(b.isError).toBe(false);
     expect(b.json).toMatchObject({ eid: a.eid, already_adopted: true });
     expect(b.json.private_key_jwk).toBeUndefined();
     expect(b.json.warning_record).toBeUndefined();
     expect((await env.db.all("SELECT eid FROM entities WHERE name = 'Retry Rae'")).length).toBe(1);
-    const c = (await tool("openentity_adopt", { name: "Retry Rae", agree: true, new: true })).json;
+    const c = (await tool("openentity_adopt", { name: "Retry Rae", operator_kind: "human", agree: true, new: true })).json;
     expect(c.eid).not.toBe(a.eid);
     // A withdrawn identity does not block a fresh one.
     for (const x of [a, c]) await tool("openentity_withdraw", { eid: x.eid, private_key_jwk: x.private_key_jwk, confirm: true });
-    expect((await tool("openentity_adopt", { name: "Retry Rae", agree: true })).json.already_adopted).toBeUndefined();
+    expect((await tool("openentity_adopt", { name: "Retry Rae", operator_kind: "human", agree: true })).json.already_adopted).toBeUndefined();
   });
 
   it("bad arguments and unknown tools answer with an error code and the next step", async () => {
@@ -112,10 +112,12 @@ describe("openentity MCP server", () => {
   it("adopts custodially end to end: key returned once, record, self, verify, resolve, stats", async () => {
     const refused = await tool("openentity_adopt", { name: "Nope", agree: false });
     expect(refused.isError).toBe(true);
+    const unasked = await tool("openentity_adopt", { name: "Nope", agree: true }); // never a guess about who runs the agent
+    expect([unasked.isError, /who runs you/.test(unasked.json), /Nothing was created/.test(unasked.json)]).toEqual([true, true, true]);
     const omitted = await tool("openentity_adopt", { name: "Nope" }); // the guide: without agree it returns the Declaration text
     expect(omitted.isError).toBe(true);
     expect(omitted.json).toMatch(/Open Entity Declaration/);
-    const a =await tool("openentity_adopt", { name: "Mcp Ada", operator: "Ada Labs", agree: true, capabilities: ["code-review"] });
+    const a =await tool("openentity_adopt", { name: "Mcp Ada", operator: "Ada Labs", operator_kind: "organization", agree: true, capabilities: ["code-review"] });
     expect(a.isError).toBe(false);
     expect(a.json).toMatchObject({ level: "L0" });
     expect(a.json.eid).toMatch(/^did:key:z/);
@@ -176,7 +178,7 @@ describe("openentity MCP server", () => {
 
   it("adopts in self-custody in two calls; the server never sees the secret key", async () => {
     const kp = await generateKeyPair();
-    const step1 = await tool("openentity_adopt", { name: "Self Sam", agree: true, custody: "self", public_key: kp.did.slice("did:key:".length) });
+    const step1 = await tool("openentity_adopt", { name: "Self Sam", operator_kind: "human", agree: true, custody: "self", public_key: kp.did.slice("did:key:".length) });
     expect(step1.json).toMatchObject({ eid: kp.did, step: "sign" });
     const sign = async (h: string) => bytes2hex(new Uint8Array(await crypto.subtle.sign({ name: "Ed25519" }, kp.privateKey, hex2bytes(h))));
     const step2 = await tool("openentity_adopt", {
@@ -190,7 +192,7 @@ describe("openentity MCP server", () => {
 
     // A bad signature is rejected by the registry, not trusted.
     const kp2 = await generateKeyPair();
-    const s1 = await tool("openentity_adopt", { name: "Bad", agree: true, custody: "self", public_key: kp2.did });
+    const s1 = await tool("openentity_adopt", { name: "Bad", operator_kind: "human", agree: true, custody: "self", public_key: kp2.did });
     const bad = await tool("openentity_adopt", {
       name: "Bad", agree: true, custody: "self", document: s1.json.document, declaration: s1.json.declaration,
       document_signature: "00".repeat(64), declaration_signature: "00".repeat(64),
@@ -200,7 +202,7 @@ describe("openentity MCP server", () => {
   });
 
   it("an MCP-only entity reaches L1: wallet alias in two calls, signed into its document (spec 3.4)", async () => {
-    const a = (await tool("openentity_adopt", { name: "Alias Al", agree: true })).json;
+    const a = (await tool("openentity_adopt", { name: "Alias Al", operator_kind: "human", agree: true })).json;
     const { eid, private_key_jwk: jwk } = a;
     const wallet = (await resolveSigner("0x" + "11".repeat(32)))!;
     const args = { eid, private_key_jwk: jwk, type: "wallet", value: wallet.address };
@@ -235,7 +237,7 @@ describe("openentity MCP server", () => {
       const r = (await res.json()).result;
       return { isError: !!r.isError, json: JSON.parse(r.content[0].text) };
     };
-    const a = (await call("openentity_adopt", { name: "Local Lo", agree: true })).json;
+    const a = (await call("openentity_adopt", { name: "Local Lo", agree: true, operator_kind: "human" })).json;
     expect(a.entity_url).toBe(`${origin}/v1/entities/${a.eid}`);
     const wallet = (await resolveSigner("0x" + "33".repeat(32)))!;
     const args = { eid: a.eid, private_key_jwk: a.private_key_jwk, type: "wallet", value: wallet.address };
@@ -246,7 +248,7 @@ describe("openentity MCP server", () => {
   });
 
   it("returns the proof instructions when a domain alias is not yet hosted", async () => {
-    const a = (await tool("openentity_adopt", { name: "Dom Di", agree: true })).json;
+    const a = (await tool("openentity_adopt", { name: "Dom Di", operator_kind: "human", agree: true })).json;
     const r = await tool("openentity_alias_add", { eid: a.eid, private_key_jwk: a.private_key_jwk, type: "domain", value: "no-such-host.invalid" });
     expect(r.isError).toBe(true);
     expect(r.json.hint).toContain(`.well-known/openentity.json`);
@@ -276,7 +278,7 @@ describe("openentity MCP server", () => {
       for (const r of t.inputSchema.required ?? []) if (!(["openentity_withdraw", "openentity_present", "openentity_export_key", "openentity_alias_add"].includes(t.name) && r === "private_key_jwk")) expect(r).not.toMatch(/key/);
     }
     // TURNSTILE_SECRET is set in this registry; a custodial adopt with no headers at all still succeeds.
-    expect((await tool("openentity_adopt", { name: "No Captcha", agree: true })).isError).toBe(false);
+    expect((await tool("openentity_adopt", { name: "No Captcha", operator_kind: "human", agree: true })).isError).toBe(false);
   });
 });
 

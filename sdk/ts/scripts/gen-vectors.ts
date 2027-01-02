@@ -66,6 +66,7 @@ export async function buildVectors(): Promise<Record<string, object>> {
       kp: a,
       name: "Vector Entity",
       description: "A test entity whose key comes from a published throwaway seed.",
+      operator: { kind: "none", custody: "entity", can_change: [] },
       created: T0,
       extra: {
         declaration: {

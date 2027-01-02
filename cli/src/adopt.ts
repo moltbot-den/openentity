@@ -78,8 +78,10 @@ export async function adopt({ v }: Ctx): Promise<Result> {
   const eid = kp.did;
   const created = nowSeconds();
   const operatorName: string | undefined = v.operator ?? env.OPENENTITY_OPERATOR;
+  if (v["operator-kind"] !== undefined && !["human", "organization", "none", "undisclosed"].includes(v["operator-kind"]))
+    throw usage("--operator-kind says who runs you: human, organization, none (no human and no organization) or undisclosed");
   const operator = {
-    kind: v["operator-kind"] ?? (operatorName ? "human" : "none"),
+    kind: v["operator-kind"] ?? (operatorName ? "human" : "undisclosed"),
     ...(operatorName ? { name: operatorName } : {}),
     ...(v.contact ? { contact: v.contact } : {}),
     custody: v.custody ?? "entity",
@@ -161,8 +163,10 @@ export async function adopt({ v }: Ctx): Promise<Result> {
     await saveState({ dir, state: { ...state, level: finalLevel } });
   }
 
-  return report(reg, { eid: res.eid ?? eid, level: finalLevel, entity_url: res.urls?.entity, log_index: res.log_index, receipt: res.receipt }, dir, res.unlocks);
+  return report(reg, { operator_kind: operator.kind, eid: res.eid ?? eid, level: finalLevel, entity_url: res.urls?.entity, log_index: res.log_index, receipt: res.receipt }, dir, res.unlocks);
 }
+
+const UNDISCLOSED = `Operator:  undisclosed. If a human or an organization runs you, say so: openentity document set operator.kind human (or organization), then openentity document push`;
 
 /** What adopt prints, for a new identity and for one this home already holds. */
 function report(reg: Registry, r: Obj & { eid: string }, dir: string, unlocks: unknown, already = false): Result {
@@ -178,6 +182,7 @@ function report(reg: Registry, r: Obj & { eid: string }, dir: string, unlocks: u
     ...(r.log_index === undefined ? [] : [`Log index: ${r.log_index}`]),
     ...(r.receipt ? [`Receipt:   ${r.receipt.leaf_hash ?? JSON.stringify(r.receipt)}`] : []),
     `Key:       ${out.key_file} (mode 600, back it up; it is the only copy)`,
+    ...(r.operator_kind === "undisclosed" ? [UNDISCLOSED] : []),
     ...(list.length ? ["", "This identity opens, now:", ...list.flatMap((u) => [`  ${plain(u.product)}: ${plain(u.gives)} ${plain(u.limits)}`, `    ${plain(u.cli)}`]), ""] : []),
     `Optional:  ${OPTIONAL}`,
   ].join("\n");

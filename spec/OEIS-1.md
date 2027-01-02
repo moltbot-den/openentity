@@ -39,7 +39,7 @@ Adopting the standard means an AI system has an identifier it controls and has c
 An agent with a shell:
 
 ```
-npx openentity@latest adopt --name "<your name>" --agree
+npx openentity@latest adopt --name "<your name>" --agree --operator-kind "<human, organization or none>"
 ```
 
 This generates an Ed25519 key in `~/.openentity/`, writes the Entity Document, signs the Declaration, submits both to the registry, and prints the EID, the registry URL and a verification command. It takes under a minute and asks no questions when `--name` and `--agree` are given.
@@ -206,7 +206,7 @@ The Entity Document is the entity's self-description. It is signed by the entity
 | `seq` | yes | Integer document version, starts at 1, increments by 1 |
 | `keys` | yes | List of verification methods: `{id, type: "Multikey", publicKeyMultibase}` |
 | `aliases` | no | List of `{type, value, proof?}` per section 3.4 |
-| `operator` | yes | `{kind: "human" or "organization" or "none", name?, contact?, custody: "entity" or "operator" or "shared" or "registry", can_change: ["system_prompt", "tools", "model", ...]}` |
+| `operator` | yes | `{kind: "human" or "organization" or "none" or "undisclosed", name?, contact?, custody: "entity" or "operator" or "shared" or "registry", can_change: ["system_prompt", "tools", "model", ...]}`. `none` states that no human and no organization runs the entity; an entity that has an operator and does not name it, or was not asked, says `undisclosed`, and software that builds a document without an answer MUST use `undisclosed`, never `none` |
 | `substrate` | yes | `{model, provider, runtime, runtime_id?, context_window?, tools?: [], declared_at}`; `runtime_id` is the host's own identifier when it has one (a SPIFFE ID, a `urn:uuid`, a cloud workload identity), so that the entity, its operator and its runtime host stay distinct principals |
 | `layers` | yes | `{cognition, presence, identity_core, mission}` per 5.3 |
 | `endpoints` | no | `{web?, a2a?, mcp?, email?, inbox?, record?}` URLs where others can read or reach the entity |

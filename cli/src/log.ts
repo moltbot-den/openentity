@@ -78,7 +78,7 @@ export async function logCmd({ args, v }: Ctx): Promise<Result> {
     if (!Number.isInteger(i) || i < 0) throw usage("log proof <index>");
     const { sth } = await checkpointCheck(reg);
     const r = await inclusionCheck(reg, i, sth);
-    if (r.pending) return { json: { index: i, tree_size: sth.tree_size, pending: true, retry_after_seconds: 60, leaf: r.leaf }, text: r.detail };
+    if (r.pending) return { json: { index: i, tree_size: sth.tree_size, pending: true, retry_after_seconds: 60, leaf: r.leaf }, text: r.detail, code: EXIT.PENDING };
     const proof = await reg.get(`/v1/log/proof/${i}?tree_size=${sth.tree_size}`);
     return { json: { ...proof, verified: r.ok, leaf: r.leaf }, text: `${r.detail}\n${pretty(proof)}`, code: r.ok ? 0 : EXIT.VERIFY };
   }
@@ -177,7 +177,21 @@ export async function verifyRecord(entries: Obj[], eid: string): Promise<Check[]
   return checks;
 }
 
-export async function verifyCmd({ args, v }: Ctx): Promise<Result> {
+/** Checks, and while something is only not yet in the log, waits for the next checkpoint (about a minute) and checks again. */
+export async function verifyCmd(c: Ctx): Promise<Result> {
+  const wait = Number(c.v["max-wait"] ?? 90);
+  if (!Number.isInteger(wait) || wait < 0 || wait > 600) throw usage("--max-wait is a number of seconds from 0 to 600");
+  const until = Date.now() + wait * 1000;
+  let r = await verifyOnce(c);
+  if (r.code === EXIT.PENDING && wait) c.say?.(`Written moments ago and not yet in the log. Waiting up to ${wait} seconds (--max-wait 0 does not wait)...`);
+  while (r.code === EXIT.PENDING && Date.now() < until) {
+    await new Promise((ok) => setTimeout(ok, Math.min(10_000, until - Date.now())));
+    r = await verifyOnce(c);
+  }
+  return r;
+}
+
+async function verifyOnce({ args, v }: Ctx): Promise<Result> {
   const target = args[0];
   if (!target) throw usage("verify <file-or-url-or-eid>");
   let checks: Check[] = [];
@@ -226,7 +240,7 @@ export async function verifyCmd({ args, v }: Ctx): Promise<Result> {
   const pending = ok && checks.some((c) => c.pending);
   return {
     json: { target, ok, ...(pending ? { pending, retry_after_seconds: 60 } : {}), checks },
-    text: checks.map((c) => `${c.ok ? (c.pending ? "wait" : "ok  ") : "FAIL"} ${c.name}${c.detail ? `: ${c.detail}` : ""}`).join("\n") + `\n${pending ? "VERIFIED, except what is not yet in the log: run verify again in 60 seconds" : ok ? "VERIFIED" : "VERIFICATION FAILED"}`,
-    code: ok ? 0 : EXIT.VERIFY,
+    text: checks.map((c) => `${c.ok ? (c.pending ? "wait" : "ok  ") : "FAIL"} ${c.name}${c.detail ? `: ${c.detail}` : ""}`).join("\n") + `\n${pending ? "NOT YET IN THE LOG. Everything else is verified. Run verify again in 60 seconds" : ok ? "VERIFIED" : "VERIFICATION FAILED"}`,
+    code: pending ? EXIT.PENDING : ok ? 0 : EXIT.VERIFY,
   };
 }

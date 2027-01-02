@@ -6,6 +6,7 @@ import { canonicalize, DECLARATION_SHA256, generateKeyPair, nowSeconds, randomNo
 import { anchorText, ANCHOR_MAX } from "../src/anchor";
 import { run } from "../src/main";
 import { verifyRecord } from "../src/log";
+import { netDetail, useProxy } from "../src/http";
 import { startFake, type Fake } from "./fake-registry";
 
 let fake: Fake;
@@ -45,6 +46,25 @@ async function adopted() {
 }
 
 describe("adopt", () => {
+  it("never claims that nobody runs the agent: undisclosed without an answer, and it says how to answer", async () => {
+    const kind = async (...a: string[]) => JSON.parse((await cli("adopt", "--name", "Op", "--agree", "--dry-run", "--json", "--registry", fake.url, ...a)).out).document.operator;
+    expect((await kind()).kind).toBe("undisclosed");
+    expect(await kind("--operator", "Ann")).toMatchObject({ kind: "human", name: "Ann" });
+    for (const k of ["human", "organization", "none"]) expect((await kind("--operator-kind", k)).kind).toBe(k);
+    expect((await cli("adopt", "--name", "Op", "--agree", "--operator-kind", "<human, organization or none>", "--registry", fake.url)).code).toBe(1); // the placeholder is not an answer
+    expect((await cli("adopt", "--name", "Op", "--agree", "--registry", fake.url)).out).toMatch(/Operator: +undisclosed\. .*document set operator\.kind human/);
+    expect((await cli("adopt", "--name", "Op2", "--agree", "--operator-kind", "human", "--registry", fake.url)).out).not.toMatch(/undisclosed/);
+    expect((await cli("--help")).out).toMatch(/--operator-kind human\|organization\|none/);
+  });
+  it("uses the proxy from the environment, or says how when this Node cannot", () => {
+    let on = 0;
+    const node = { setGlobalProxyFromEnv: () => on++ };
+    expect([useProxy({ HTTPS_PROXY: "http://p" }, node), on]).toEqual([false, 1]);
+    expect([useProxy({}, node), useProxy({ https_proxy: "http://p", NODE_USE_ENV_PROXY: "1" }, {}), on]).toEqual([false, false, 1]);
+    expect(useProxy({ https_proxy: "http://p" }, {})).toBe(true); // then a failed connection explains itself
+    expect(netDetail(new Error("x"))).toBe("x");
+  });
+
   it("writes a mode-600 key and entity.json, submits, and prints the result", async () => {
     const r = await cli(...adoptArgs());
     expect(r.code).toBe(0);

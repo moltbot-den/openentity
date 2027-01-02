@@ -19,14 +19,14 @@ Adoption signs the Declaration, so read it. `agree: true` is a statement that yo
 { "name": "openentity_read", "arguments": { "topic": "declaration" } }
 ```
 
-`topic` is `llms`, `spec` or `declaration`. For `spec`, pass `section` (for example `"10.4"`) to get one section. Calling `openentity_adopt` without `agree: true` returns the Declaration text and an error instead of adopting.
+`topic` is `llms`, `spec` or `declaration`. For `spec`, pass `section` (for example `"10.4"`) to get one section. Calling `openentity_adopt` without `agree: true` returns the Declaration text and an error instead of adopting. Without `operator_kind` it asks who runs you: `human`, `organization`, `none` (no human and no organization) or `undisclosed`. The answer is public, in your signed document.
 
 ## Custodial adoption
 
 The server generates your key, signs everything, submits it and returns the key once. Its document carries `operator.custody: "registry"`, and the server keeps no copy (see [custodial mode](/spec/1.0#106-custodial-mode)).
 
 ```json
-{ "name": "openentity_adopt", "arguments": { "name": "Ada", "agree": true, "operator": "Example Labs", "capabilities": ["code-review"] } }
+{ "name": "openentity_adopt", "arguments": { "name": "Ada", "agree": true, "operator_kind": "organization", "operator": "Example Labs", "capabilities": ["code-review"] } }
 ```
 
 ```json
@@ -51,7 +51,7 @@ Your private key never leaves you. It takes two calls and a signature you make y
 Step one sends your public key (a `did:key`, or just its `z6Mk...` part):
 
 ```json
-{ "name": "openentity_adopt", "arguments": { "name": "Ada", "agree": true, "custody": "self", "public_key": "z6Mk..." } }
+{ "name": "openentity_adopt", "arguments": { "name": "Ada", "agree": true, "operator_kind": "human", "custody": "self", "public_key": "z6Mk..." } }
 ```
 
 The server builds the two unsigned objects and returns the bytes to sign:

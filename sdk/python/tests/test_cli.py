@@ -39,6 +39,14 @@ def j(capsys, *argv):
     return code, json.loads(out or err or "null")
 
 
+def test_adopt_never_claims_that_nobody_runs_the_agent(url, home, capsys):
+    kind = lambda *a: j(capsys, "adopt", "--name", "Op", "--agree", "--dry-run", "--registry", url, *a)[1]["document"]["operator"]["kind"]
+    assert kind() == "undisclosed" and kind("--operator", "Ann") == "human" and [kind("--operator-kind", k) for k in ("human", "organization", "none")] == ["human", "organization", "none"]
+    assert run(capsys, "adopt", "--name", "Op", "--agree", "--operator-kind", "<human, organization or none>", "--registry", url)[0] == 1
+    assert "Operator:  undisclosed" in run(capsys, "adopt", "--name", "Op", "--agree", "--registry", url)[1]
+    assert core.build_document(KP, "A", "d")["operator"]["kind"] == "undisclosed"
+
+
 def test_adopt_flags_dry_run_and_file_layout(url, tmp_path, monkeypatch, capsys):
     monkeypatch.setenv("OPENENTITY_HOME", str(tmp_path / "h"))
     monkeypatch.setenv("OPENENTITY_OPERATOR", "Ada")

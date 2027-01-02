@@ -22,7 +22,7 @@ from datetime import datetime
 from . import __version__, agent, client, core, issuer, schema, wag
 from .errors import InvalidInputError, OpenEntityError, VerificationError
 
-EXIT_OK, EXIT_USAGE, EXIT_NETWORK, EXIT_VERIFY, EXIT_REJECTED, EXIT_STATE = range(6)  # same codes as the npm CLI
+EXIT_OK, EXIT_USAGE, EXIT_NETWORK, EXIT_VERIFY, EXIT_REJECTED, EXIT_STATE, EXIT_PENDING = range(7)  # same codes as the npm CLI
 OPTIONAL = ('Record your first stance: openentity record stance --type refusal --reason values --cost low --context "what happened, no private content"'
              '   (arcs: openentity record arc open --id <slug> --title "<title>")')
 
@@ -307,7 +307,7 @@ def _parser() -> argparse.ArgumentParser:
             p.add_argument(f"--{b}", dest=b.replace("-", "_"), action="store_true")
         return p
 
-    add("adopt", "adopt the Open Entity Identity Standard (again with the same name: returns the identity this home holds; --new makes a second one)", bools=("agree", "dry-run", "new"),
+    add("adopt", "adopt the Open Entity Identity Standard (again with the same name: returns the identity this home holds; --new makes a second one). --operator-kind human, organization or none says who runs you; left out, the document says undisclosed", bools=("agree", "dry-run", "new"),
         flags=("name", "description", "operator", "operator-kind", "contact", "custody", "model", "provider", "runtime", "capabilities", "wallet", "erc8004", "chain"))
     add("whoami", "show the current entity")
     add("self", "show the entity document and the last local record entries", flags=("entries",)).set_defaults(entries="10")
@@ -319,7 +319,7 @@ def _parser() -> argparse.ArgumentParser:
             bools=("conflict", "no-push"))
     r.set_defaults(conflict=False)
     add("alias", "add domain|wallet|erc8004|platform <value>", "sub", "type?", "value?", flags=("wallet", "chain", "signature"))
-    add("verify", "verify an EID, URL or file", "target")
+    add("verify", "verify an EID, URL or file; waits up to 90 seconds (--max-wait) for a new entry to reach the log, then exits 6", "target", flags=("max-wait",))
     add("resolve", "resolve a did:key, did:web, did:webvh, did:pkh or did:plc", "did")
     add("present", "answer a verifier's challenge", flags=("audience", "nonce"), bools=("no-attestations",))
     add("verify-presentation", "verify a Presentation file offline", "file", flags=("audience", "nonce"))
@@ -373,6 +373,8 @@ def _report_adopt(reg: Reg, r: dict, d: pathlib.Path, unlocks, already: bool = F
             *([f"Log index: {r['log_index']}"] if r.get("log_index") is not None else []),
             *([f"Receipt:   {rc.get('leaf_hash', json.dumps(rc)) if isinstance(rc, dict) else rc}"] if rc else []),
             f"Key:       {out['key_file']} (mode 600, back it up; it is the only copy)"]
+    if r.get("operator_kind") == "undisclosed":
+        text.append("Operator:  undisclosed. If a human or an organization runs you, say so: openentity document set operator.kind human (or organization), then openentity document push")
     if found:
         text += ["", "This identity opens, now:"]
         for u in found:
@@ -433,7 +435,9 @@ def _adopt(args):
     kp = core.KeyPair()
     created = core.now_seconds()
     op_name = args.operator or os.environ.get("OPENENTITY_OPERATOR")
-    operator = {"kind": args.operator_kind or ("human" if op_name else "none"), **({"name": op_name} if op_name else {}),
+    if args.operator_kind not in (None, "human", "organization", "none", "undisclosed"):
+        raise _usage("--operator-kind says who runs you: human, organization, none (no human and no organization) or undisclosed")
+    operator = {"kind": args.operator_kind or ("human" if op_name else "undisclosed"), **({"name": op_name} if op_name else {}),
                 **({"contact": args.contact} if args.contact else {}), "custody": args.custody or "entity", "can_change": []}
     substrate = ({"model": args.model or "unknown", "provider": args.provider or "unknown", "runtime": args.runtime or "unknown", "declared_at": created}
                  if args.model or args.provider or args.runtime else None)
@@ -483,7 +487,7 @@ def _adopt(args):
         except (client.RegistryError, urllib.error.URLError, TimeoutError):
             pass
         _write_json(d / "state.json", state)
-    return _report_adopt(reg, {"eid": res.get("eid", kp.did), "level": state["level"], "entity_url": (res.get("urls") or {}).get("entity"),
+    return _report_adopt(reg, {"operator_kind": operator["kind"], "eid": res.get("eid", kp.did), "level": state["level"], "entity_url": (res.get("urls") or {}).get("entity"),
                                "log_index": res.get("log_index"), "receipt": res.get("receipt")}, d, res.get("unlocks"))
 
 
@@ -1170,12 +1174,26 @@ def _report(target: str, checks: list[dict]):
         if c["ok"] and _NOT_YET in (c.get("detail") or ""):
             c["pending"] = True
     pending = ok and any(c.get("pending") for c in checks)
-    verdict = "VERIFIED, except what is not yet in the log: run verify again in 60 seconds" if pending else "VERIFIED" if ok else "VERIFICATION FAILED"
+    verdict = "NOT YET IN THE LOG. Everything else is verified. Run verify again in 60 seconds" if pending else "VERIFIED" if ok else "VERIFICATION FAILED"
     text = "\n".join(f"{'wait' if c.get('pending') else 'ok  ' if c['ok'] else 'FAIL'} {c['name']}" + (f": {c['detail']}" if c.get("detail") else "") for c in checks)
-    return {"target": target, "ok": ok, **({"pending": True, "retry_after_seconds": 60} if pending else {}), "checks": checks}, f"{text}\n{verdict}", EXIT_OK if ok else EXIT_VERIFY
+    return {"target": target, "ok": ok, **({"pending": True, "retry_after_seconds": 60} if pending else {}), "checks": checks}, f"{text}\n{verdict}", EXIT_PENDING if pending else EXIT_OK if ok else EXIT_VERIFY
 
 
 def _verify(args):
+    """Checks, and while something is only not yet in the log, waits for the next checkpoint (about a minute) and checks again."""
+    if not re.fullmatch(r"[0-9]{1,3}", args.max_wait or "90") or int(args.max_wait or "90") > 600:
+        raise _usage("--max-wait is a number of seconds from 0 to 600")
+    wait = int(args.max_wait or "90")
+    until, r = time.time() + wait, _verify_once(args)
+    if r[2] == EXIT_PENDING and wait:
+        print(f"Written moments ago and not yet in the log. Waiting up to {wait} seconds (--max-wait 0 does not wait)...", file=sys.stderr)
+    while r[2] == EXIT_PENDING and (left := until - time.time()) > 0:
+        time.sleep(min(10, left))
+        r = _verify_once(args)
+    return r
+
+
+def _verify_once(args):
     t, reg = args.target, Reg(_registry_url(args))
     if t.startswith(("did:", "eid:")):
         ent = reg.get(f"/v1/entities/{t}")
@@ -1223,7 +1241,7 @@ def _log(args):
         _, _, sth = _checkpoint(reg)
         ok, detail, leaf = _inclusion(reg, int(arg), sth)
         if ok and _NOT_YET in detail:
-            return {"index": int(arg), "tree_size": sth["tree_size"], "pending": True, "retry_after_seconds": 60, "leaf": leaf}, detail, EXIT_OK
+            return {"index": int(arg), "tree_size": sth["tree_size"], "pending": True, "retry_after_seconds": 60, "leaf": leaf}, detail, EXIT_PENDING
         proof = reg.get(f"/v1/log/proof/{arg}?tree_size={sth['tree_size']}")
         return {**proof, "verified": ok, "leaf": leaf}, f"{detail}\n{_dump(proof)}", EXIT_OK if ok else EXIT_VERIFY
     if sub == "audit":

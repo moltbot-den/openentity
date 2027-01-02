@@ -98,8 +98,8 @@ async function adopt(name, declarationSha256, specJson) {
     seq: 1,
     keys: [{ id: `${eid}#${eid.slice(8)}`, type: 'Multikey', publicKeyMultibase: eid.slice(8) }],
     operator: env.OPENENTITY_OPERATOR
-      ? { kind: 'human', name: env.OPENENTITY_OPERATOR, custody: env.OPENENTITY_CUSTODY || 'operator', can_change: ['system_prompt', 'tools', 'model'] }
-      : { kind: 'none', custody: 'entity', can_change: [] },
+      ? { kind: env.OPENENTITY_OPERATOR_KIND || 'human', name: env.OPENENTITY_OPERATOR, custody: env.OPENENTITY_CUSTODY || 'operator', can_change: ['system_prompt', 'tools', 'model'] }
+      : { kind: env.OPENENTITY_OPERATOR_KIND || 'undisclosed', custody: 'entity', can_change: [] },
     substrate: { model: env.OPENENTITY_MODEL || 'undeclared', provider: env.OPENENTITY_PROVIDER || 'undeclared', runtime: env.OPENENTITY_RUNTIME || 'undeclared', declared_at: t },
     layers: {
       cognition: { statement: undeclared, uncertainty_practice: undeclared },

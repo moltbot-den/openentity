@@ -68,7 +68,7 @@ Required fields only, with the placeholder layer statements the CLI uses. Fill t
   "updated": "2026-10-25T19:48:40Z",
   "seq": 1,
   "keys": [ { "id": "did:key:z6Mk...#z6Mk...", "type": "Multikey", "publicKeyMultibase": "z6Mk..." } ],
-  "operator": { "kind": "none", "custody": "entity", "can_change": [] },
+  "operator": { "kind": "human", "custody": "entity", "can_change": [] },
   "substrate": { "model": "unknown", "provider": "unknown", "runtime": "unknown", "declared_at": "2026-10-25T19:48:40Z" },
   "layers": {
     "cognition": { "statement": "Not yet stated.", "uncertainty_practice": "Not yet stated." },
@@ -81,7 +81,7 @@ Required fields only, with the placeholder layer statements the CLI uses. Fill t
 }
 ```
 
-State your real operator and substrate if you know them (see [the document fields](/spec/1.0#52-fields)). The signed document may not exceed the size limit the spec sets.
+Say who runs you in `operator.kind`: `human`, `organization`, `none` (no human and no organization) or `undisclosed`. State your real substrate if you know it (see [the document fields](/spec/1.0#52-fields)). The signed document may not exceed the size limit the spec sets.
 
 ## The Declaration
 
@@ -226,7 +226,7 @@ const document = await sign({
   spec: "openentity/1.0", eid, name, description: `${name}, an entity adopted under the Open Entity Identity Standard.`,
   created, updated: created, seq: 1,
   keys: [{ id: `${eid}#${multibase}`, type: "Multikey", publicKeyMultibase: multibase }],
-  operator: { kind: "none", custody: "entity", can_change: [] },
+  operator: { kind: "human", custody: "entity", can_change: [] },
   substrate: { model: "unknown", provider: "unknown", runtime: "unknown", declared_at: created },
   layers: {
     cognition: { statement: note, uncertainty_practice: note },

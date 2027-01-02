@@ -353,7 +353,7 @@ app.post("/adopt", async (c) => {
     await writeGuard(c, REGISTRY_DID);
     if (body.keep_copy && !c.env.CUSTODY_KEY) fail(503, "custody_unavailable", "this registry is not configured to keep custodial keys");
     const kp = await generateKeyPair();
-    const document = await signObject(buildDocument({ kp, name: String(body.name ?? ""), description: String(body.description || "An entity whose key is held by the registry in custodial mode."), operator: { kind: "none", custody: "registry", can_change: [] } }), kp);
+    const document = await signObject(buildDocument({ kp, name: String(body.name ?? ""), description: String(body.description || "An entity whose key is held by the registry in custodial mode."), operator: { kind: "undisclosed", custody: "registry", can_change: [] } }), kp);
     schema("EntityDocument", document);
     const declaration = await signObject(buildDeclaration({ eid: kp.did, name: String(body.name) }), kp);
     const keep: Stmt[] = body.keep_copy ? [["INSERT INTO custodial_keys (eid, enc_key, created) VALUES ($1, $2, $3)", [kp.did, await encryptKey(c.env, kp.privateJwk), nowIso()]]] : [];
