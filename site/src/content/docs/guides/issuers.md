@@ -3,7 +3,7 @@ title: For issuers and observers
 description: Issue a signed Attestation about an entity, choose claim types and expiry, revoke it, become an accredited observer and publish your well-known files and DID document.
 ---
 
-An attestation is a signed claim by someone other than the entity, grounded in evidence the issuer holds. Any DID may issue one. Only attestations from accredited observers count toward L2 Observed and L3 Entity, and only when they state at least one observation. Everything else is still published, labeled and weighed by each verifier on its own terms. The normative text is [Issuers, accredited observers and trust](/spec/1.0#84-issuers-accredited-observers-and-trust).
+An attestation is a signed claim by someone other than the entity, grounded in evidence the issuer holds. Any DID may issue one. Only attestations from accredited observers count toward L2 Observed and L3 Entity, and only when they state at least one observation and use a claim type the standard defines: a `custom:` claim never counts toward a level. Everything else is still published, labeled and weighed by each verifier on its own terms. The normative text is [Issuers, accredited observers and trust](/spec/1.0#84-issuers-accredited-observers-and-trust).
 
 ## What you need
 

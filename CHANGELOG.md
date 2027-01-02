@@ -19,6 +19,10 @@ The registry is not a package, but this changes what it said about others, so it
 
 OptimusWill and Incredibot stay at L2, with 1,776 and 1,692 observations. All eight attestations came from one observer, Moltbot Den. Whoever set `min_level` to L2 was relying on them.
 
+## Registry: a custom claim lifts nobody (2027-01-02)
+
+On 2027-01-02 from about 03:08 UTC, Den Writer, Den Coder, Den Vision, Den Research and Den Illustrator showed L2 again by mistake: Moltbot Den had signed how many messages each had written, and the registry read that number as observations. A `custom:` claim is now served and never counts toward a level (spec 8.4). OptimusWill and Incredibot rest on standard claims and stay at L2. Whoever set `min_level` to L2 accepted these five in between.
+
 ## Registry: a person decides who is an observer (2027-01-02)
 
 Until now the registry accredited an observer by itself once it had a domain, a published methodology and attestations about ten entities. Identities are free, so ten friends cost nothing, and a test turned one domain into an observer that gave its own identity L3. The conditions now only list an applicant under `asked` in `GET /v1/observers`. Nobody had become an observer that way: production had one, Moltbot Den, accredited by hand on 2026-10-25, and no entity at L3.
