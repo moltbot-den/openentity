@@ -183,9 +183,10 @@ const IN = (xs: string[], from = 1) => xs.map((_, i) => `$${from + i}`).join(","
 
 /**
  * Whether an attestation rests on an observation (spec 8.4): it states at least one piece of evidence, and no confidence of zero. Everything
- * else an accredited observer signs (a name on its platform, a score of nothing) is served and lifts nobody.
+ * else an accredited observer signs (a name on its platform, a score of nothing) is served and lifts nobody. Nor does a `custom:` claim: the
+ * standard does not say what it means, so its count can be anything, such as a number of messages.
  */
-export const observed = (a: any): boolean => Number.isInteger(a?.evidence?.count) && a.evidence.count >= 1 && (a.confidence === undefined || a.confidence > 0);
+export const observed = (a: any): boolean => !String(a?.claim_type).startsWith("custom:") && Number.isInteger(a?.evidence?.count) && a.evidence.count >= 1 && (a.confidence === undefined || a.confidence > 0);
 
 async function computeLevel(db: Db, eid: string): Promise<{ level: number | null; label: string | null; supporting: any[] }> {
   const e = await entity(db, eid);
