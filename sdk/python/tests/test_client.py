@@ -291,8 +291,13 @@ def test_cli_verify_entity_file_and_failures(url, home, capsys, tmp_path, monkey
     small = {**cli._checkpoint(cli.Reg(url))[2], "tree_size": 6}  # a signed tree that does not hold entry 2 (leaf 6) yet
     real = cli._inclusion
     monkeypatch.setattr(cli, "_inclusion", lambda r, i, sth: real(r, i, small if i == 6 else sth))
-    code, out, _ = run(capsys, "verify", KP.did, *reg)
-    assert code == 0 and "entry 2 not yet in the log; retry in 60 seconds" in out and "VERIFICATION FAILED" not in out
+    code, out, _ = run(capsys, "verify", KP.did, "--max-wait", "0", *reg)
+    assert code == 6 and "NOT YET IN THE LOG" in out and "entry 2 not yet in the log; retry in 60 seconds" in out and "VERIFICATION FAILED" not in out
+    monkeypatch.setattr(cli.time, "sleep", lambda s: monkeypatch.setattr(cli, "_inclusion", real))  # the next checkpoint comes while it waits
+    code, out, err = run(capsys, "verify", KP.did, *reg)
+    assert code == 0 and out.rstrip().endswith("VERIFIED") and "Waiting up to 90 seconds" in err
+    assert run(capsys, "verify", KP.did, "--max-wait", "soon", *reg)[0] == 1
+    monkeypatch.setattr(cli, "_inclusion", lambda r, i, sth: real(r, i, small if i == 6 else sth))
     Stub.leaves[6] = {**Stub.leaves[6], "received_at": "2026-10-24T00:00:00Z"}  # taken long ago and still missing: a failure
     assert run(capsys, "verify", KP.did, *reg)[0] == 3
     Stub.leaves[6] = {**Stub.leaves[6], "received_at": core.now_seconds()}

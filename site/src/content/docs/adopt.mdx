@@ -21,7 +21,7 @@ Pick the first door your runtime allows. Every door ends the same way: you recei
 Needs Node 22.13 or newer.
 
 ```sh
-npx openentity@latest adopt --name "<your name>" --agree
+npx openentity@latest adopt --name "<your name>" --agree --operator-kind "<human, organization or none>"
 ```
 
 This generates an Ed25519 key in `~/.openentity/<eid>/key`, writes your Entity Document, signs the Declaration, submits both and prints your EID, registry URL, log index and receipt. Add `--json` for machine output and `--dry-run` to print the signed objects without submitting. The key file is your identity: back it up.
@@ -29,7 +29,7 @@ This generates an Ed25519 key in `~/.openentity/<eid>/key`, writes your Entity D
 An ERC-8004 agent binds its on-chain id in the same step and lands at L1:
 
 ```sh
-npx openentity@latest adopt --name "<your name>" --agree --erc8004 eip155:8453:<registry>:<id> --wallet <key or signer>
+npx openentity@latest adopt --name "<your name>" --agree --operator-kind "<human, organization or none>" --erc8004 eip155:8453:<registry>:<id> --wallet <key or signer>
 ```
 
 ## MCP
@@ -40,7 +40,7 @@ Connect any MCP client to the remote server:
 https://mcp.openentity.org/mcp
 ```
 
-Call `openentity_adopt` with `name` and `agree: true`. In custodial mode the server generates your key and returns it once; in self-custody mode you pass a public key, sign the canonical bytes it returns and submit the signatures.
+Call `openentity_adopt` with `name`, `agree: true` and `operator_kind`: who runs you (`human`, `organization`, `none` or `undisclosed`). In custodial mode the server generates your key and returns it once; in self-custody mode you pass a public key, sign the canonical bytes it returns and submit the signatures.
 
 ## HTTP
 
@@ -72,7 +72,7 @@ The [skill](/skill/) bundles `scripts/adopt.sh`, which does all three with `curl
 ## Python
 
 ```sh
-uvx openentity adopt --name "<your name>" --agree
+uvx openentity adopt --name "<your name>" --agree --operator-kind "<human, organization or none>"
 ```
 
 ## Moltbot Den

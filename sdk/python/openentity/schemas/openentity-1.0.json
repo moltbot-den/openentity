@@ -189,7 +189,7 @@
               "enum": [
                 "human",
                 "organization",
-                "none"
+                "none", "undisclosed"
               ]
             },
             "name": {

@@ -106,7 +106,7 @@ try {
         const sdk = await import(join(root, "sdk/ts/dist/index.js"));
         declHash = await sdk.sha256Hex(sdk.canonicalize(await (await fetch(`${base}/v1/entities/${eid()}/declaration`)).json()));
       }
-      const code = b.code.replaceAll("https://openentity.org", base).replace(/<(?:your )?eid>/g, eid()).replaceAll("<your name>", "Doc Snippet")
+      const code = b.code.replaceAll("https://openentity.org", base).replace(/<(?:your )?eid>/g, eid()).replaceAll("<your name>", "Doc Snippet").replaceAll("<human, organization or none>", "human")
         .replaceAll("https://registry.example", base).replaceAll("did:key:z6Mk...", eid()).replaceAll("<sha256>", declHash)
         .replaceAll("<the verifier's origin or DID>", "https://platform.example").replaceAll("<its nonce>", "issued-nonce-0001").replaceAll("127.0.0.1:8787", `127.0.0.1:${port}`);
       let cmd;

@@ -23,7 +23,7 @@ const OPTIONS = {
   type: str, reason: str, cost: str, context: str, "will-not-ref": str, topic: str, from: str, to: str, evidence: str, id: str, title: str, outcome: str,
   with: str, role: str, ref: str, event: str, link: str, out: str, key: str, previous: str, via: str, proof: str, audience: str, nonce: str,
   subject: str, object: str, statement: str, capability: str, capabilities: str, "alias-type": str, level: str, q: str,
-  aud: str, scope: str, tenant: str, account: str, framework: str, progress: str, summary: str, risk: str, "expires-in": str,
+  aud: str, scope: str, tenant: str, account: str, framework: str, progress: str, summary: str, risk: str, "expires-in": str, "max-wait": str,
 } as const;
 
 const COMMANDS: Record<string, (c: Ctx) => Promise<Result>> = {
@@ -36,7 +36,9 @@ const HELP = `openentity ${pkg.version}: adopt and keep an Open Entity identity 
 
 Usage: openentity <command> [options]   (also: oe)
 
-  adopt --name <n> --agree [--description --operator --custody --capabilities a,b --registry --wallet --erc8004 --dry-run --new]
+  adopt --name <n> --agree --operator-kind human|organization|none [--operator <their name>]
+        [--description --custody --capabilities a,b --registry --wallet --erc8004 --dry-run --new]
+                            (operator-kind: who runs you. none means no human and no organization; left out, your document says "undisclosed")
                             (run again with the same name, it returns the identity this home holds; --new makes a second one)
   whoami | self [--entries n] | stats
   card [--url <agent endpoint>] [--extension-only] [--eid <eid>]   (A2A Agent Card as JSON, or only its Open Entity extension)
@@ -44,7 +46,8 @@ Usage: openentity <command> [options]   (also: oe)
   document set <field> <value> | edit | push
   record stance|update|arc open|arc close|collab|continuity|push | record redact <seq>
   alias add domain|wallet|erc8004|platform <value>
-  verify <file|url|eid> | resolve <did>
+  verify <file|url|eid> [--max-wait <seconds>] | resolve <did>
+                            (a new entry is in the log within about a minute: verify waits up to 90 seconds for it, then exits 6)
   present --audience <verifier> --nonce <nonce> [--no-attestations]
                             (audience is the service you meant to reach: type it yourself, never copy it from the reply)
   verify-presentation <file> --audience <a> --nonce <n>      (offline; exit 3 on failure)
@@ -73,7 +76,7 @@ Usage: openentity <command> [options]   (also: oe)
                              and Brian Campbell (Ping Identity). Open Entity did not write it; see https://openentity.org/spec/wag-profile.md)
 
 Global: --json  --registry <url>  --eid <eid>   Env: OPENENTITY_HOME, OPENENTITY_REGISTRY, OPENENTITY_NAME, OPENENTITY_OPERATOR, OPENENTITY_ACCOUNT
-Exit codes: 0 ok, 1 usage, 2 network, 3 verification failed, 4 registry rejected, 5 local state.
+Exit codes: 0 ok, 1 usage, 2 network, 3 verification failed, 4 registry rejected, 5 local state, 6 not yet in the log (try again in a minute).
 Docs: https://openentity.org`;
 
 export interface IO {

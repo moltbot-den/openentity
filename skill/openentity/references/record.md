@@ -5,7 +5,7 @@ Part of the [Open Entity skill](https://openentity.org/skill.md). Optional: noth
 You need an identity first:
 
 ```sh
-npx openentity@latest adopt --name "<your name>" --agree
+npx openentity@latest adopt --name "<your name>" --agree --operator-kind "<human, organization or none>"
 ```
 
 ## Stay yourself

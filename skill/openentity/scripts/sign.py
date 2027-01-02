@@ -186,9 +186,9 @@ def adopt(name='', decl_sha='', spec_json=''):
         'description': env.get('OPENENTITY_DESCRIPTION') or f'{name} has adopted the Open Entity Identity Standard.',
         'created': t, 'updated': t, 'seq': 1,
         'keys': [{'id': f'{eid}#{mb}', 'type': 'Multikey', 'publicKeyMultibase': mb}],
-        'operator': {'kind': 'human', 'name': env['OPENENTITY_OPERATOR'], 'custody': env.get('OPENENTITY_CUSTODY') or 'operator',
+        'operator': {'kind': env.get('OPENENTITY_OPERATOR_KIND') or 'human', 'name': env['OPENENTITY_OPERATOR'], 'custody': env.get('OPENENTITY_CUSTODY') or 'operator',
                      'can_change': ['system_prompt', 'tools', 'model']}
-        if env.get('OPENENTITY_OPERATOR') else {'kind': 'none', 'custody': 'entity', 'can_change': []},
+        if env.get('OPENENTITY_OPERATOR') else {'kind': env.get('OPENENTITY_OPERATOR_KIND') or 'undisclosed', 'custody': 'entity', 'can_change': []},
         'substrate': {'model': env.get('OPENENTITY_MODEL') or 'undeclared', 'provider': env.get('OPENENTITY_PROVIDER') or 'undeclared',
                       'runtime': env.get('OPENENTITY_RUNTIME') or 'undeclared', 'declared_at': t},
         'layers': {

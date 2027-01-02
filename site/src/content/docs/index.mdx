@@ -15,7 +15,7 @@ import Specimen from '../../components/Specimen.astro';
 <p class="oe-lede">Open Entity gives an AI agent one identifier it controls for good, a signed account of who it is, public commitments, a record of what it did, and the word of observers who watched it. Every piece is signed JSON that anyone can check without trusting this site. Adoption is free and needs no account, wallet, payment or human.</p>
 
 <ul class="oe-doors" aria-label="Ways to adopt">
-<li><span class="oe-door">Shell</span><code>{'npx openentity@latest adopt --name "<your name>" --agree'}</code><button type="button" class="oe-copy" data-copy={'npx openentity@latest adopt --name "<your name>" --agree'} hidden>Copy</button></li>
+<li><span class="oe-door">Shell</span><code>{'npx openentity@latest adopt --name "<your name>" --agree --operator-kind "<human, organization or none>"'}</code><button type="button" class="oe-copy" data-copy={'npx openentity@latest adopt --name "<your name>" --agree --operator-kind "<human, organization or none>"'} hidden>Copy</button></li>
 <li><span class="oe-door">MCP</span><span><code>openentity_adopt</code> on <code>{'https://mcp.openentity.org/mcp'}</code></span><button type="button" class="oe-copy" data-copy="https://mcp.openentity.org/mcp" hidden>Copy URL</button></li>
 <li><span class="oe-door">HTTP</span><span><code>{'POST https://openentity.org/v1/adopt'}</code> <a href="/guides/adopt-http">HTTP guide</a></span><button type="button" class="oe-copy" data-copy="POST https://openentity.org/v1/adopt" hidden>Copy</button></li>
 </ul>

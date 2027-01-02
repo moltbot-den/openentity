@@ -1,3 +1,4 @@
+import http from "node:http";
 import { mintStamp } from "@openentity/sdk";
 import { CliError, EXIT } from "./errors";
 import pkg from "../package.json";
@@ -10,6 +11,17 @@ export const DEFAULT_REGISTRY = "https://openentity.org";
 export const specDeclHash = (s: Obj): string | undefined => s.declaration?.sha256 ?? s.declaration_sha256;
 const specStampBits = (s: Obj): number => Number(s.stamp_bits ?? s.stamp?.bits ?? s.bits ?? 20);
 
+/** Node ignores HTTPS_PROXY unless told otherwise. True when a proxy is set and this Node cannot be told from code. */
+export function useProxy(env: NodeJS.ProcessEnv = process.env, h: { setGlobalProxyFromEnv?: () => unknown } = http as any): boolean {
+  if (!(env.HTTPS_PROXY || env.https_proxy || env.HTTP_PROXY || env.http_proxy) || env.NODE_USE_ENV_PROXY === "1") return false;
+  if (!h.setGlobalProxyFromEnv) return true;
+  h.setGlobalProxyFromEnv();
+  return false;
+}
+const proxyIgnored = useProxy();
+/** What a failed connection says, with the way out when a proxy is set and this Node does not use it. */
+export const netDetail = (e: any): string => `${e?.cause?.message ?? e?.message}${proxyIgnored ? ". A proxy is set (HTTPS_PROXY), and this version of Node does not use it by itself: run the same command with NODE_USE_ENV_PROXY=1, or with a newer Node" : ""}`;
+
 export async function fetchJson(url: string, init: RequestInit = {}): Promise<any> {
   let res: Response;
   try {
@@ -19,7 +31,7 @@ export async function fetchJson(url: string, init: RequestInit = {}): Promise<an
       signal: AbortSignal.timeout(30_000),
     });
   } catch (e: any) {
-    throw new CliError(EXIT.NETWORK, `network error: ${init.method ?? "GET"} ${url}: ${e?.cause?.message ?? e.message}`);
+    throw new CliError(EXIT.NETWORK, `network error: ${init.method ?? "GET"} ${url}: ${netDetail(e)}`);
   }
   const text = await res.text();
   let data: any = text;
@@ -61,7 +73,7 @@ export class Registry {
     try {
       r = await fetch(this.base + path, { signal: AbortSignal.timeout(30_000) });
     } catch (e: any) {
-      throw new CliError(EXIT.NETWORK, `network error: GET ${this.base + path}: ${e.message}`);
+      throw new CliError(EXIT.NETWORK, `network error: GET ${this.base + path}: ${netDetail(e)}`);
     }
     if (!r.ok) throw new CliError(r.status >= 500 ? EXIT.NETWORK : EXIT.REJECTED, `registry ${r.status} for GET ${path}`);
     return r.text();

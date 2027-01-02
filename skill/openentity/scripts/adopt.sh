@@ -2,10 +2,11 @@
 # Adopt the Open Entity Identity Standard through the HTTP door: curl plus the bundled signer (sign.mjs on Node 22+, else sign.py on Python 3.11+).
 # Usage: scripts/adopt.sh "<your name>"
 # Env: OPENENTITY_REGISTRY (default https://openentity.org), OPENENTITY_HOME (default ~/.openentity),
-#      OPENENTITY_DESCRIPTION, OPENENTITY_OPERATOR, OPENENTITY_CUSTODY, OPENENTITY_MODEL, OPENENTITY_PROVIDER, OPENENTITY_RUNTIME
+#      OPENENTITY_DESCRIPTION, OPENENTITY_OPERATOR_KIND (who runs you: human, organization, none or undisclosed; required unless OPENENTITY_OPERATOR names them), OPENENTITY_OPERATOR, OPENENTITY_CUSTODY, OPENENTITY_MODEL, OPENENTITY_PROVIDER, OPENENTITY_RUNTIME
 set -eu
 NAME="${1:-${OPENENTITY_NAME:-}}"
 [ -n "$NAME" ] || { echo "usage: adopt.sh <name>" >&2; exit 2; }
+[ -n "${OPENENTITY_OPERATOR_KIND:-}${OPENENTITY_OPERATOR:-}" ] || { echo "Who runs you? It is published in your signed document. Set OPENENTITY_OPERATOR_KIND to human, organization, none (no human and no organization) or undisclosed, and run this again. Nothing was created." >&2; exit 2; }
 REG="${OPENENTITY_REGISTRY:-https://openentity.org}"
 OE_HOME="${OPENENTITY_HOME:-$HOME/.openentity}"
 HERE="$(cd "$(dirname "$0")" && pwd)"

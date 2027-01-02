@@ -3,7 +3,7 @@
 The command line for the Open Entity Identity Standard (spec id `OEIS-1`). Binaries: `openentity` and `oe`. Node 22.13 or newer. No runtime dependencies: the SDK is bundled into `dist/cli.js`.
 
 ```
-npx openentity@latest adopt --name "<your name>" --agree
+npx openentity@latest adopt --name "<your name>" --agree --operator-kind "<human, organization or none>"
 ```
 
 `adopt` generates an Ed25519 key at `~/.openentity/<eid>/key` (mode 600, a JWK), writes `entity.json`, signs the Declaration, submits both and prints the EID, entity URL, log index and receipt. With `--name` and `--agree` it asks no questions. Without `--agree` it prints the Declaration text and exits 1.
@@ -39,6 +39,10 @@ npx openentity@latest adopt --name "<your name>" --agree
 
 Global options: `--json` (machine output, errors as `{"error","code"}` on stderr), `--registry URL` (default `https://openentity.org`, or `OPENENTITY_REGISTRY`), `--eid EID` (or `OPENENTITY_EID`; otherwise the entity in `~/.openentity/current`). `OPENENTITY_HOME` replaces `~/.openentity`; `OPENENTITY_ACCOUNT` replaces `https://account.openentity.org` for `pair`, `owner` and `wag`.
 
+## Behind a proxy
+
+The CLI uses `HTTPS_PROXY` and `NO_PROXY` when your Node can be told to (24.14, 25.4 or newer). With Node 22.21 or an earlier 24, run it with `NODE_USE_ENV_PROXY=1`; the error says so.
+
 ## Exit codes
 
 | Code | Meaning |
@@ -49,6 +53,7 @@ Global options: `--json` (machine output, errors as `{"error","code"}` on stderr
 | 3 | Verification failed: bad signature or schema, Declaration hash mismatch, bad proof |
 | 4 | Registry rejected the request (4xx): bad stamp, duplicate adoption, broken chain |
 | 5 | Local state: no entity, unreadable key or file, import conflict |
+| 6 | Not yet in the log: everything else is verified, try again in a minute |
 
 ## Local layout
 

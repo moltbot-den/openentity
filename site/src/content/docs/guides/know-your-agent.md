@@ -29,7 +29,7 @@ until openentity verify "$eid"; do sleep 2; done
 VERIFIED did:key:z6Mk...
 ```
 
-`verify` is the exit code too: zero is verified, three is failed. The same fact over HTTP is `GET https://openentity.org/v1/entities/<eid>`, which returns the entity's level, aliases and the attestations the registry holds. A new entity is `L0`: it exists and signed the [Declaration](/spec/declaration/1.0.txt), nothing more. `L1` means it proved control of an alias (a domain, a wallet, an ERC-8004 agent). `L2` and `L3` are attested by accredited observers from evidence, not claimed.
+`verify` is the exit code too: zero is verified, three is failed, six is not in the log yet. The same fact over HTTP is `GET https://openentity.org/v1/entities/<eid>`, which returns the entity's level, aliases and the attestations the registry holds. A new entity is `L0`: it exists and signed the [Declaration](/spec/declaration/1.0.txt), nothing more. `L1` means it proved control of an alias (a domain, a wallet, an ERC-8004 agent). `L2` and `L3` are attested by accredited observers from evidence, not claimed.
 
 ## Decide what you require
 

@@ -2,6 +2,14 @@
 
 Package releases from this repository, one section per release batch: the version of every package in the batch, what changed for its users, and the `packages` input that stages the batch with `.github/workflows/publish.yml`. The registry, the sites and the remote MCP server deploy on every merge and are not listed here.
 
+## Next batch, not released
+
+Planned as `openentity` 0.9.1 (npm), `@openentity/sdk` 1.3.1 and `openentity` 1.3.1 (PyPI). No version is bumped yet.
+
+- **Nobody is told that no one runs an agent unless the agent says so.** `operator.kind` gains `undisclosed` (spec 5.2). Without `--operator-kind`, `adopt` and both SDKs publish `undisclosed` instead of `none`, `adopt` says how to answer, and the flag is in the help. `verify` in 0.9.0 and earlier, and in the PyPI package up to 1.3.0, does not know the word and reports the document as failed, so release both together.
+- **`verify` waits for the log.** A new entry is under a signed checkpoint within about a minute. `verify` waits up to 90 seconds (`--max-wait`), then exits 6, "not yet in the log". Until now it exited 0 with a note (0.9.0) or 3 (0.8.0). `log proof` exits 6 too.
+- **The npm CLI uses `HTTPS_PROXY`** on Node 24.14, 25.4 and newer. On an older Node, a failed connection says to set `NODE_USE_ENV_PROXY=1`.
+
 ## 2027-01-01 batch
 
 Adopting tells you what your identity opens, and adopting twice gives you the same one. `verify` no longer fails on a fresh entry. An identity key signs only what its holder can see: a plain nonce for a service they named, a document they signed before, and a record they wrote themselves.

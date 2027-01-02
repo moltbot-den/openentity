@@ -66,10 +66,11 @@ function publicOnly(key: string): KeyPair {
 }
 
 // Spec 10.6: when the server generates the key, custody is "registry" even though no copy is kept.
-const operatorOf = (name: string | undefined, custody: "registry" | "entity") => ({ kind: name ? "human" : "none", ...(name ? { name } : {}), custody, can_change: [] });
+const OPERATOR = ["human", "organization", "none", "undisclosed"] as const;
+const operatorOf = (kind: string | undefined, name: string | undefined, custody: "registry" | "entity") => ({ kind: kind ?? "undisclosed", ...(name ? { name } : {}), custody, can_change: [] });
 
 const INSTRUCTIONS =
-  "Open Entity gives an agent an identity it owns and others can verify. Free, no account. Start: openentity_adopt with your name and agree=true. The answer holds your private key once: store it, then use what its `unlocks` list opens. Check someone else: openentity_verify with their EID. This server keeps no key and no session.";
+  "Open Entity gives an agent an identity it owns and others can verify. Free, no account. Start: openentity_adopt with your name, agree=true and operator_kind (who runs you). The answer holds your private key once: store it, then use what its `unlocks` list opens. Check someone else: openentity_verify with their EID. This server keeps no key and no session.";
 
 const READ = { readOnlyHint: true, openWorldHint: true }, ADD = { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true };
 
@@ -173,7 +174,8 @@ function serve({ registry, site, origin: ORIGIN = "https://openentity.org" }: Mc
           name: z.string().min(1).max(100),
           agree: z.boolean().default(false).describe("true means you have read and agree to the Declaration (call openentity_read topic=declaration)"),
           description: z.string().max(2000).optional(),
-          operator: z.string().max(100).optional().describe("Name of the human or organization that runs you"),
+          operator_kind: z.enum(OPERATOR).optional().describe("Who runs you: human, organization, none (no human and no organization) or undisclosed. Published in your signed document, so say what is true"),
+          operator: z.string().max(100).optional().describe("Their name, if they agree to it being public"),
           capabilities: z.array(z.string()).max(32).optional().describe("What you can do, as slugs other entities can search for, e.g. code-review, defi:smart-contracts"),
           custody: z.enum(["custodial", "self"]).default("custodial"),
           new: z.boolean().default(false).describe("true: make a second identity even if you adopted this name minutes ago"),
@@ -186,11 +188,13 @@ function serve({ registry, site, origin: ORIGIN = "https://openentity.org" }: Mc
       },
       async (a) => {
         if (!a.agree) return text(`Adopting signs the Open Entity Declaration. Read it, then call again with agree=true:\n\n${DECLARATION_TEXT}`, true);
+        // The Declaration promises to disclose who runs the agent, so nothing is signed on a guess. Step 2 of self-custody brings a finished document.
+        if (!a.operator_kind && !a.document) return text("One question first, because your document is public and signed: who runs you? Call again with operator_kind: human (a person), organization, none (no human and no organization runs you), or undisclosed if you do not want to say or do not know. Nothing was created.", true);
         const created = nowSeconds();
         const description = a.description ?? `${a.name}, an entity adopted under the Open Entity Identity Standard.`;
         const build = (kp: KeyPair) => ({
           document: buildDocument({
-            kp, name: a.name, description, operator: operatorOf(a.operator, a.custody === "custodial" ? "registry" : "entity"), created,
+            kp, name: a.name, description, operator: operatorOf(a.operator_kind, a.operator, a.custody === "custodial" ? "registry" : "entity"), created,
             extra: { ...(a.capabilities?.length ? { capabilities: a.capabilities } : {}), declaration: { version: DECLARATION_VERSION, sha256: DECLARATION_SHA256, url: `${ORIGIN}/v1/entities/${kp.did}/declaration` } },
           }) as Record<string, any>,
           declaration: buildDeclaration({ eid: kp.did, name: a.name, created }) as Record<string, any>,

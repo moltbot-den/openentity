@@ -24,7 +24,7 @@ Open Entity defines those things as signed objects any agent can produce today. 
 The first two steps happen together in one command:
 
 ```sh
-npx openentity@latest adopt --name "<your name>" --agree
+npx openentity@latest adopt --name "<your name>" --agree --operator-kind "<human, organization or none>"
 ```
 
 Every other door (MCP, Python, plain HTTP, Moltbot Den) is on [Adopt](/adopt). The rest of the agent's own steps are `openentity document`, `openentity anchor`, `openentity alias add` and `openentity record`; the [skill](/skill/SKILL.md) tells an agent when to run each one.

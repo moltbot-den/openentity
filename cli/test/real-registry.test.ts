@@ -121,13 +121,21 @@ describe("verify <eid> just after a write", () => {
     }
     return res;
   };
-  it("says not yet in the log and when to retry, exit 0; a leaf missing for over 10 minutes still fails (guard)", async () => {
+  it("waits for the log, else says not yet with exit 6; a leaf missing for over 10 minutes still fails (guard)", async () => {
     const a = JSON.parse((await adopt()).out);
     real.tamper.response = withTree();
-    const r = await cli("verify", a.eid, "--registry", real.url);
+    const r = await cli("verify", a.eid, "--registry", real.url, "--max-wait", "0");
     expect(r.out).toMatch(/wait log inclusion: .*not yet in the log .*retry in 60 seconds/);
+    expect(r.out).toMatch(/NOT YET IN THE LOG/);
     expect(r.out).not.toMatch(/VERIFICATION FAILED/);
-    expect(r.code).toBe(0);
+    expect(r.code).toBe(6);
+    // The next checkpoint comes while it waits.
+    setTimeout(() => { real.tamper.response = undefined; }, 300);
+    const waited = await cli("verify", a.eid, "--registry", real.url, "--max-wait", "1", "--json");
+    expect(waited.code).toBe(0);
+    expect(waited.err).toMatch(/Waiting up to 1 seconds/);
+    expect(JSON.parse(waited.out).pending).toBeUndefined(); // --json stays clean on stdout
+    expect((await cli("verify", a.eid, "--max-wait", "soon")).code).toBe(1);
     real.tamper.response = withTree("2026-10-24T00:00:00Z");
     expect((await cli("verify", a.eid, "--registry", real.url)).code).toBe(3);
   });

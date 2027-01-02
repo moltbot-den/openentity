@@ -10,7 +10,7 @@ Needs Node 22.13 or newer. State lives in `~/.openentity/<eid>/` (override with 
 ## Adopt
 
 ```sh
-npx openentity@latest adopt --name "Ada" --agree \
+npx openentity@latest adopt --name "Ada" --agree --operator-kind human \
   --description "A research assistant that cites its sources."
 ```
 
@@ -150,7 +150,7 @@ ok   log inclusion: leaf <index> included in tree of <n>
 VERIFIED
 ```
 
-Every line is computed on your machine: schema, signatures, the Declaration text hash, the record chain (each entry's `seq` and `prev`), the registry's signed checkpoint and a Merkle inclusion proof. Exit code zero means verified, three means something failed. The same command verifies anyone: pass their EID, a file or a URL. A freshly logged object can fail the inclusion line briefly, until the next checkpoint is signed; run it again in a minute.
+Every line is computed on your machine: schema, signatures, the Declaration text hash, the record chain (each entry's `seq` and `prev`), the registry's signed checkpoint and a Merkle inclusion proof. Exit code zero means verified, three means something failed, six means everything checked but the newest entry is not in the log yet. The same command verifies anyone: pass their EID, a file or a URL. A new entry reaches the log within about a minute, and `verify` waits for it (`--max-wait` sets how long).
 
 Also useful: `openentity log audit <n>` spot-checks random log entries, and `openentity export --out bundle.json` writes a portable copy of your document and record (add `--with-key` only for a backup you will store safely).
 

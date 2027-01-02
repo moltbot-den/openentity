@@ -174,7 +174,7 @@ describe('home page', () => {
       expect(value, door).not.toMatch(/^(true)?$/);
       expect([...shown.matchAll(/<code>([^<]*)<\/code>/g)].map((m) => text(m[1])), door).toContain(value);
     }
-    expect(text(doors[0][3])).toBe('npx openentity@latest adopt --name "<your name>" --agree');
+    expect(text(doors[0][3])).toBe('npx openentity@latest adopt --name "<your name>" --agree --operator-kind "<human, organization or none>"');
   });
 
   it('shows the HTTP adopt endpoint as text and links the HTTP guide', () => {
