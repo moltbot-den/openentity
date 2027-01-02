@@ -1,5 +1,5 @@
-// Registry (OpenEntity stack) monitoring: Lambda alarms through AccountServiceMonitoring's topic and relay, CloudFront 5xx rate,
-// and a scheduled Lambda uptime probe. Self-contained and deployed on its own (see app.ts); the OpenEntity stack is not edited.
+// Registry (OpenEntity stack) monitoring: Lambda alarms, CloudFront 5xx rate, the cron heartbeat and a scheduled Lambda uptime probe.
+// Mail goes out for two things only: a target is down, or the cron that signs the log and stores its snapshots stopped. Self-contained and deployed on its own (see app.ts); the OpenEntity stack is not edited.
 import { fileURLToPath } from "node:url";
 import { Duration } from "aws-cdk-lib";
 import * as cloudwatch from "aws-cdk-lib/aws-cloudwatch";
@@ -9,7 +9,7 @@ import * as iam from "aws-cdk-lib/aws-iam";
 import * as lambda from "aws-cdk-lib/aws-lambda";
 import * as nodejs from "aws-cdk-lib/aws-lambda-nodejs";
 import { Construct } from "constructs";
-import { AccountServiceMonitoring } from "./aws.ts";
+import { AccountServiceMonitoring, edge5xxAlarm } from "./aws.ts";
 import { OperationsDashboard } from "./dashboard.ts";
 import { SignalAlarms } from "./signals.ts";
 import type { Target } from "./probe.ts";
@@ -22,26 +22,25 @@ export type RegistryMonitoringProps = {
   /** CloudFront distribution ids to watch for 5xx (stack outputs DistributionId, McpDistributionId, hub). */
   distributionIds: string[];
   probeTargets: Target[];
-  /** Turn on the legacy approval alert (PLAN 13.3: after Day 8). */
-  legacyApprovalActionsEnabled?: boolean;
 };
 
 export class RegistryMonitoring extends Construct {
-  readonly monitoring: AccountServiceMonitoring;
   readonly probeFn: nodejs.NodejsFunction;
 
   constructor(scope: Construct, id: string, props: RegistryMonitoringProps) {
     super(scope, id);
-    const base = { treatMissingData: cloudwatch.TreatMissingData.NOT_BREACHING, comparisonOperator: cloudwatch.ComparisonOperator.GREATER_THAN_THRESHOLD } as const;
-    const extra: cloudwatch.Alarm[] = [];
+    const mail: cloudwatch.Alarm[] = [];
 
-    // 5xx above 1% for 5 minutes, measured at the edge (what a visitor sees).
-    props.distributionIds.forEach((d, i) =>
-      extra.push(new cloudwatch.Alarm(this, `Edge5xx${i}`, {
-        ...base, evaluationPeriods: 5, threshold: 1,
-        metric: new cloudwatch.Metric({ namespace: "AWS/CloudFront", metricName: "5xxErrorRate", dimensionsMap: { DistributionId: d, Region: "Global" }, statistic: "Average", period: Duration.minutes(1) }),
-        alarmDescription: `CloudFront ${d}: 5xx above 1% for 5 minutes`,
-      })));
+    props.distributionIds.forEach((d, i) => edge5xxAlarm(this, `Edge5xx${i}`, d)); // measured at the edge: what a visitor sees
+
+    // The cron is rate(1 minute) with no retries and its Errors share the app's metric. scheduled() emits ScheduledOk after a fully
+    // successful run (every 10 minutes); three silent 10-minute periods, whether from a crash, a failed step, a stale checkpoint or a
+    // missing snapshot, raise this alarm: the log's own record is at risk.
+    mail.push(new cloudwatch.Alarm(this, "CronStalled", {
+      metric: new cloudwatch.Metric({ namespace: "OpenEntity", metricName: "ScheduledOk", statistic: "Sum", period: Duration.minutes(10) }),
+      threshold: 1, evaluationPeriods: 3, comparisonOperator: cloudwatch.ComparisonOperator.LESS_THAN_THRESHOLD, treatMissingData: cloudwatch.TreatMissingData.BREACHING,
+      alarmDescription: "The registry cron has not finished for 30 minutes: no signed checkpoint, no snapshot",
+    }));
 
     // Uptime probe: one alarm per target. A dead probe is an outage too, so missing data breaches.
     this.probeFn = new nodejs.NodejsFunction(this, "Probe", {
@@ -53,22 +52,21 @@ export class RegistryMonitoring extends Construct {
     this.probeFn.addToRolePolicy(new iam.PolicyStatement({ actions: ["cloudwatch:PutMetricData"], resources: ["*"], conditions: { StringEquals: { "cloudwatch:namespace": "OpenEntity/Uptime" } } }));
     new events.Rule(this, "ProbeSchedule", { schedule: events.Schedule.rate(Duration.minutes(5)), targets: [new targets.LambdaFunction(this.probeFn)] });
     props.probeTargets.forEach((t, i) =>
-      extra.push(new cloudwatch.Alarm(this, `Down${i}`, {
+      mail.push(new cloudwatch.Alarm(this, `Down${i}`, {
         evaluationPeriods: 2, threshold: 1, comparisonOperator: cloudwatch.ComparisonOperator.LESS_THAN_THRESHOLD, treatMissingData: cloudwatch.TreatMissingData.BREACHING,
         metric: new cloudwatch.Metric({ namespace: "OpenEntity/Uptime", metricName: "Up", dimensionsMap: { Target: t.name }, statistic: "Minimum", period: Duration.minutes(5) }),
         alarmDescription: `${t.name} is down: ${t.url}`,
       })));
 
-    const signals = new SignalAlarms(this, "Signals", { stage: props.stage, legacyApprovalActionsEnabled: props.legacyApprovalActionsEnabled });
-    extra.push(...signals.alarms);
+    new SignalAlarms(this, "Signals", { stage: props.stage });
 
     new OperationsDashboard(this, "Dashboard", {
       name: `OpenEntity-${props.stage}`, registryFunctionName: props.functionName, distributionIds: props.distributionIds,
       probeTargets: props.probeTargets, accountPrefix: props.stage === "production" ? "OpenEntityAccount-" : "OpenEntityAccountStaging-",
     });
 
-    this.monitoring = new AccountServiceMonitoring(this, "Monitoring", {
-      alertEmail: props.alertEmail, stage: props.stage, alarms: extra, functionUrl: true,
+    new AccountServiceMonitoring(this, "Monitoring", {
+      stage: props.stage, mail: { to: props.alertEmail, alarms: mail },
       functions: [lambda.Function.fromFunctionName(this, "Registry", props.functionName)],
     });
   }

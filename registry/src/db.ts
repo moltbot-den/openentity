@@ -18,11 +18,11 @@ const param = (v: unknown, i: number): SqlParameter => {
   return { name, value: { stringValue: String(v) } };
 };
 
-// Aurora answers bursts above its current capacity with these while it scales up; they are safe to retry
-// outside a transaction because the statement never ran.
-const RETRYABLE = /throttled because of insufficient resources|ThrottlingException|DatabaseResumingException|Cannot find DBInstance/;
+// Aurora answers bursts above its current capacity with the first four while it scales up; a deadlock (40P01) picks one statement and
+// rolls it back. Both are safe to retry outside a transaction because the statement left nothing behind.
+const RETRYABLE = /throttled because of insufficient resources|ThrottlingException|DatabaseResumingException|Cannot find DBInstance|SQLState: 40P01/;
 
-/** Retry `fn` on a throttle with jittered exponential backoff: 6 tries, about 3 s in the worst case. */
+/** Retry `fn` on a throttle or a deadlock with jittered exponential backoff: 6 tries, about 3 s in the worst case. */
 export async function retryThrottled<T>(fn: () => Promise<T>, sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))): Promise<T> {
   for (let n = 0; ; n++) {
     try {

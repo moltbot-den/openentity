@@ -32,6 +32,8 @@ describe("retryThrottled", () => {
     n = 0;
     await expect(retryThrottled(async () => { n++; throw new Error("throttled because of insufficient resources"); }, noSleep)).rejects.toThrow();
     expect(n).toBe(6);
+    n = 0; // production, 2027-01-02: the cron lost a deadlock to a write and its whole run failed
+    expect(await retryThrottled(async () => { if (++n < 2) throw new Error("ERROR: deadlock detected; Hint: See server log for query details.; Position: 820; SQLState: 40P01"); return "ok"; }, noSleep)).toBe("ok");
     n = 0;
     await expect(retryThrottled(async () => { n++; throw new Error("duplicate key value"); }, noSleep)).rejects.toThrow("duplicate");
     expect(n).toBe(1);

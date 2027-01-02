@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { base58btcDecode, canonicalize, leafHash, merkleRoot, nowSeconds, recordEntryHash, signObject, verifyConsistency, verifyInclusion, verifyNote, type KeyPair } from "../src/sdk.ts";
 import { hex, unhex } from "../src/env.ts";
-import { type Stmt, exportObjects, incorporate, snapshot, leafFor, park, sequence, sequenced } from "../src/log.ts";
+import { type Stmt, exportObjects, incorporate, snapshot, leafFor, park, sequence, sequenced, inclusionProof } from "../src/log.ts";
 import type { Db } from "../src/db.ts";
 import { app, scheduled } from "../src/index.ts";
 import { E, adopted, call, write } from "./helpers.ts";
@@ -19,6 +19,12 @@ async function records(kp: KeyPair, from: number, n: number, prev: string | null
 const raw = async (path: string) => new Uint8Array(await (await app.request(`https://openentity.org/v1${path}`, {}, E)).arrayBuffer());
 
 describe("transparency log (spec 10.3)", () => {
+  it("reads the nodes of a proof side by side, not one round trip after another", async () => {
+    let now = 0, most = 0;
+    const db = { first: async () => { most = Math.max(most, ++now); await new Promise((r) => setTimeout(r, 1)); now--; return { hash: "00".repeat(32) }; } } as unknown as Db;
+    expect(await inclusionProof(db, 5, 1000)).toHaveLength(10);
+    expect(most).toBeGreaterThan(5);
+  });
   it("signs a checkpoint, and every leaf's inclusion proof verifies against it", async () => {
     const a = await adopted(), b = await adopted();
     await incorporate(E);

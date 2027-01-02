@@ -164,17 +164,14 @@ test("App Review: an alarm when APP_REVIEW_OPEN stays on for 21 days, per stage"
   }
 });
 
-test("alarms: every account alarm acts on the one Monitoring topic, whose only subscriber is the relay Lambda (no email confirmation)", () => {
+test("alarms: the account stacks mail nobody, and staging has no function alarms (its Aurora sleeps, so the first job times out)", () => {
   for (const t of [prod, staging]) {
-    const topics = Object.keys(t.findResources("AWS::SNS::Topic"));
-    expect(topics).toHaveLength(1);
-    expect(all(t, "AWS::SNS::Subscription").map((s) => s.Properties.Protocol)).toEqual(["lambda"]);
-    const alarms = all(t, "AWS::CloudWatch::Alarm");
-    for (const a of alarms) expect(a.Properties.AlarmActions).toEqual([{ Ref: topics[0] }]);
-    const described = alarms.map((a) => JSON.stringify(a.Properties.AlarmDescription ?? ""));
-    for (const what of ["APP_REVIEW_OPEN", "5xx above 1% for 5 minutes at CloudFront", "Lambda errors", "Lambda throttles"]) expect(described.some((d) => d.includes(what))).toBe(true);
-    expect(alarms.some((a) => a.Properties.MetricName === "ApproximateNumberOfMessagesVisible")).toBe(true); // the forwarder's dead letters
+    expect(Object.keys(t.findResources("AWS::SNS::Topic"))).toEqual([]);
+    for (const a of all(t, "AWS::CloudWatch::Alarm")) expect(a.Properties.AlarmActions).toBeUndefined();
   }
+  const described = (t: Template) => all(t, "AWS::CloudWatch::Alarm").map((a) => JSON.stringify(a.Properties.AlarmDescription ?? "")).join("\n");
+  for (const what of ["APP_REVIEW_OPEN", "at CloudFront", "dead-letter", "Lambda errors", "Lambda throttles", "p95 latency"]) expect(described(prod)).toContain(what);
+  for (const what of ["Lambda errors", "p95 latency"]) expect(described(staging)).not.toContain(what);
 });
 
 test("gate M3: a viewer-request function sets x-oe-viewer-address from the viewer's address on every request to the account host", () => {

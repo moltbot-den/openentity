@@ -29,9 +29,12 @@ describe("gcp monitoring config", () => {
       expect(t.aggregations[0].groupByFields).toEqual(["resource.label.service_name"]);
       expect(t.filter).toContain(LATENCY_METRIC);
       expect(l.notificationChannels).toEqual(["channels/1"]);
-      const e = errorRatePolicy(cfg.api.services, "channels/1").conditions[0].conditionThreshold;
-      expect(e.thresholdValue).toBe(0.01);
-      expect(e.denominatorFilter).toBeTruthy();
+      const e = errorRatePolicy(cfg.api.services), [ratio, count] = e.conditions.map((c: any) => c.conditionThreshold);
+      expect(ratio.thresholdValue).toBe(0.01);
+      expect(ratio.denominatorFilter).toBeTruthy();
+      expect(e.combiner).toBe("AND"); // one failure in a quiet window is over 1% and means nothing
+      expect(count).toMatchObject({ thresholdValue: 2, aggregations: [{ perSeriesAligner: "ALIGN_DELTA", crossSeriesReducer: "REDUCE_SUM" }] });
+      expect(e.notificationChannels).toEqual([]); // the alert loop reads it; "down" mails through the uptime checks
     }
     expect(PROJECTS["moltbot-den"].api.errors).toBe(false); // covered by the existing "API 5xx rate above 0.1/s"
   });

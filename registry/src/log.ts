@@ -91,11 +91,11 @@ class Nodes {
 const largestPow2Below = (n: number) => { let k = 1; while (k * 2 < n) k *= 2; return k; };
 const H = async (l: string, r: string) => hex(await nodeHash(unhex(l), unhex(r)));
 
-/** RFC 6962 MTH of leaves [lo, lo + n). */
+/** RFC 6962 MTH of leaves [lo, lo + n). Each node is one database round trip, so the two halves are read side by side. */
 async function mth(nodes: Nodes, lo: number, n: number): Promise<string> {
   if ((n & (n - 1)) === 0 && lo % n === 0) return nodes.get(Math.log2(n), lo / n);
   const k = largestPow2Below(n);
-  return H(await mth(nodes, lo, k), await mth(nodes, lo + k, n - k));
+  return H(...(await Promise.all([mth(nodes, lo, k), mth(nodes, lo + k, n - k)])));
 }
 async function rootOf(nodes: Nodes, size: number): Promise<string> {
   return size === 0 ? hex(await sha256(new Uint8Array())) : mth(nodes, 0, size);
@@ -104,8 +104,8 @@ async function path(nodes: Nodes, m: number, lo: number, n: number): Promise<str
   if (n === 1) return [];
   const k = largestPow2Below(n);
   return m < k
-    ? [...(await path(nodes, m, lo, k)), await mth(nodes, lo + k, n - k)]
-    : [...(await path(nodes, m - k, lo + k, n - k)), await mth(nodes, lo, k)];
+    ? (await Promise.all([path(nodes, m, lo, k), mth(nodes, lo + k, n - k)])).flat()
+    : (await Promise.all([path(nodes, m - k, lo + k, n - k), mth(nodes, lo, k)])).flat();
 }
 async function subproof(nodes: Nodes, m: number, lo: number, n: number, b: boolean): Promise<string[]> {
   if (m === n) return b ? [] : [await mth(nodes, lo, n)];

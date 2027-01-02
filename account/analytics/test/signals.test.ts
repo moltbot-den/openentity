@@ -61,12 +61,6 @@ describe("SignalAlarms", () => {
     for (const x of alarms(t()).filter((y) => /Sign-in failures|Push|pair_failed|Verifier|expiry/.test(y.Properties.AlarmDescription)))
       expect(JSON.stringify(x.Properties.Metrics)).toMatch(/IF\(.* >= (10|20), 100 \* b/);
   });
-  it("the legacy approval alarm sends nothing until switched on", () => {
-    const s = stack(); new SignalAlarms(s, "S", { stage: "production" });
-    Template.fromStack(s).hasResourceProperties("AWS::CloudWatch::Alarm", { AlarmDescription: Match.stringLikeRegexp("legacy"), ActionsEnabled: false });
-    const s2 = stack(); new SignalAlarms(s2, "S", { stage: "production", legacyApprovalActionsEnabled: true });
-    Template.fromStack(s2).hasResourceProperties("AWS::CloudWatch::Alarm", { AlarmDescription: Match.stringLikeRegexp("legacy"), ActionsEnabled: true });
-  });
 });
 
 describe("OperationsDashboard", () => {

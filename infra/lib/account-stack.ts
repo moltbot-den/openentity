@@ -28,9 +28,8 @@ import {
 } from "aws-cdk-lib";
 import type { Construct } from "constructs";
 import { AnalyticsForwarder } from "../../account/analytics/forwarder/construct.ts";
-import { AccountServiceMonitoring } from "../../account/analytics/monitoring/aws.ts";
+import { AccountServiceMonitoring, edge5xxAlarm } from "../../account/analytics/monitoring/aws.ts";
 import { paramNames } from "../../account/src/params.ts";
-import { ALERT_EMAIL } from "./stack.ts";
 
 export type AccountStage = "staging" | "production";
 export const ACCOUNT_HOST: Record<AccountStage, string> = { production: "account.openentity.org", staging: "staging.account.openentity.org" };
@@ -51,7 +50,6 @@ export interface AccountProps extends StackProps { stage: AccountStage }
 
 export class OpenEntityAccountStack extends Stack {
   readonly appReviewAlarm: cloudwatch.Alarm;
-  readonly monitoring: AccountServiceMonitoring;
 
   constructor(scope: Construct, id: string, props: AccountProps) {
     super(scope, id, props);
@@ -185,7 +183,7 @@ export class OpenEntityAccountStack extends Stack {
     });
 
     // App Review access (PLAN 2.3): while APP_REVIEW_OPEN is on, the jobs publish how many days it has been on
-    // (account/src/signin.ts appReviewWatch). This alarms at 21; the Monitoring wiring routes it to the alert topic.
+    // (account/src/signin.ts appReviewWatch). This alarms at 21.
     this.appReviewAlarm = new cloudwatch.Alarm(this, "AppReviewOpen", {
       metric: new cloudwatch.Metric({ namespace: "OpenEntity/Account", metricName: "AppReviewOpenDays", dimensionsMap: { Stage: stage }, period: Duration.hours(1), statistic: "Maximum" }),
       threshold: 21, evaluationPeriods: 1, comparisonOperator: cloudwatch.ComparisonOperator.GREATER_THAN_OR_EQUAL_TO_THRESHOLD,
@@ -263,19 +261,11 @@ export class OpenEntityAccountStack extends Stack {
     db.grantDataApiAccess(deployRole);
     deployRole.addToPrincipalPolicy(new iam.PolicyStatement({ actions: ["cloudformation:DescribeStacks"], resources: [this.stackId] }));
 
-    // ---- Alarms (the Monitoring lane's construct): errors and throttles on the app function and the forwarder, the app's
-    // p95 duration and error rate, 5xx at the edge, the forwarder's dead letters and App Review access left on. One topic;
-    // its relay Lambda mails the ops address through Customer.io, so no subscription waits for a confirmation click.
-    const edge5xx = new cloudwatch.Alarm(this, "Edge5xx", {
-      metric: dist.metric5xxErrorRate({ period: Duration.minutes(1) }), threshold: 1, evaluationPeriods: 5,
-      comparisonOperator: cloudwatch.ComparisonOperator.GREATER_THAN_OR_EQUAL_TO_THRESHOLD, treatMissingData: cloudwatch.TreatMissingData.NOT_BREACHING,
-      alarmDescription: `${host}: 5xx above 1% for 5 minutes at CloudFront`,
-    });
-    this.monitoring = new AccountServiceMonitoring(this, "Monitoring", {
-      alertEmail: ALERT_EMAIL, stage, ssmKeyArn: SSM_KEY_ARN,
-      functions: [fn, analytics.fn],
-      alarms: [analytics.dlqAlarm, this.appReviewAlarm, edge5xx],
-    });
+    // ---- Alarms (account/analytics/monitoring): read by the alert loop, mailing nobody. "account is down" mails from the
+    // uptime probe in OpenEntityMonitoring. Staging has no function alarms: its Aurora sleeps, so the first job after a pause times out
+    // and the retry a minute later works.
+    edge5xxAlarm(this, "Edge5xx", dist.distributionId, host);
+    if (prod) new AccountServiceMonitoring(this, "Monitoring", { stage, functions: [fn, analytics.fn] });
 
     // ---- Outputs (infra/scripts/cloudflare-dns.ts, migrate-account.ts and the deploy workflow read these) ----
     const out = (k: string, v: string) => new CfnOutput(this, k, { value: v });

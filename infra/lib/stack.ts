@@ -9,8 +9,6 @@ import {
   aws_certificatemanager as acm,
   aws_cloudfront as cf,
   aws_cloudfront_origins as origins,
-  aws_cloudwatch as cw,
-  aws_cloudwatch_actions as cwActions,
   aws_ec2 as ec2,
   aws_iam as iam,
   aws_lambda as lambda,
@@ -23,8 +21,6 @@ import {
   aws_ssm as ssm,
   aws_ses as ses,
   aws_ses_actions as sesActions,
-  aws_sns as sns,
-  aws_sns_subscriptions as subs,
 } from "aws-cdk-lib";
 import type { Construct } from "constructs";
 
@@ -369,29 +365,7 @@ export class OpenEntityStack extends Stack {
     deployRole.addToPolicy(new iam.PolicyStatement({ actions: ["cloudformation:DescribeStacks"], resources: [this.stackId] }));
     db.grantDataApiAccess(deployRole);
 
-    // ---- Alarms and cost guard ----
-    const alerts = new sns.Topic(this, "Alerts");
-    alerts.addSubscription(new subs.EmailSubscription(ALERT_EMAIL));
-    const alarm = (id: string, metric: cw.IMetric) =>
-      new cw.Alarm(this, id, {
-        metric,
-        threshold: 5,
-        evaluationPeriods: 1,
-        comparisonOperator: cw.ComparisonOperator.GREATER_THAN_THRESHOLD,
-        treatMissingData: cw.TreatMissingData.NOT_BREACHING,
-      }).addAlarmAction(new cwActions.SnsAction(alerts));
-    alarm("AppErrors", fn.metricErrors({ period: Duration.minutes(5), statistic: "Sum" }));
-    alarm("AppThrottles", fn.metricThrottles({ period: Duration.minutes(5), statistic: "Sum" }));
-    // The cron is rate(1 minute) with no retries and its Errors share the app's metric, so a cron that fails every run can stay under
-    // the alarms above. scheduled() emits ScheduledOk after a fully successful run (every 10 minutes); three silent 10-minute periods,
-    // whether from a crash, a failed step, a stale checkpoint or a missing snapshot, raise this alarm.
-    new cw.Alarm(this, "CronStalled", {
-      metric: new cw.Metric({ namespace: "OpenEntity", metricName: "ScheduledOk", statistic: "Sum", period: Duration.minutes(10) }),
-      threshold: 1,
-      evaluationPeriods: 3,
-      comparisonOperator: cw.ComparisonOperator.LESS_THAN_THRESHOLD,
-      treatMissingData: cw.TreatMissingData.BREACHING,
-    }).addAlarmAction(new cwActions.SnsAction(alerts));
+    // ---- Cost guard (the alarms are in account/analytics/monitoring/registry.ts) ----
     new budgets.CfnBudget(this, "Budget", {
       budget: { budgetName: "openentity-monthly", budgetType: "COST", timeUnit: "MONTHLY", budgetLimit: { amount: 150, unit: "USD" } },
       notificationsWithSubscribers: [

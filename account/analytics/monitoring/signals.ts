@@ -7,15 +7,10 @@ import * as cloudwatch from "aws-cdk-lib/aws-cloudwatch";
 import { Construct } from "constructs";
 import { FRAMEWORKS, METHODS, NAMESPACE } from "../forwarder/emf.ts";
 
-export type SignalAlarmsProps = {
-  stage: "production" | "staging" | "proof";
-  /** PLAN 13.3: legacy approval attempts alert only after Day 8; until then the alarm exists but sends nothing. */
-  legacyApprovalActionsEnabled?: boolean;
-};
+export type SignalAlarmsProps = { stage: "production" | "staging" | "proof" };
 
 export class SignalAlarms extends Construct {
   readonly alarms: cloudwatch.Alarm[] = [];
-  readonly legacyApproval: cloudwatch.Alarm;
 
   constructor(scope: Construct, id: string, props: SignalAlarmsProps) {
     super(scope, id);
@@ -66,11 +61,10 @@ export class SignalAlarms extends Construct {
       alarmDescription: `[${stage}] More than 3 recoveries pending for one owner in a day`,
     }));
 
-    this.legacyApproval = add("LegacyApproval", new cloudwatch.Alarm(this, "LegacyApproval", {
+    add("LegacyApproval", new cloudwatch.Alarm(this, "LegacyApproval", {
       metric: count("legacy_approval_attempted", {}, Duration.minutes(5)),
       threshold: 0, evaluationPeriods: 1, comparisonOperator: cloudwatch.ComparisonOperator.GREATER_THAN_THRESHOLD, treatMissingData: cloudwatch.TreatMissingData.NOT_BREACHING,
       alarmDescription: `[${stage}] A legacy (approval/1.0) approval was attempted`,
-      actionsEnabled: props.legacyApprovalActionsEnabled ?? false,
     }));
   }
 }
