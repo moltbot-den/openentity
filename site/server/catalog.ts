@@ -41,8 +41,9 @@ function offer(o: unknown, p: Part): Record<string, unknown> | string {
   if (o.request != null) {
     const r = o.request, url = obj(r) ? ownUrl(r.url, p.host) : null;
     if (!obj(r) || !url || !METHODS.includes(r.method as string)) return `request needs a method and an https address on ${p.host}`;
-    const body = r.body ?? null;
-    if (body !== null && (!obj(body) || JSON.stringify(body).length > 2000)) return 'request.body is an object of at most 2,000 characters, or null';
+    // A string is a form body, as OAuth token endpoints take it.
+    const body = typeof r.body === 'string' ? text(r.body, 2001) : r.body ?? null;
+    if (body !== null && ((typeof body !== 'string' && !obj(body)) || JSON.stringify(body).length > 2002)) return 'request.body is an object or a form string of at most 2,000 characters, or null';
     request = { method: r.method, url, ...(text(r.auth, 200) ? { auth: text(r.auth, 200) } : {}), body };
   }
   return {

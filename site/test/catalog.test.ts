@@ -14,6 +14,9 @@ describe('/catalog.json', () => {
     expect(r.offers[0]).toEqual({ product: 'Agent Secret Store', ...good });
     expect(r.left_out).toEqual([{ product: 'Agent Secret Store', id: 'solo', why: 'this id appears twice' }]);
     expect(why({ price_usd: undefined, price_from_usd: 0.01 })).toBeUndefined();
+    const body = (b: unknown) => why({ request: { ...good.request, body: b } });
+    expect([body('grant_type=x&assertion=<grant>'), body({ plan: 'pro' }), body(null)]).toEqual([undefined, undefined, undefined]);
+    for (const b of ['x'.repeat(2001), { a: 'x'.repeat(2001) }, 7, ['a']]) expect(body(b)).toMatch(/^request\.body/);
   });
   it('guard: no address outside the product, no price without a way to pay, no price on what is not sold', () => {
     for (const url of ['https://evil.example/x', 'http://api.agentsecretstore.com/x', 'https://agentsecretstore.com.evil.example/', 'https://u:p@agentsecretstore.com/', 'https://notagentsecretstore.com/', 'https://<x>.evil.example/', 'javascript:alert(1)', 7])
