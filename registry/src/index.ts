@@ -818,9 +818,9 @@ app.post("/withdraw", async (c) => {
 app.get("/observers", async (c) => {
   const rows = await c.env.db.all("SELECT o.*, (SELECT COUNT(DISTINCT subject) FROM attestations a WHERE a.issuer = o.did) AS entities_observed FROM observers o ORDER BY accredited_at");
   // Asked, and not decided: these count for nothing. (A deploy applies the schema after the code, so the table may be a minute away.)
-  const asked = await c.env.db.all("SELECT * FROM observer_requests ORDER BY asked_at DESC LIMIT 100").catch(() => []);
+  const asked = await c.env.db.all("SELECT name, asked_at FROM observer_requests ORDER BY asked_at, name LIMIT 100").catch(() => []);
   return c.json({ observers: rows.map((o) => ({ did: o.did, name: o.name, methodology_url: o.methodology_url, trust_policy_url: o.trust_policy_url, accredited_at: o.accredited_at, bootstrap: !!o.bootstrap, entities_observed: o.entities_observed })),
-    asked: asked.map((o) => ({ did: o.did, name: o.name, methodology_url: o.methodology_url, trust_policy_url: o.trust_policy_url, asked_at: o.asked_at })) });
+    asked: asked.map((o) => ({ domain: o.name, asked_at: o.asked_at })) });
 });
 
 /** Reads that fetch from a host the caller names (did:web, did:plc) have no stamp; this per-address minute budget stops them being used to flood a third party. */
@@ -1076,10 +1076,22 @@ app.get("/subscribe/confirm", async (c) => {
  * Lists who meets the published conditions of spec 8.4 as having asked. It never makes an observer and never changes one: ten identities cost
  * nothing, and the issuer writes its own evidence count, so a program cannot tell an observer from somebody who made ten friends. One domain
  * with ten free identities once gave its own identity "L3 independent" in a test. A person decides (accreditObserver).
+ * The public list is not the applicant's either: one request for each domain somebody had to buy, and none of its own words, only the domain.
  */
+const MAX_REQUESTS = 100;
+// ponytail: the last two labels, three under a country's second level (example.co.uk). Too coarse for shared hosts (github.io): the second
+// applicant there writes to the steward. Use the Public Suffix List if that ever happens.
+const boughtDomain = (host: string): string => {
+  const l = host.toLowerCase().split(".");
+  return l.slice(l.length > 2 && l.at(-1)!.length === 2 && l.at(-2)!.length <= 3 ? -3 : -2).join(".");
+};
 async function noteObserverRequests(env: Env) {
   const rows = await env.db.all<{ issuer: string }>("SELECT issuer FROM attestations GROUP BY issuer HAVING COUNT(DISTINCT subject) >= 10");
+  const asked = await env.db.all<{ did: string; name: string }>("SELECT did, name FROM observer_requests"), domains = new Set(asked.map((a) => boughtDomain(a.name)));
   for (const { issuer } of rows) {
+    if (domains.size >= MAX_REQUESTS) return console.warn(`observer requests: ${MAX_REQUESTS} are waiting, no more are taken`);
+    // The methodology is read from the domain, so did:web:host.example:user must not ask in the name of host.example.
+    if (issuer.startsWith("did:web:") && issuer.slice(8).includes(":")) continue;
     // Spec 8.4: the 10 must be entities the issuer does not operate; first-party attestations are not independent evidence.
     const subjects = await env.db.all<{ subject: string }>("SELECT DISTINCT subject FROM attestations WHERE issuer = $1", [issuer]);
     let independent = 0;
@@ -1088,14 +1100,15 @@ async function noteObserverRequests(env: Env) {
     if (await env.db.first("SELECT 1 FROM observers WHERE did = $1 UNION ALL SELECT 1 FROM observer_requests WHERE did = $1", [issuer])) continue;
     const alias = (await listedAliases(env.db, issuer, ["domain"]))[0];
     const domain = issuer.startsWith("did:web:") ? issuer.slice(8).split(":")[0] : alias?.slice(8);
-    if (!domain || !DOMAIN.test(domain)) continue;
+    if (!domain || !DOMAIN.test(domain) || domains.has(boughtDomain(domain))) continue;
     const wk: any = await getJson(`https://${domain}/.well-known/openentity.json`).catch(() => null);
     const ext = wk?.extensions?.["openentity:observer"];
     if (!ext) continue;
     // The site links these two URLs, so only https survives (a javascript: URL would run on openentity.org).
     const https = (u: unknown) => (typeof u === "string" && /^https:\/\//i.test(u) ? u : null);
     await env.db.run("INSERT INTO observer_requests (did, name, methodology_url, trust_policy_url, asked_at) VALUES ($1, $2, $3, $4, $5) ON CONFLICT (did) DO NOTHING",
-      [issuer, String(wk.name ?? domain).slice(0, 200), https(ext.methodology ?? ext.methodology_url), https(wk.extensions?.["openentity:trust_policy"]?.url), nowIso()]);
+      [issuer, domain.toLowerCase(), https(ext.methodology ?? ext.methodology_url), https(wk.extensions?.["openentity:trust_policy"]?.url), nowIso()]);
+    domains.add(boughtDomain(domain));
   }
 }
 
