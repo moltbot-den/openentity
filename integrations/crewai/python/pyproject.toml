@@ -25,6 +25,10 @@ dev = ["pytest>=8", "openentity"]
 [tool.uv.sources]
 openentity = { path = "../../../sdk/python" }
 
+[tool.uv]
+# Every orjson up to 3.13.0 has memory-safety holes (GHSA-x24x-6cph-g679) and no fixed release; a lock that brings one back fails.
+constraint-dependencies = ["orjson>3.13.0"]
+
 [tool.hatch.build.targets.wheel]
 packages = ["openentity_crewai"]
 
