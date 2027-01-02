@@ -148,7 +148,7 @@ def test_a_document_that_breaks_the_schema_is_not_signed(url, home, capsys):
 
 def test_adopt_validates_before_signing(url, tmp_path, monkeypatch, capsys):
     monkeypatch.setenv("OPENENTITY_HOME", str(tmp_path / "h"))
-    code, _, err = run(capsys, "adopt", "--name", "A", "--agree", "--registry", url, "--custody", "bogus")
+    code, _, err = run(capsys, "adopt", "--name", "A", "--agree", "--registry", url, "--name", "x" * 201)
     assert code == 3 and "fails schema validation" in err and not posts("/v1/adopt")
 
 

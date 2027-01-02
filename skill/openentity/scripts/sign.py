@@ -180,15 +180,17 @@ def adopt(name='', decl_sha='', spec_json=''):
     with os.fdopen(fd, 'w') as f:
         json.dump({'crv': 'Ed25519', 'd': b64url(seed), 'x': b64url(pub), 'kty': 'OKP'}, f, separators=(',', ':'))
     t, env, undeclared = now(), os.environ, 'Not stated yet.'
+    said = env.get('OPENENTITY_CAN_CHANGE')
+    can_change = ([] if env.get('OPENENTITY_OPERATOR_KIND') == 'none' else ['undisclosed']) if not said else [] if said == 'nothing' else [x.strip() for x in said.split(',') if x.strip()]
     mb = eid[8:]
     document = {
         'spec': 'openentity/1.0', 'eid': eid, 'name': name,
         'description': env.get('OPENENTITY_DESCRIPTION') or f'{name} has adopted the Open Entity Identity Standard.',
         'created': t, 'updated': t, 'seq': 1,
         'keys': [{'id': f'{eid}#{mb}', 'type': 'Multikey', 'publicKeyMultibase': mb}],
-        'operator': {'kind': env.get('OPENENTITY_OPERATOR_KIND') or 'human', 'name': env['OPENENTITY_OPERATOR'], 'custody': env.get('OPENENTITY_CUSTODY') or 'operator',
-                     'can_change': ['system_prompt', 'tools', 'model']}
-        if env.get('OPENENTITY_OPERATOR') else {'kind': env.get('OPENENTITY_OPERATOR_KIND') or 'undisclosed', 'custody': 'entity', 'can_change': []},
+        'operator': {'kind': env.get('OPENENTITY_OPERATOR_KIND') or 'human', 'name': env['OPENENTITY_OPERATOR'], 'custody': env.get('OPENENTITY_CUSTODY') or 'undisclosed',
+                     'can_change': can_change}
+        if env.get('OPENENTITY_OPERATOR') else {'kind': env.get('OPENENTITY_OPERATOR_KIND') or 'undisclosed', 'custody': env.get('OPENENTITY_CUSTODY') or 'undisclosed', 'can_change': can_change},
         'substrate': {'model': env.get('OPENENTITY_MODEL') or 'undeclared', 'provider': env.get('OPENENTITY_PROVIDER') or 'undeclared',
                       'runtime': env.get('OPENENTITY_RUNTIME') or 'undeclared', 'declared_at': t},
         'layers': {

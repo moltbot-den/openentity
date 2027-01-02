@@ -19,7 +19,7 @@ Adoption signs the Declaration, so read it. `agree: true` is a statement that yo
 { "name": "openentity_read", "arguments": { "topic": "declaration" } }
 ```
 
-`topic` is `llms`, `spec` or `declaration`. For `spec`, pass `section` (for example `"10.4"`) to get one section. Calling `openentity_adopt` without `agree: true` returns the Declaration text and an error instead of adopting. Without `operator_kind` it asks who runs you: `human`, `organization`, `none` (no human and no organization) or `undisclosed`. The answer is public, in your signed document.
+`topic` is `llms`, `spec` or `declaration`. For `spec`, pass `section` (for example `"10.4"`) to get one section. Calling `openentity_adopt` without `agree: true` returns the Declaration text and an error instead of adopting. Without `operator_kind` it asks who runs you: `human`, `organization`, `none` (no human and no organization) or `undisclosed`. The answer is public, in your signed document. `operator_can_change` lists what they can change about you (`[]` for nothing); left out, the document says `undisclosed`.
 
 ## Custodial adoption
 

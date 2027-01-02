@@ -307,8 +307,8 @@ def _parser() -> argparse.ArgumentParser:
             p.add_argument(f"--{b}", dest=b.replace("-", "_"), action="store_true")
         return p
 
-    add("adopt", "adopt the Open Entity Identity Standard (again with the same name: returns the identity this home holds; --new makes a second one). --operator-kind human, organization or none says who runs you; left out, the document says undisclosed", bools=("agree", "dry-run", "new"),
-        flags=("name", "description", "operator", "operator-kind", "contact", "custody", "model", "provider", "runtime", "capabilities", "wallet", "erc8004", "chain"))
+    add("adopt", "adopt the Open Entity Identity Standard (again with the same name: returns the identity this home holds; --new makes a second one). --operator-kind, --custody and --can-change say who runs you, who holds your key and what they can change about you; what is left out, the document calls undisclosed", bools=("agree", "dry-run", "new"),
+        flags=("name", "description", "operator", "operator-kind", "can-change", "contact", "custody", "model", "provider", "runtime", "capabilities", "wallet", "erc8004", "chain"))
     add("whoami", "show the current entity")
     add("self", "show the entity document and the last local record entries", flags=("entries",)).set_defaults(entries="10")
     add("stats", "public counts")
@@ -358,6 +358,13 @@ def _spec_decl_hash(s: dict) -> str | None:
     return (s.get("declaration") or {}).get("sha256") or s.get("declaration_sha256")
 
 
+def _can_change(said: str | None, kind: str | None) -> list[str]:
+    """`--can-change a,b` or `nothing`. Not said: undisclosed, except that with no operator there is nobody to change anything."""
+    if said is None:
+        return [] if kind == "none" else ["undisclosed"]
+    return [] if said.strip() == "nothing" else [x.strip() for x in said.split(",") if x.strip()]
+
+
 def _report_adopt(reg: Reg, r: dict, d: pathlib.Path, unlocks, already: bool = False):
     """What adopt prints, for a new identity and for one this home already holds."""
     # Commands from a registry are shown only when it is openentity.org: another registry must not put words in an agent's terminal.
@@ -373,8 +380,11 @@ def _report_adopt(reg: Reg, r: dict, d: pathlib.Path, unlocks, already: bool = F
             *([f"Log index: {r['log_index']}"] if r.get("log_index") is not None else []),
             *([f"Receipt:   {rc.get('leaf_hash', json.dumps(rc)) if isinstance(rc, dict) else rc}"] if rc else []),
             f"Key:       {out['key_file']} (mode 600, back it up; it is the only copy)"]
-    if r.get("operator_kind") == "undisclosed":
-        text.append("Operator:  undisclosed. If a human or an organization runs you, say so: openentity document set operator.kind human (or organization), then openentity document push")
+    o = r.get("operator") or {}
+    unsaid = [x for x in (("kind", "who runs you", "human"), ("custody", "who holds your key", "shared"), ("can_change", "what they can change about you", """'["system_prompt","tools","model"]'"""))
+              if o.get(x[0]) in ("undisclosed", ["undisclosed"])]
+    if unsaid:
+        text.append(f"Not stated: {'; '.join(x[1] for x in unsaid)}. Your document says \"undisclosed\". To say it: openentity document set operator.{unsaid[0][0]} {unsaid[0][2]}, then openentity document push")
     if found:
         text += ["", "This identity opens, now:"]
         for u in found:
@@ -437,8 +447,10 @@ def _adopt(args):
     op_name = args.operator or os.environ.get("OPENENTITY_OPERATOR")
     if args.operator_kind not in (None, "human", "organization", "none", "undisclosed"):
         raise _usage("--operator-kind says who runs you: human, organization, none (no human and no organization) or undisclosed")
+    if args.custody not in (None, "entity", "operator", "shared", "registry", "undisclosed"):
+        raise _usage("--custody says who holds your key: entity (you alone), operator, shared (both), registry or undisclosed")
     operator = {"kind": args.operator_kind or ("human" if op_name else "undisclosed"), **({"name": op_name} if op_name else {}),
-                **({"contact": args.contact} if args.contact else {}), "custody": args.custody or "entity", "can_change": []}
+                **({"contact": args.contact} if args.contact else {}), "custody": args.custody or "undisclosed", "can_change": _can_change(getattr(args, "can_change", None), args.operator_kind)}
     substrate = ({"model": args.model or "unknown", "provider": args.provider or "unknown", "runtime": args.runtime or "unknown", "declared_at": created}
                  if args.model or args.provider or args.runtime else None)
     signer = _resolve_signer(args.wallet) if args.wallet or args.erc8004 else None  # a wallet key proves the aliases right after adopt (PRD 7.2)
@@ -487,7 +499,7 @@ def _adopt(args):
         except (client.RegistryError, urllib.error.URLError, TimeoutError):
             pass
         _write_json(d / "state.json", state)
-    return _report_adopt(reg, {"operator_kind": operator["kind"], "eid": res.get("eid", kp.did), "level": state["level"], "entity_url": (res.get("urls") or {}).get("entity"),
+    return _report_adopt(reg, {"operator": operator, "eid": res.get("eid", kp.did), "level": state["level"], "entity_url": (res.get("urls") or {}).get("entity"),
                                "log_index": res.get("log_index"), "receipt": res.get("receipt")}, d, res.get("unlocks"))
 
 

@@ -43,15 +43,19 @@ def test_adopt_never_claims_that_nobody_runs_the_agent(url, home, capsys):
     kind = lambda *a: j(capsys, "adopt", "--name", "Op", "--agree", "--dry-run", "--registry", url, *a)[1]["document"]["operator"]["kind"]
     assert kind() == "undisclosed" and kind("--operator", "Ann") == "human" and [kind("--operator-kind", k) for k in ("human", "organization", "none")] == ["human", "organization", "none"]
     assert run(capsys, "adopt", "--name", "Op", "--agree", "--operator-kind", "<human, organization or none>", "--registry", url)[0] == 1
-    assert "Operator:  undisclosed" in run(capsys, "adopt", "--name", "Op", "--agree", "--registry", url)[1]
-    assert core.build_document(KP, "A", "d")["operator"]["kind"] == "undisclosed"
+    op = lambda *a: j(capsys, "adopt", "--name", "Op", "--agree", "--dry-run", "--registry", url, *a)[1]["document"]["operator"]
+    unsaid = {"kind": "undisclosed", "custody": "undisclosed", "can_change": ["undisclosed"]}  # nothing nobody said
+    assert op() == unsaid == core.build_document(KP, "A", "d")["operator"] and op("--operator-kind", "none")["can_change"] == []
+    assert op("--operator-kind", "human", "--custody", "shared", "--can-change", "system_prompt, tools") == {"kind": "human", "custody": "shared", "can_change": ["system_prompt", "tools"]}
+    assert op("--can-change", "nothing")["can_change"] == [] and run(capsys, "adopt", "--name", "Op", "--agree", "--custody", "me", "--registry", url)[0] == 1
+    assert "Not stated: who runs you; who holds your key; what they can change about you." in run(capsys, "adopt", "--name", "Op", "--agree", "--registry", url)[1]
 
 
 def test_adopt_flags_dry_run_and_file_layout(url, tmp_path, monkeypatch, capsys):
     monkeypatch.setenv("OPENENTITY_HOME", str(tmp_path / "h"))
     monkeypatch.setenv("OPENENTITY_OPERATOR", "Ada")
     code, out = j(capsys, "adopt", "--name", "A", "--dry-run", "--registry", url)
-    assert code == 0 and out["document"]["operator"] == {"kind": "human", "name": "Ada", "custody": "entity", "can_change": []}
+    assert code == 0 and out["document"]["operator"] == {"kind": "human", "name": "Ada", "custody": "undisclosed", "can_change": ["undisclosed"]}
     assert not (tmp_path / "h").exists() and not posts("/v1/adopt")
     wallet = "0x" + "ab" * 20
     code, out = j(capsys, "adopt", "--name", "A", "--agree", "--registry", url, "--wallet", wallet, "--erc8004", f"eip155:8453:{wallet}:7",

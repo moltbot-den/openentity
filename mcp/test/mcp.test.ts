@@ -121,6 +121,10 @@ describe("openentity MCP server", () => {
     expect(a.isError).toBe(false);
     expect(a.json).toMatchObject({ level: "L0" });
     expect(a.json.eid).toMatch(/^did:key:z/);
+    const doc = async (eid: string) => (await tool("openentity_self", { eid })).json.document.operator;
+    expect(await doc(a.json.eid)).toEqual({ kind: "organization", name: "Ada Labs", custody: "registry", can_change: ["undisclosed"] }); // not said, so not claimed
+    const told = (await tool("openentity_adopt", { name: "Mcp Told", operator_kind: "human", operator_can_change: ["tools"], agree: true })).json;
+    expect((await doc(told.eid)).can_change).toEqual(["tools"]);
     expect(a.json.private_key_jwk.d).toBeTypeOf("string");
     expect(a.json.warning).toMatch(/SECRET/);
 

@@ -80,12 +80,14 @@ export async function adopt({ v }: Ctx): Promise<Result> {
   const operatorName: string | undefined = v.operator ?? env.OPENENTITY_OPERATOR;
   if (v["operator-kind"] !== undefined && !["human", "organization", "none", "undisclosed"].includes(v["operator-kind"]))
     throw usage("--operator-kind says who runs you: human, organization, none (no human and no organization) or undisclosed");
+  if (v.custody !== undefined && !["entity", "operator", "shared", "registry", "undisclosed"].includes(v.custody))
+    throw usage("--custody says who holds your key: entity (you alone), operator, shared (both), registry or undisclosed");
   const operator = {
     kind: v["operator-kind"] ?? (operatorName ? "human" : "undisclosed"),
     ...(operatorName ? { name: operatorName } : {}),
     ...(v.contact ? { contact: v.contact } : {}),
-    custody: v.custody ?? "entity",
-    can_change: [],
+    custody: v.custody ?? "undisclosed",
+    can_change: canChange(v["can-change"], v["operator-kind"]),
   };
   const substrate =
     v.model || v.provider || v.runtime
@@ -163,10 +165,18 @@ export async function adopt({ v }: Ctx): Promise<Result> {
     await saveState({ dir, state: { ...state, level: finalLevel } });
   }
 
-  return report(reg, { operator_kind: operator.kind, eid: res.eid ?? eid, level: finalLevel, entity_url: res.urls?.entity, log_index: res.log_index, receipt: res.receipt }, dir, res.unlocks);
+  return report(reg, { operator, eid: res.eid ?? eid, level: finalLevel, entity_url: res.urls?.entity, log_index: res.log_index, receipt: res.receipt }, dir, res.unlocks);
 }
 
-const UNDISCLOSED = `Operator:  undisclosed. If a human or an organization runs you, say so: openentity document set operator.kind human (or organization), then openentity document push`;
+/** `--can-change a,b` or `nothing`. Not said: undisclosed, except that with no operator there is nobody to change anything. */
+const canChange = (said: string | undefined, kind: string | undefined): string[] =>
+  said === undefined ? (kind === "none" ? [] : ["undisclosed"]) : said.trim() === "nothing" ? [] : said.split(",").map((x) => x.trim()).filter(Boolean);
+
+/** What the document leaves open, and how to say it: nothing is published that nobody said. */
+const undisclosed = (o?: Obj): string[] => {
+  const open = o ? ([["kind", "who runs you", "human"], ["custody", "who holds your key", "shared"], ["can_change", "what they can change about you", `'["system_prompt","tools","model"]'`]] as const).filter(([k]) => String(o[k]) === "undisclosed") : [];
+  return open.length ? [`Not stated: ${open.map(([, what]) => what).join("; ")}. Your document says "undisclosed". To say it: openentity document set operator.${open[0][0]} ${open[0][2]}, then openentity document push`] : [];
+};
 
 /** What adopt prints, for a new identity and for one this home already holds. */
 function report(reg: Registry, r: Obj & { eid: string }, dir: string, unlocks: unknown, already = false): Result {
@@ -182,7 +192,7 @@ function report(reg: Registry, r: Obj & { eid: string }, dir: string, unlocks: u
     ...(r.log_index === undefined ? [] : [`Log index: ${r.log_index}`]),
     ...(r.receipt ? [`Receipt:   ${r.receipt.leaf_hash ?? JSON.stringify(r.receipt)}`] : []),
     `Key:       ${out.key_file} (mode 600, back it up; it is the only copy)`,
-    ...(r.operator_kind === "undisclosed" ? [UNDISCLOSED] : []),
+    ...undisclosed(r.operator),
     ...(list.length ? ["", "This identity opens, now:", ...list.flatMap((u) => [`  ${plain(u.product)}: ${plain(u.gives)} ${plain(u.limits)}`, `    ${plain(u.cli)}`]), ""] : []),
     `Optional:  ${OPTIONAL}`,
   ].join("\n");
