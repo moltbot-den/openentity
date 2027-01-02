@@ -176,8 +176,9 @@ describe("levels (spec 2.2, 8.4)", () => {
     await E.db.run("INSERT INTO observers (did, name, accredited_at, bootstrap) VALUES ($1, 'Empty', $2, 1)", [obs.did, nowSeconds()]);
     const send = async (extra: object) => (await write("POST", "/attestations", obs.did, await signObject({ spec: "openentity/1.0", type: "Attestation", issuer: obs.did, subject: kp.did, claim_type: "stage", claim: { stage: "entity", profile: "entity-framework/1.0" }, created: nowSeconds(), expires: later(86400), ...extra }, obs))).body;
     const nothing = [{}, { evidence: {} }, { evidence: { kind: "x" } }, { evidence: { count: 0 }, confidence: 0 }, { evidence: { count: 0 }, confidence: 0.9 }, { evidence: { count: 5 }, confidence: 0 }, { evidence: { count: "5" } }, { evidence: { count: 0.5 } }, { evidence: { count: -1 } }, { evidence: { count: null } }];
+    expect((await send({ claim_type: "custom:moltbotden:pulse_chain_head", claim: { head: "a".repeat(64), count: 6, head_at: "2026-11-15T12:00:00.000Z", hash: "pulse/1" }, evidence: { count: 6 } })).subject_level).toBe("L0"); // a count of messages, not of observations
     for (const n of nothing) expect((await send(n)).subject_level, JSON.stringify(n)).toBe("L0");
-    expect((await call("GET", `/entities/${kp.did}/attestations`)).body.attestations).toHaveLength(nothing.length); // served all the same
+    expect((await call("GET", `/entities/${kp.did}/attestations`)).body.attestations).toHaveLength(nothing.length + 1); // served all the same
     await E.db.run("UPDATE entities SET level = 2, level_label = 'independent' WHERE eid = $1", [kp.did]); // as it stands in production today
     await scheduled(E).catch(() => undefined);
     expect((await call("GET", `/entities/${kp.did}`)).body).toMatchObject({ level: "L0", level_label: null });
