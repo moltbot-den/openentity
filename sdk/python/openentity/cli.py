@@ -1069,7 +1069,7 @@ def _resolve(args):
 # ---- verify and the log ----
 def _checks_of(o: dict) -> list[dict]:
     t = o.get("type") or ("EntityDocument" if "layers" in o and "keys" in o else None)
-    if not t:
+    if not t or not isinstance(t, str):
         return [{"name": "type", "ok": False, "detail": "cannot tell what kind of object this is"}]
     errs = schema.validate(t, o)
     head = [{"name": f"{t} schema", "ok": not errs, "detail": "; ".join(errs)}]
@@ -1197,7 +1197,7 @@ def _state_code(state: dict) -> int:
     return {"withdrawn": EXIT_VERIFY, "recovered": EXIT_VERIFY, "unknown": EXIT_NETWORK}.get(state["state"], EXIT_OK)
 
 
-def _report(target: str, checks: list[dict], state: dict | None = None):
+def _report(target: str, checks: list[dict], state: dict | None = None, unproven: bool = False):
     ended = core.ended_text(state) if state else None
     signed = all(c["ok"] for c in checks)
     if state:
@@ -1207,7 +1207,7 @@ def _report(target: str, checks: list[dict], state: dict | None = None):
         if c["ok"] and _NOT_YET in (c.get("detail") or ""):
             c["pending"] = True
     pending = ok and any(c.get("pending") for c in checks)
-    verdict = "NOT YET IN THE LOG. Everything else is verified. Run verify again in 60 seconds" if pending else ("VERIFIED" if state else "VALID RECORD, STATE NOT CHECKED: whoever signed it may be withdrawn") if ok else _verdict(state, "RECORD") if signed else "VERIFICATION FAILED"
+    verdict = "NOT YET IN THE LOG. Everything else is verified. Run verify again in 60 seconds" if pending else ("VERIFIED" if state else "VALID RECORD, STATE NOT CHECKED: whoever signed it may be withdrawn") if ok else "VALID RECORD, RECOVERY NOT PROVEN: anybody can sign this about somebody else" if unproven else _verdict(state, "RECORD") if signed else "VERIFICATION FAILED"
     text = "\n".join(f"{'wait' if c.get('pending') else 'ok  ' if c['ok'] else 'FAIL'} {c['name']}" + (f": {c['detail']}" if c.get("detail") else "") for c in checks)
     code = EXIT_PENDING if pending else EXIT_OK if ok else _state_code(state) if signed else EXIT_VERIFY
     return {"target": target, "ok": ok, "state": state or {"state": "not_checked"}, **({"pending": True, "retry_after_seconds": 60} if pending else {}), "checks": checks}, f"{text}\n{verdict}", code
@@ -1252,6 +1252,12 @@ def _verify_once(args):
         return _report(t, checks)
     # A key keeps signing after its identity has ended, so ask about whoever signed it. --offline does not, and the last line says so.
     state = None if args.offline else report.identity_state(core.verify_object(o, _resolver)[1], reg.base, fetch=client._request)
+    # A recovery link holds only the new key's word. The registry saw the domain or wallet proof, so its record of the old identity decides.
+    if o.get("type") == "ContinuityLink" and o.get("basis") == "recovery":
+        old = {} if args.offline else report.identity_state(o["previous"], reg.base, fetch=client._request)
+        if not (old.get("state") == "recovered" and old.get("successor") == o["successor"]):
+            why = "not checked" if args.offline else f"the registry does not show {o['successor']} as the recovery of {o['previous']}"
+            return _report(t, [*checks, {"name": "recovery", "ok": False, "detail": why}], state, unproven=True)
     return _report(t, checks, state)
 
 

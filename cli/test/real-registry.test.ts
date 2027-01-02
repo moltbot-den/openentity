@@ -150,7 +150,7 @@ describe("a good signature by somebody the object does not name is never VERIFIE
     const f = join(home, "o.json");
     await writeFile(f, JSON.stringify(c.object));
     const r = await cli("verify", f, "--registry", real.url);
-    expect([r.code, r.out.trim().split("\n").at(-1)]).toEqual(c.ok ? [0, "VERIFIED"] : [3, "VERIFICATION FAILED"]);
+    expect([r.code, r.out.trim().split("\n").at(-1)]).toEqual(c.unproven ? [3, expect.stringMatching(/^VALID RECORD, RECOVERY NOT PROVEN/)] : c.ok ? [0, "VERIFIED"] : [3, "VERIFICATION FAILED"]);
   });
 });
 

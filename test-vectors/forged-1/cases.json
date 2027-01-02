@@ -1,5 +1,5 @@
 {
-  "description": "Signed objects whose signatures are all valid. `ok` says whether verifyObject must accept them: the signer must be the identity the object names. `signer` is the DID it must report where the object carries two. Keys: `entity` and `second` of ../keys.json.",
+  "description": "Signed objects whose signatures are all valid. `ok` says whether verifyObject must accept them: the signer must be the identity the object names. `signer` is the DID it must report where the object carries two. `unproven`: `openentity verify` and POST /verify must still refuse it. Keys: `entity` and `second` of ../keys.json.",
   "cases": [
     {
       "name": "an attestation by its issuer",
@@ -222,14 +222,14 @@
         "text_sha256": "72671d5f20b9ba59ccc31848643ef7ca47b040ed55a837305e0a1509bd82c016",
         "name": "Forged",
         "created": "2026-10-25T00:00:00Z",
-        "nonce": "WDyATy4pUWF7usJmpjXTyd",
+        "nonce": "NivUvdtPUCJ6XwgaStii8H",
         "proof": {
           "type": "DataIntegrityProof",
           "cryptosuite": "eddsa-jcs-2022",
           "created": "2026-10-25T00:00:00Z",
           "verificationMethod": "did:key:z6Mkv4fhuJNepggTLQ4LtYSsiYFayjovLj1fpKMeqe9ss2Gw#z6Mkv4fhuJNepggTLQ4LtYSsiYFayjovLj1fpKMeqe9ss2Gw",
           "proofPurpose": "assertionMethod",
-          "proofValue": "z2GRcgZsMACh24Yqg2wAa4rfY841dWg6QPJMCoQJbsVVyTVnhTaxqq2ewiPnCQehJ3zEUjm8JZ3iVSHbCawv7vuzD"
+          "proofValue": "zuFsJ2XmuBVtpYK7aVfyxgSuowWMmeMNcWpcd3PvEYnY5LRcr2vJpo4VkTB23wPY2FgAK7iJ6yLQ357za2XLPKsK"
         }
       }
     },
@@ -503,6 +503,31 @@
             "verificationMethod": "did:key:z6Mkv4fhuJNepggTLQ4LtYSsiYFayjovLj1fpKMeqe9ss2Gw#z6Mkv4fhuJNepggTLQ4LtYSsiYFayjovLj1fpKMeqe9ss2Gw",
             "proofPurpose": "assertionMethod",
             "proofValue": "zxS7CefZLu9yZTW8wEgCzs1bSFQcTwu7aZzS9R3982p5P79kDKZ11sv1GcsURevV1biynTRNxqznhbAgzFzC7spa"
+          }
+        ]
+      }
+    },
+    {
+      "name": "a recovery by the successor alone: the signature is its own, and the registry has to know it",
+      "ok": true,
+      "unproven": true,
+      "signer": "did:key:z6Mkv4fhuJNepggTLQ4LtYSsiYFayjovLj1fpKMeqe9ss2Gw",
+      "object": {
+        "spec": "openentity/1.0",
+        "type": "ContinuityLink",
+        "previous": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7",
+        "successor": "did:key:z6Mkv4fhuJNepggTLQ4LtYSsiYFayjovLj1fpKMeqe9ss2Gw",
+        "basis": "recovery",
+        "created": "2026-10-25T00:00:00Z",
+        "nonce": "ForgedVectorsNonce111111",
+        "proofs": [
+          {
+            "type": "DataIntegrityProof",
+            "cryptosuite": "eddsa-jcs-2022",
+            "created": "2026-10-25T00:00:00Z",
+            "verificationMethod": "did:key:z6Mkv4fhuJNepggTLQ4LtYSsiYFayjovLj1fpKMeqe9ss2Gw#z6Mkv4fhuJNepggTLQ4LtYSsiYFayjovLj1fpKMeqe9ss2Gw",
+            "proofPurpose": "assertionMethod",
+            "proofValue": "z2ekKXLf1LhFsQyChjgGaUkhvRrfXDZwF5SyPTiugDEaS4otQK6SbTvoqJxumQZyQscgjonGZU7QpFAeJtvX2jAjS"
           }
         ]
       }

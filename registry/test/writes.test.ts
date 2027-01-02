@@ -161,8 +161,13 @@ describe("continuity (spec 9)", () => {
     expect((await write("PUT", `/entities/${a.kp.did}/document`, a.kp.did, listed)).status).toBe(200);
     const { proofs, ...unsigned } = await link(a.kp, succ, "recovery", [succ]);
     const byAlias = await signAs(unsigned, domainKey, "did:web:lost.example#k");
-    r = await write("POST", "/continuity", succ.did, { link: { ...unsigned, proofs: [...proofs, byAlias] }, document });
+    const real = { ...unsigned, proofs: [...proofs, byAlias] }, check = async (l: object) => (await call("POST", "/verify", l)).body;
+    expect(await check(real)).toMatchObject({ ok: false, recovery_proven: false }); // before the registry has taken it, it is only the new key's word
+    r = await write("POST", "/continuity", succ.did, { link: real, document });
     expect(r.status).toBe(201);
+    expect((await check(real)).ok).toBe(true);
+    const thief = await generateKeyPair();
+    expect(await check(await link(a.kp, thief, "recovery", [thief]))).toMatchObject({ ok: false, recovery_proven: false });
   });
 });
 

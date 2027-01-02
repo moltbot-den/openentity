@@ -3037,7 +3037,7 @@ function pairSas(code, agentDid) {
 // package.json
 var package_default = {
   name: "@openentity/sdk",
-  version: "1.3.0",
+  version: "1.3.1",
   description: "Reference TypeScript SDK for the Open Entity Identity Standard (OEIS-1)",
   license: "MIT",
   type: "module",

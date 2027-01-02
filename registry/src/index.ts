@@ -879,12 +879,15 @@ app.post("/verify", async (c) => {
   const leaf = (await c.env.db.first("SELECT idx FROM log_leaves WHERE object_sha256 = $1 LIMIT 1", [s]))?.idx;
   const created = o?.created ?? o?.updated ?? o?.at;
   const state = by.ok ? await stateOf(c.env.db, by.signer!) : null;
+  // A recovery link holds only the new key's word; it counts when this registry took the domain or wallet proof for it.
+  const old = by.ok && type === "ContinuityLink" && o.basis === "recovery" ? await stateOf(c.env.db, String(o.previous)) : null;
+  const proven = !old || (old.state === "recovered" && old.successor === normalizeEid(String(o.successor)));
   return c.json({
     type, schema: { ok: v.ok, errors: v.errors }, signatures, object_sha256: s, log_index: leaf ?? null,
     timestamp: created && type !== "RecordEntry" ? ((reason) => (reason ? { ok: false, reason } : { ok: true }))(checkTimestamp(created)) : null,
     // A key keeps signing after its identity has ended, so a good signature alone is not ok.
-    ...(state ? { state } : {}),
-    ok: v.ok && by.ok && signatures.every((x) => x.ok) && !(state && endedText(state)),
+    ...(state ? { state } : {}), ...(proven ? {} : { recovery_proven: false }),
+    ok: v.ok && by.ok && proven && signatures.every((x) => x.ok) && !(state && endedText(state)),
   });
 });
 

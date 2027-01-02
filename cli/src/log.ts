@@ -215,7 +215,7 @@ export async function verifyCmd(c: Ctx): Promise<Result> {
 async function verifyOnce({ args, v }: Ctx): Promise<Result> {
   const target = args[0];
   if (!target) throw usage("verify <file-or-url-or-eid>");
-  let checks: Check[] = [], state: IdentityState | undefined;
+  let checks: Check[] = [], state: IdentityState | undefined, unproven = false;
   if (/^(did:|eid:)/.test(target)) {
     const reg = new Registry(regUrl(v));
     const ent = await reg.get(`/v1/entities/${inPath(target)}`);
@@ -260,6 +260,12 @@ async function verifyOnce({ args, v }: Ctx): Promise<Result> {
     checks = await verifyOne(obj, (did) => void (signer = did));
     // A key keeps signing after its identity has ended, so ask about whoever signed it. --offline does not, and the last line says so.
     if (!v.offline && signer && checks.every((c) => c.ok)) state = await askState(signer, regUrl(v));
+    // A recovery link holds only the new key's word. The registry saw the domain or wallet proof, so its record of the old identity decides.
+    if (obj.type === "ContinuityLink" && obj.basis === "recovery" && checks.every((c) => c.ok)) {
+      const old = v.offline ? undefined : await askState(String(obj.previous), regUrl(v));
+      unproven = !(old?.state === "recovered" && old.successor === obj.successor);
+      if (unproven) checks.push({ name: "recovery", ok: false, detail: v.offline ? "not checked" : `the registry does not show ${obj.successor} as the recovery of ${obj.previous}` });
+    }
   }
   const ended = state ? endedText(state) : null;
   if (state) checks.push({ name: "in use", ok: !ended, detail: ended ?? (state.state === "unlisted" ? "this registry does not list the signer, so it was never withdrawn there" : state.successor ? `rotated; its newest key is ${state.successor}` : undefined) });
@@ -267,7 +273,7 @@ async function verifyOnce({ args, v }: Ctx): Promise<Result> {
   const pending = ok && checks.some((c) => c.pending);
   return {
     json: { target, ok, state: state ?? { state: "not_checked" }, ...(pending ? { pending, retry_after_seconds: 60 } : {}), checks },
-    text: checks.map((c) => `${c.ok ? (c.pending ? "wait" : "ok  ") : "FAIL"} ${c.name}${c.detail ? `: ${c.detail}` : ""}`).join("\n") + `\n${pending ? "NOT YET IN THE LOG. Everything else is verified. Run verify again in 60 seconds" : ok ? (state ? "VERIFIED" : "VALID RECORD, STATE NOT CHECKED: whoever signed it may be withdrawn") : signed ? verdict(state!, "RECORD") : "VERIFICATION FAILED"}`,
+    text: checks.map((c) => `${c.ok ? (c.pending ? "wait" : "ok  ") : "FAIL"} ${c.name}${c.detail ? `: ${c.detail}` : ""}`).join("\n") + `\n${pending ? "NOT YET IN THE LOG. Everything else is verified. Run verify again in 60 seconds" : ok ? (state ? "VERIFIED" : "VALID RECORD, STATE NOT CHECKED: whoever signed it may be withdrawn") : unproven ? "VALID RECORD, RECOVERY NOT PROVEN: anybody can sign this about somebody else" : signed ? verdict(state!, "RECORD") : "VERIFICATION FAILED"}`,
     code: pending ? EXIT.PENDING : signed && ended ? stateCode(state!) : ok ? 0 : EXIT.VERIFY,
   };
 }
