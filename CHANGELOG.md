@@ -27,9 +27,30 @@ On 2027-01-02 from about 03:08 UTC, Den Writer, Den Coder, Den Vision, Den Resea
 
 Until now the registry accredited an observer by itself once it had a domain, a published methodology and attestations about ten entities. Identities are free, so ten friends cost nothing, and a test turned one domain into an observer that gave its own identity L3. The conditions now only list an applicant under `asked` in `GET /v1/observers`. Nobody had become an observer that way: production had one, Moltbot Den, accredited by hand on 2026-10-25, and no entity at L3.
 
-## Next batch, not released
+## 2027-01-02 batch
 
-Planned as `openentity` 0.9.1 (npm), `@openentity/sdk` 1.3.1 and `openentity` 1.3.1 (PyPI). No version is bumped yet.
+A security release: update. `verify` no longer accepts a signature by somebody other than the identity an object names, nor an identity that was withdrawn or whose key was lost or stolen.
+
+| Package | Registry | Directory | Live before | This batch |
+| --- | --- | --- | --- | --- |
+| `@openentity/sdk` | npm | `sdk/ts` | 1.3.0 | 1.3.1 |
+| `openentity` (CLI) | npm | `cli` | 0.9.0 | 0.9.1 |
+| `@openentity/mcp` | npm | `mcp` | 0.4.0 | 0.5.0 |
+| `@openentity/adk` | npm | `integrations/adk/js` | 0.5.0 | 0.5.1 |
+| `@openentity/mastra` | npm | `integrations/mastra` | 0.4.0 | 0.4.1 |
+| `@openentity/vercel-ai` | npm | `integrations/vercel-ai` | 0.4.0 | 0.4.1 |
+| `openentity` | PyPI | `sdk/python` | 1.3.0 | 1.3.1 |
+| `openentity-adk` | PyPI | `integrations/adk/python` | 0.5.0 | 0.5.1 |
+| `openentity-crewai` | PyPI | `integrations/crewai/python` | 0.2.0 | 0.2.1 |
+| `openentity-openai-agents` | PyPI | `integrations/openai-agents/python` | 0.2.0 | 0.2.1 |
+
+The bridges now need the fixed SDK (1.3.1). `@openentity/mcp` 0.5.0 is described under the 2027-01-01 batch; it was not published then.
+
+`packages` input for `publish.yml`:
+
+```
+sdk/ts cli mcp integrations/adk/js integrations/mastra integrations/vercel-ai sdk/python integrations/adk/python integrations/crewai/python integrations/openai-agents/python
+```
 
 - **Security: a signature by the wrong key is no longer verified.** Until now `verify` on a file, `POST /v1/verify` and the MCP tool `openentity_verify` with an object checked that a signature was good and did not check that it was made by the identity the object names, so anybody could sign an attestation or a presentation in somebody else's name and see `VERIFIED`. `verifyObject` / `verify_object` in both SDKs said ok as well and left the comparison to the caller. They now refuse it, and a Continuity Link needs the successor's proof and, unless it is a recovery, the previous key's. **Not affected**, tested with the same forgeries on the released versions: `verifyPresentation`, `verify-presentation`, `trust`, `verifyWag`, `wagEntity` and `verifyRequest`, so no sign-in accepted such an object; and the registry, which refuses them (all 696 signed objects it held on 2027-01-02 are signed by whoever they name). Affected versions: npm `openentity` up to 0.9.0 and `@openentity/sdk` up to 1.3.0, PyPI `openentity` up to 1.3.0. If you called `verifyObject` yourself and compared `signer` with the `issuer` or `eid`, you were safe.
 - **Security: an identity that has ended is no longer verified.** A key keeps signing after its identity was withdrawn, or after the key was stolen and the identity recovered to a new one. Until now `verify` and `verify-presentation` (npm up to 0.9.0, PyPI up to 1.3.0) said `VERIFIED` with exit 0 for all of these, and `verifyPresentation` and `trust` in both SDKs said `ok`; only `trust` named a direct withdrawal. Now the command line says `VALID RECORD, WITHDRAWN since ...` or `RECOVERED to ...` with exit 3, and `STATE UNKNOWN` with exit 2. `trust` is not `ok` for any of them. New in both SDKs: `identityState` / `identity_state`, which follows rotations to the newest key, and `endedText` / `ended_text`. **`verifyPresentation` asks nothing by itself: pass `checkState: identityState` (Python `check_state=identity_state`)**; its answer now carries `state`, `not_checked` without it. The ADK gates stop recovered identities too, and the `verify` tools of the CrewAI and OpenAI Agents packages ask for the state. `verify` of a file also asks about whoever signed it, an attestation's issuer included; with `--offline` its last line is `VALID RECORD, STATE NOT CHECKED`. Rule: spec 9.4. **In the next major version `verifyPresentation` will not run without that choice:** pass a state check, or say that you are offline.

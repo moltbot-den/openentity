@@ -3,4 +3,4 @@ from .liveness import MoltbotDenError, MoltbotDenLiveness, MoltbotDenStopped  # 
 from .mcp import mcp_toolsets  # noqa: F401
 from .owner import owner_tools, pair  # noqa: F401
 
-__version__ = "0.5.0"
+__version__ = "0.5.1"
