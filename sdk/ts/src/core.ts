@@ -201,6 +201,24 @@ export function didWebUrl(did: string): string {
   const [host, ...path] = did.slice("did:web:".length).split(":").map(decodeURIComponent);
   return `https://${host}/${path.length ? path.join("/") : ".well-known"}/did.json`;
 }
+/**
+ * @internal Why this DID is not written in its one plain form, or null. `did:web:SHOP.example`, `shop.example%3A443` and `shop.example.` all
+ * reach the key of `did:web:shop.example`, and a registry knows only the plain one: asked for another spelling it has no such entity,
+ * which would read as "never withdrawn".
+ */
+export function notPlain(did: string): string | null {
+  if (did.startsWith("did:web:")) {
+    const [host, ...path] = did.slice(8).split(":"), m = /^(?:[a-z0-9_-]+\.)*[a-z](?:[a-z0-9-]*[a-z0-9])?(?:%3A([1-9]\d{0,4}))?$/.exec(host);
+    if (!m || m[1] === "443" || (path.length === 1 && path[0] === ".well-known") || !path.every((p) => /^[A-Za-z0-9._~-]+$/.test(p) && !/^\.\.?$/.test(p)))
+      return "a did:web is written in lower case, with no default port, no dot at the end and no encoded letters";
+  }
+  if (did.startsWith("did:pkh:") && !/^did:pkh:[a-z0-9-]+:[A-Za-z1-9][A-Za-z0-9_-]*:[A-Za-z0-9.%-]+$/.test(did)) return "a did:pkh names its chain without leading zeros";
+  return null;
+}
+/** @internal A DID as one path segment: the `%3A` before a port must arrive as `%3A`, not as `:`. */
+export const inPath = (did: string): string => encodeURIComponent(did).replaceAll("%3A", ":");
+/** @internal The same identity: a wallet address means the same in any case. */
+export const sameEid = (a: string, b: string): boolean => a === b || (a.startsWith("did:pkh:") && a.toLowerCase() === b.toLowerCase());
 export function normalizeEid(id: string): string {
   return id.startsWith("eid:base:") ? "did:pkh:eip155:8453:" + id.slice("eid:base:".length) : id;
 }

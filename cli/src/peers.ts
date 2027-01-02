@@ -1,9 +1,9 @@
 import { readFile } from "node:fs/promises";
-import { endedText, identityState, nowSeconds, parseJson, randomNonce, signObject, SPEC, validate, verifyPresentation } from "@openentity/sdk";
+import { endedText, nowSeconds, parseJson, randomNonce, signObject, SPEC, validate, verifyPresentation } from "@openentity/sdk";
 import { resolver } from "./did";
 import { EXIT, usage } from "./errors";
-import { fetchJson, Registry } from "./http";
-import { stateCode, verdict } from "./log";
+import { Registry } from "./http";
+import { askState, stateCode, verdict } from "./log";
 import { loadEntity, regUrl, type Ctx, type Result } from "./store";
 
 const REASONS = ["impersonation", "illegal_content", "inaccurate", "other"];
@@ -35,7 +35,7 @@ export async function verifyPresentationCmd({ args, v }: Ctx): Promise<Result> {
   }
   const r = await verifyPresentation(p, { audience: String(v.audience), nonce: String(v.nonce), resolver });
   // A withdrawn or stolen key still signs, so a good proof is not the whole answer. --offline leaves the question open and says so.
-  const state = r.ok && !v.offline ? await identityState(r.eid!, { registry: regUrl(v), fetchJson }) : undefined, ended = state ? endedText(state) : null;
+  const state = r.ok && !v.offline ? await askState(r.eid!, regUrl(v)) : undefined, ended = state ? endedText(state) : null;
   const lines = [
     ...r.errors.map((m) => `FAIL ${m}`),
     ...(state && !ended ? [`ok   in use${state.state === "unlisted" ? ": this registry does not list it, so it was never withdrawn there" : state.successor ? `, and rotated: its newest key is ${state.successor}` : ""}`] : []),

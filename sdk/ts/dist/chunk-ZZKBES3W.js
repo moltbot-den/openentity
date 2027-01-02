@@ -187,6 +187,17 @@ function didWebUrl(did) {
   const [host, ...path2] = did.slice("did:web:".length).split(":").map(decodeURIComponent);
   return `https://${host}/${path2.length ? path2.join("/") : ".well-known"}/did.json`;
 }
+function notPlain(did) {
+  if (did.startsWith("did:web:")) {
+    const [host, ...path2] = did.slice(8).split(":"), m = /^(?:[a-z0-9_-]+\.)*[a-z](?:[a-z0-9-]*[a-z0-9])?(?:%3A([1-9]\d{0,4}))?$/.exec(host);
+    if (!m || m[1] === "443" || path2.length === 1 && path2[0] === ".well-known" || !path2.every((p) => /^[A-Za-z0-9._~-]+$/.test(p) && !/^\.\.?$/.test(p)))
+      return "a did:web is written in lower case, with no default port, no dot at the end and no encoded letters";
+  }
+  if (did.startsWith("did:pkh:") && !/^did:pkh:[a-z0-9-]+:[A-Za-z1-9][A-Za-z0-9_-]*:[A-Za-z0-9.%-]+$/.test(did)) return "a did:pkh names its chain without leading zeros";
+  return null;
+}
+var inPath = (did) => encodeURIComponent(did).replaceAll("%3A", ":");
+var sameEid = (a, b) => a === b || a.startsWith("did:pkh:") && a.toLowerCase() === b.toLowerCase();
 function normalizeEid(id) {
   return id.startsWith("eid:base:") ? "did:pkh:eip155:8453:" + id.slice("eid:base:".length) : id;
 }
@@ -2348,15 +2359,17 @@ async function identityState(eid, o = {}) {
   const unknown = (error) => ({ state: "unknown", error });
   let at = normalizeEid(eid);
   for (let hop = 0; hop < MAX_HOPS; hop++) {
+    const odd = notPlain(at);
+    if (odd) return unknown(`${at}: ${odd}`);
     let e;
     try {
-      e = await get(`${base2}/v1/entities/${at}`);
+      e = await get(`${base2}/v1/entities/${inPath(at)}`);
     } catch (x) {
-      if (hop === 0 && x?.status === 404) return { state: "unlisted" };
+      if (hop === 0 && x?.status === 404 && x.code === "entity_not_found") return { state: "unlisted" };
       return unknown(x?.message ?? "the registry could not be read");
     }
-    const moved = at === normalizeEid(eid) ? {} : { successor: at };
-    if (typeof e?.eid === "string" && normalizeEid(e.eid) !== at) return unknown(`the registry answered for ${e.eid}`);
+    const moved = hop ? { successor: at } : {};
+    if (typeof e?.eid !== "string" || !sameEid(normalizeEid(e.eid), at)) return unknown(`the registry answered for ${e?.eid}`);
     if (e?.withdrawn === true) return { state: "withdrawn", ...typeof e.withdrawn_at === "string" ? { since: e.withdrawn_at } : {}, ...moved };
     const next = e?.lineage?.successor;
     if (e?.withdrawn !== false || next === void 0) return unknown("the registry does not say whether this identity is in use");
@@ -2387,10 +2400,10 @@ async function trust(eid, o = {}) {
 }
 async function readTrust(eid, base2, now, get, resolver) {
   if (!eid.startsWith("did:")) throw new OpenEntityError("invalid_input", "eid must be a DID");
-  const ent = await get(`${base2}/v1/entities/${eid}`);
+  const url = `${base2}/v1/entities/${inPath(normalizeEid(eid))}`, ent = await get(url);
   if (ent.eid !== eid) throw new OpenEntityError("verification_failed", `registry answered for ${ent.eid}`);
-  const rows = (await get(`${base2}/v1/entities/${eid}/attestations`)).attestations;
-  const state = await identityState(eid, { registry: base2, fetchJson: async (u) => u === `${base2}/v1/entities/${normalizeEid(eid)}` ? ent : get(u) }), ended = endedText(state);
+  const rows = (await get(`${url}/attestations`)).attestations;
+  const state = await identityState(eid, { registry: base2, fetchJson: async (u) => u === url ? ent : get(u) }), ended = endedText(state);
   const report = { eid, ok: !ended, ...ended ? { error: ended } : {}, level: ent.level, withdrawn: state.state === "withdrawn", state, trustTier: {}, securityPosture: null, violations: [], revocations: [] };
   for (const r of [...rows].sort((x, y) => y.attestation.created > x.attestation.created ? 1 : -1)) {
     const a = r.attestation, ct = a.claim_type;

@@ -78,7 +78,7 @@ test("guard: a failed read never opens the door, except for an identity seen act
   const kp = await agent();
   const broken: [string, () => Response | Promise<Response>][] = [
     ["429", () => new Response("{}", { status: 429 })], ["503", () => new Response("down", { status: 503 })], ["html", () => new Response("<html>")], ["empty", () => Response.json({})],
-    ["no lineage", () => Response.json({ withdrawn: false })], ["unreachable", () => Promise.reject(new Error("no route"))], ["404 page", () => new Response("x", { status: 502 })],
+    ["no lineage", () => Response.json({ withdrawn: false })], ["unreachable", () => Promise.reject(new Error("no route"))], ["404 page", () => new Response("<html>Not found", { status: 404 })],
     ["endless rotations", () => Response.json({ withdrawn: false, lineage: { successor: kp.did, successor_link: { basis: "rotation" } } })],
   ];
   for (const [what, answer] of broken) {

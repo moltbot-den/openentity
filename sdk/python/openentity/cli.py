@@ -124,7 +124,7 @@ def _record_entries(reg, eid: str, indexes: list | None = None) -> list:
     """Every Record entry, paging with ?after=<last seq> until an empty page (the registry caps a page at 1000).
     `indexes`, when given, collects the log index of each entry's leaf."""
     entries = []
-    while (r := reg.get(f"/v1/entities/{eid}/record?after={entries[-1]['seq'] if entries else 0}")).get("entries"):
+    while (r := reg.get(f"/v1/entities/{core.in_path(eid)}/record?after={entries[-1]['seq'] if entries else 0}")).get("entries"):
         entries += r["entries"]
         if indexes is not None:
             indexes += r.get("log_indexes") or [None] * len(r["entries"])
@@ -1199,16 +1199,16 @@ def _report(target: str, checks: list[dict], state: dict | None = None):
     ended = core.ended_text(state) if state else None
     signed = all(c["ok"] for c in checks)
     if state:
-        checks = [*checks, {"name": "in use", "ok": not ended, "detail": ended or (f"rotated; its newest key is {state['successor']}" if state.get("successor") else "")}]
+        checks = [*checks, {"name": "in use", "ok": not ended, "detail": ended or ("this registry does not list the signer, so it was never withdrawn there" if state["state"] == "unlisted" else f"rotated; its newest key is {state['successor']}" if state.get("successor") else "")}]
     ok = signed and not ended
     for c in checks:
         if c["ok"] and _NOT_YET in (c.get("detail") or ""):
             c["pending"] = True
     pending = ok and any(c.get("pending") for c in checks)
-    verdict = "NOT YET IN THE LOG. Everything else is verified. Run verify again in 60 seconds" if pending else "VERIFIED" if ok else _verdict(state, "RECORD") if signed else "VERIFICATION FAILED"
+    verdict = "NOT YET IN THE LOG. Everything else is verified. Run verify again in 60 seconds" if pending else ("VERIFIED" if state else "VALID RECORD, STATE NOT CHECKED: whoever signed it may be withdrawn") if ok else _verdict(state, "RECORD") if signed else "VERIFICATION FAILED"
     text = "\n".join(f"{'wait' if c.get('pending') else 'ok  ' if c['ok'] else 'FAIL'} {c['name']}" + (f": {c['detail']}" if c.get("detail") else "") for c in checks)
     code = EXIT_PENDING if pending else EXIT_OK if ok else _state_code(state) if signed else EXIT_VERIFY
-    return {"target": target, "ok": ok, **({"state": state} if state else {}), **({"pending": True, "retry_after_seconds": 60} if pending else {}), "checks": checks}, f"{text}\n{verdict}", code
+    return {"target": target, "ok": ok, "state": state or {"state": "not_checked"}, **({"pending": True, "retry_after_seconds": 60} if pending else {}), "checks": checks}, f"{text}\n{verdict}", code
 
 
 def _verify(args):
@@ -1228,7 +1228,7 @@ def _verify(args):
 def _verify_once(args):
     t, reg = args.target, Reg(_registry_url(args))
     if t.startswith(("did:", "eid:")):
-        ent = reg.get(f"/v1/entities/{t}")
+        ent = reg.get(f"/v1/entities/{core.in_path(t)}")
         eid = ent.get("document", {}).get("eid", t)
         checks = _checks_of(ent["document"])
         checks += _checks_of(ent["declaration"]) if ent.get("declaration") else [{"name": "declaration", "ok": False, "detail": "registry returned no Declaration"}]
@@ -1248,10 +1248,10 @@ def _verify_once(args):
     checks = _checks_of(o)
     if not all(c["ok"] for c in checks):
         return _report(t, checks)
-    # A document, Declaration or Presentation says "this is me", so its signature alone is not the answer either. --offline leaves it at that.
-    if not args.offline and isinstance(o.get("eid"), str) and (o.get("type") in ("Declaration", "Presentation") or ("layers" in o and "keys" in o)):
-        return _report(t, checks, report.identity_state(o["eid"], reg.base, fetch=client._request))
-    return _report(t, [*checks, {"name": "signature only", "ok": True, "detail": "whether its signer is still in use was not checked"}])
+    # A key keeps signing after its identity has ended, so ask about whoever signed it. --offline does not, and the last line says so.
+    signer = o.get("eid") or o.get("issuer")
+    state = report.identity_state(signer, reg.base, fetch=client._request) if isinstance(signer, str) and not args.offline else None
+    return _report(t, checks, state)
 
 
 def _verify_presentation(args):
@@ -1303,7 +1303,7 @@ def _log(args):
             checks.append({"name": f"inclusion {i}", "ok": ok, "detail": detail})
             if ok and (leaf or {}).get("eid"):  # object signature: the entity's current document must verify under its own key
                 try:
-                    s_ok, who = core.verify_object(reg.get(f"/v1/entities/{leaf['eid']}/document"), res)
+                    s_ok, who = core.verify_object(reg.get(f"/v1/entities/{core.in_path(leaf['eid'])}/document"), res)
                     checks.append({"name": f"signature {leaf['eid']}", "ok": s_ok, "detail": "document signature valid" if s_ok else f"document signature invalid: {who}"})
                 except _NET as e:
                     checks.append({"name": f"signature {leaf['eid']}", "ok": False, "detail": str(e)})
@@ -1413,7 +1413,7 @@ def _recover(args):
         raise _usage("recover --previous <eid> --via <alias value>   (then recover --eid <new eid> --proof <file>)")
     reg = Reg(_registry_url(args))
     try:
-        prev = core.own_document(reg.get(f"/v1/entities/{args.previous}/document"), args.previous, _resolver)
+        prev = core.own_document(reg.get(f"/v1/entities/{core.in_path(args.previous)}/document"), args.previous, _resolver)
     except VerificationError as e:
         raise CliError(EXIT_VERIFY, str(e))
     kp = _kp_from_jwk(_read_json(args.to)) if args.to else core.KeyPair()

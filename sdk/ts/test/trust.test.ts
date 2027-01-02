@@ -48,13 +48,14 @@ describe("identityState(): whether an identity is still in use", () => {
   const { cases } = JSON.parse(readFileSync(new URL("../../../test-vectors/identity-state-1/cases.json", import.meta.url), "utf8"));
   const A = "did:key:z6MkA";
   const fetchOf = (entities: Record<string, any>) => async (url: string) => {
-    const e = entities[url.split("/v1/entities/")[1]];
-    if (e === undefined) throw new oe.OpenEntityError("registry_error", "registry 404", 404);
+    const e = entities[decodeURIComponent(new URL(url).pathname.split("/v1/entities/")[1])];
+    if (e === undefined) throw new oe.OpenEntityError("entity_not_found", "registry 404", 404);
+    if (e === "404 page") throw new oe.OpenEntityError("registry_error", "registry 404", 404);
     if (e === "down") throw new oe.OpenEntityError("registry_error", "registry 503", 503);
     return e;
   };
   it.each(cases as any[])("$name", async (c) => {
-    const s = await oe.identityState(A, { registry: "https://r.example", fetchJson: fetchOf(c.entities) });
+    const s = await oe.identityState(c.eid ?? A, { registry: "https://r.example", fetchJson: fetchOf(c.entities) });
     expect(s).toMatchObject(c.state);
     if (c.state.state !== "unknown") expect(s).toEqual(c.state);
     else expect(s.error).toBeTruthy();

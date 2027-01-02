@@ -1,5 +1,5 @@
 import { OpenEntityError, registryError } from "./errors.ts";
-import { SPEC, DECLARATION_VERSION, DECLARATION_SHA256, canonicalize, sha256Hex, nowSeconds, type KeyPair, generateKeyPair, type Resolver, defaultResolver, normalizeEid, signObject, verifyObject, didWebUrl } from "./core.ts";
+import { SPEC, DECLARATION_VERSION, DECLARATION_SHA256, canonicalize, sha256Hex, nowSeconds, type KeyPair, generateKeyPair, type Resolver, defaultResolver, normalizeEid, notPlain, inPath, sameEid, signObject, verifyObject, didWebUrl } from "./core.ts";
 import { ed25519Methods } from "./httpsig.ts";
 import { buildDocument, buildDeclaration, successorDocument, buildRotation, mintStamp, ownDocument, endedText, type IdentityState } from "./objects.ts";
 /**
@@ -104,13 +104,16 @@ export async function identityState(eid: string, o: { registry?: string; fetchJs
   const unknown = (error: string): IdentityState => ({ state: "unknown", error });
   let at = normalizeEid(eid);
   for (let hop = 0; hop < MAX_HOPS; hop++) {
+    const odd = notPlain(at);
+    if (odd) return unknown(`${at}: ${odd}`);
     let e: any;
-    try { e = await get(`${base}/v1/entities/${at}`); } catch (x) {
-      if (hop === 0 && (x as { status?: number })?.status === 404) return { state: "unlisted" };
+    try { e = await get(`${base}/v1/entities/${inPath(at)}`); } catch (x) {
+      // Only the registry's own word counts. Any web server answers 404, so a wrong address must not read as "never withdrawn".
+      if (hop === 0 && (x as OpenEntityError)?.status === 404 && (x as OpenEntityError).code === "entity_not_found") return { state: "unlisted" };
       return unknown((x as Error)?.message ?? "the registry could not be read");
     }
-    const moved = at === normalizeEid(eid) ? {} : { successor: at };
-    if (typeof e?.eid === "string" && normalizeEid(e.eid) !== at) return unknown(`the registry answered for ${e.eid}`);
+    const moved = hop ? { successor: at } : {};
+    if (typeof e?.eid !== "string" || !sameEid(normalizeEid(e.eid), at)) return unknown(`the registry answered for ${e?.eid}`);
     if (e?.withdrawn === true) return { state: "withdrawn", ...(typeof e.withdrawn_at === "string" ? { since: e.withdrawn_at } : {}), ...moved };
     const next = e?.lineage?.successor;
     if (e?.withdrawn !== false || next === undefined) return unknown("the registry does not say whether this identity is in use");
@@ -151,11 +154,11 @@ export async function trust(eid: string, o: { registry?: string; now?: Date; fet
 /** @internal */
 export async function readTrust(eid: string, base: string, now: number, get: FetchJson, resolver: Resolver): Promise<TrustReport> {
   if (!eid.startsWith("did:")) throw new OpenEntityError("invalid_input", "eid must be a DID");
-  const ent = await get(`${base}/v1/entities/${eid}`);
+  const url = `${base}/v1/entities/${inPath(normalizeEid(eid))}`, ent = await get(url);
   if (ent.eid !== eid) throw new OpenEntityError("verification_failed", `registry answered for ${ent.eid}`);
-  const rows: any[] = (await get(`${base}/v1/entities/${eid}/attestations`)).attestations;
+  const rows: any[] = (await get(`${url}/attestations`)).attestations;
   // The entity just read is the first hop; only a replaced identity costs more reads.
-  const state = await identityState(eid, { registry: base, fetchJson: async (u) => (u === `${base}/v1/entities/${normalizeEid(eid)}` ? ent : get(u)) }), ended = endedText(state);
+  const state = await identityState(eid, { registry: base, fetchJson: async (u) => (u === url ? ent : get(u)) }), ended = endedText(state);
   const report: TrustReport = { eid, ok: !ended, ...(ended ? { error: ended } : {}), level: ent.level, withdrawn: state.state === "withdrawn", state, trustTier: {}, securityPosture: null, violations: [], revocations: [] };
   for (const r of [...rows].sort((x, y) => (y.attestation.created > x.attestation.created ? 1 : -1))) {
     const a = r.attestation, ct: string = a.claim_type;

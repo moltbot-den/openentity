@@ -25,20 +25,23 @@ def identity_state(eid: str, registry: str = client.DEFAULT_REGISTRY, *, fetch=c
     one), or `unknown` (it could not be read, which is not a yes). Follows rotations: withdrawing or recovering the newest key ends the old
     ones too. Never raises."""
     base, at = registry.rstrip("/"), core.normalize_eid(eid)
-    first = at
 
     def unknown(why) -> dict:
         return {"state": "unknown", "error": str(why)}
     for hop in range(_MAX_HOPS):
+        if odd := core.not_plain(at):
+            return unknown(f"{at}: {odd}")
         try:
-            e = fetch(f"{base}/v1/entities/{at}")
+            e = fetch(f"{base}/v1/entities/{core.in_path(at)}")
         except Exception as x:  # anything: network, registry, JSON
-            return {"state": "unlisted"} if hop == 0 and getattr(x, "status", None) == 404 else unknown(x or type(x).__name__)
+            # Only the registry's own word counts. Any web server answers 404, so a wrong address must not read as "never withdrawn".
+            own = hop == 0 and getattr(x, "status", None) == 404 and getattr(x, "code", None) == "entity_not_found"
+            return {"state": "unlisted"} if own else unknown(x or type(x).__name__)
         if not isinstance(e, dict):
             return unknown("the registry's answer is not an entity")
-        moved = {} if at == first else {"successor": at}
-        if isinstance(e.get("eid"), str) and core.normalize_eid(e["eid"]) != at:
-            return unknown(f"the registry answered for {e['eid']}")
+        moved = {"successor": at} if hop else {}
+        if not isinstance(e.get("eid"), str) or not core.same_eid(core.normalize_eid(e["eid"]), at):
+            return unknown(f"the registry answered for {e.get('eid')}")
         if e.get("withdrawn") is True:
             return {"state": "withdrawn", **({"since": e["withdrawn_at"]} if isinstance(e.get("withdrawn_at"), str) else {}), **moved}
         lineage = e.get("lineage")
@@ -98,10 +101,11 @@ def trust(eid: str, registry: str = client.DEFAULT_REGISTRY, *, now: datetime | 
 def _read(eid, base, now, fetch, resolver) -> TrustReport:
     if not eid.startswith("did:"):
         raise InvalidInputError("eid must be a DID")
-    ent = fetch(f"{base}/v1/entities/{eid}")
+    first = f"{base}/v1/entities/{core.in_path(core.normalize_eid(eid))}"
+    ent = fetch(first)
     if ent["eid"] != eid:
         raise VerificationError(f"registry answered for {ent['eid']}")
-    rows = fetch(f"{base}/v1/entities/{eid}/attestations")["attestations"]
+    rows = fetch(f"{first}/attestations")["attestations"]
     tiers, posture, violations, revocations = {}, None, [], []
     for r in sorted(rows, key=lambda r: r["attestation"]["created"], reverse=True):
         a, ct = r["attestation"], r["attestation"].get("claim_type")
@@ -133,7 +137,6 @@ def _read(eid, base, now, fetch, resolver) -> TrustReport:
         else:
             violations.append({"issuer": a["issuer"], "severity": c["severity"], "policy": c["policy"], "observed_at": c["observed_at"], "sha256": sha})
     # The entity read above is the first hop; only a replaced identity costs more reads.
-    first = f"{base}/v1/entities/{core.normalize_eid(eid)}"
     state = identity_state(eid, base, fetch=lambda u: ent if u == first else fetch(u))
     ended = core.ended_text(state)
     return TrustReport(eid, not ended, ended, ent["level"], state["state"] == "withdrawn", tiers, posture, violations, revocations, state)

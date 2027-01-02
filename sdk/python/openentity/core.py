@@ -5,6 +5,7 @@ import json
 import math
 import os
 import re
+import urllib.parse
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 
@@ -659,6 +660,30 @@ def log_leaf(type_: str, eid: str, object_sha256: str, received_at: str) -> dict
 def record_entry_hash(entry: dict) -> str:
     """sha256 hex of the canonical entry INCLUDING its proof: the next entry's `prev` (spec 7.4)."""
     return canonical_hash(entry).hex()
+
+
+def not_plain(did: str) -> str | None:
+    """Why this DID is not written in its one plain form, or None. `did:web:SHOP.example`, `shop.example%3A443` and `shop.example.` all reach
+    the key of `did:web:shop.example`, and a registry knows only the plain one: asked for another spelling it has no such entity, which would
+    read as "never withdrawn"."""
+    if did.startswith("did:web:"):
+        host, *path = did[8:].split(":")
+        m = re.fullmatch(r"(?:[a-z0-9_-]+\.)*[a-z](?:[a-z0-9-]*[a-z0-9])?(?:%3A([1-9][0-9]{0,4}))?", host)
+        if not m or m[1] == "443" or path == [".well-known"] or not all(re.fullmatch(r"[A-Za-z0-9._~-]+", p) and p not in (".", "..") for p in path):
+            return "a did:web is written in lower case, with no default port, no dot at the end and no encoded letters"
+    if did.startswith("did:pkh:") and not re.fullmatch(r"did:pkh:[a-z0-9-]+:[A-Za-z1-9][A-Za-z0-9_-]*:[A-Za-z0-9.%-]+", did):
+        return "a did:pkh names its chain without leading zeros"
+    return None
+
+
+def in_path(did: str) -> str:
+    """A DID as one path segment: the `%3A` before a port must arrive as `%3A`, not as `:`."""
+    return urllib.parse.quote(did, safe=":")
+
+
+def same_eid(a: str, b: str) -> bool:
+    """The same identity: a wallet address means the same in any case."""
+    return a == b or (a.startswith("did:pkh:") and a.lower() == b.lower())
 
 
 def normalize_eid(eid: str) -> str:

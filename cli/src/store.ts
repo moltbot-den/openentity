@@ -3,7 +3,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { keyPairFromJwk, normalizeEid, recordEntryHash, type KeyPair } from "@openentity/sdk";
 import { stateErr, usage } from "./errors";
-import { DEFAULT_REGISTRY, Registry, type Obj } from "./http";
+import { DEFAULT_REGISTRY, inPath, Registry, type Obj } from "./http";
 
 /** Parsed global options plus positionals, handed to every command. */
 export interface Ctx {
@@ -96,7 +96,7 @@ export async function loadEntity(v: Obj): Promise<Entity> {
 /** The skill's scripts (adopt.sh) write no state.json and no record.jsonl: take both from the registry, once. */
 async function rebuildState(eid: string, dir: string, v: Obj): Promise<State> {
   const reg = new Registry(regUrl(v));
-  const ent = await reg.get(`/v1/entities/${eid}`), { entries } = await reg.record(eid);
+  const ent = await reg.get(`/v1/entities/${inPath(eid)}`), { entries } = await reg.record(eid);
   const state: State = { registry: reg.base, level: ent.level, docSeq: ent.document?.seq ?? 1, recordPushed: entries.length };
   // Never over a record that is there: it can hold entries not pushed yet.
   await writeFile(join(dir, "record.jsonl"), entries.map((e) => JSON.stringify(e) + "\n").join(""), { flag: "wx" }).catch((e) => { if (e.code !== "EEXIST") throw e; });

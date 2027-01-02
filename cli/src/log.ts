@@ -3,6 +3,7 @@ import {
   endedText,
   identityState,
   type IdentityState,
+  OpenEntityError,
   base58btcDecode,
   canonicalize,
   DECLARATION_SHA256,
@@ -18,7 +19,7 @@ import {
 } from "@openentity/sdk";
 import { ed25519Keys, resolveDid, resolver } from "./did";
 import { CliError, EXIT, usage } from "./errors";
-import { fetchJson, Registry, type Obj } from "./http";
+import { fetchJson, inPath, Registry, type Obj } from "./http";
 import { regUrl, type Ctx, type Result } from "./store";
 
 /** The registry signs a checkpoint at least every 10 minutes (spec 10.3), usually every minute. Past this a missing leaf is a failure. */
@@ -99,7 +100,7 @@ export async function logCmd({ args, v }: Ctx): Promise<Result> {
       if (r.ok && r.leaf?.eid) {
         // Object signature: the entity's current document must verify under its own key.
         try {
-          const d = await reg.get(`/v1/entities/${r.leaf.eid}/document`);
+          const d = await reg.get(`/v1/entities/${inPath(r.leaf.eid)}/document`);
           const s = await verifyObject(d, res);
           checks.push({ name: `signature ${r.leaf.eid}`, ok: s.ok, detail: s.ok ? "document signature valid" : `document signature invalid: ${s.error}` });
         } catch (e: any) {
@@ -114,6 +115,10 @@ export async function logCmd({ args, v }: Ctx): Promise<Result> {
 }
 
 // --- verify ---
+
+/** identityState over this tool's own HTTP (proxy, timeout), with the registry's error code where the SDK looks for it. */
+export const askState = (eid: string, registry: string): Promise<IdentityState> =>
+  identityState(eid, { registry, fetchJson: (u) => fetchJson(u).catch((e) => { throw new OpenEntityError(e.registryCode ?? "registry_error", e.message, e.status); }) });
 
 /** The last line for an identity that must not be accepted: what it signed is valid, and it is not in use. */
 export const verdict = (s: IdentityState, what: "RECORD" | "PROOF"): string =>
@@ -208,9 +213,9 @@ async function verifyOnce({ args, v }: Ctx): Promise<Result> {
   let checks: Check[] = [], state: IdentityState | undefined;
   if (/^(did:|eid:)/.test(target)) {
     const reg = new Registry(regUrl(v));
-    const ent = await reg.get(`/v1/entities/${target}`);
+    const ent = await reg.get(`/v1/entities/${inPath(target)}`);
     const eid: string = ent.document?.eid ?? target;
-    state = await identityState(target, { registry: reg.base, fetchJson });
+    state = await askState(target, reg.base);
     checks.push(...(await verifyOne(ent.document)));
     if (ent.declaration) checks.push(...(await verifyOne(ent.declaration)));
     else checks.push({ name: "declaration", ok: false, detail: "registry returned no Declaration" });
@@ -247,17 +252,17 @@ async function verifyOnce({ args, v }: Ctx): Promise<Result> {
       }
     }
     checks = await verifyOne(obj);
-    // A document, Declaration or Presentation says "this is me", so its signature alone is not the answer either. --offline leaves it at that.
-    if (!v.offline && typeof obj.eid === "string" && ["EntityDocument", "Declaration", "Presentation"].includes(typeOf(obj) ?? "") && checks.every((c) => c.ok)) state = await identityState(obj.eid, { registry: regUrl(v), fetchJson });
-    else if (checks.every((c) => c.ok)) checks.push({ name: "signature only", ok: true, detail: "whether its signer is still in use was not checked" });
+    // A key keeps signing after its identity has ended, so ask about whoever signed it. --offline does not, and the last line says so.
+    const signer = obj.eid ?? obj.issuer;
+    if (!v.offline && typeof signer === "string" && checks.every((c) => c.ok)) state = await askState(signer, regUrl(v));
   }
   const ended = state ? endedText(state) : null;
-  if (state) checks.push({ name: "in use", ok: !ended, detail: ended ?? (state.successor ? `rotated; its newest key is ${state.successor}` : undefined) });
+  if (state) checks.push({ name: "in use", ok: !ended, detail: ended ?? (state.state === "unlisted" ? "this registry does not list the signer, so it was never withdrawn there" : state.successor ? `rotated; its newest key is ${state.successor}` : undefined) });
   const signed = checks.every((c) => c.ok || c.name === "in use"), ok = signed && !ended;
   const pending = ok && checks.some((c) => c.pending);
   return {
-    json: { target, ok, ...(state ? { state } : {}), ...(pending ? { pending, retry_after_seconds: 60 } : {}), checks },
-    text: checks.map((c) => `${c.ok ? (c.pending ? "wait" : "ok  ") : "FAIL"} ${c.name}${c.detail ? `: ${c.detail}` : ""}`).join("\n") + `\n${pending ? "NOT YET IN THE LOG. Everything else is verified. Run verify again in 60 seconds" : ok ? "VERIFIED" : signed ? verdict(state!, "RECORD") : "VERIFICATION FAILED"}`,
+    json: { target, ok, state: state ?? { state: "not_checked" }, ...(pending ? { pending, retry_after_seconds: 60 } : {}), checks },
+    text: checks.map((c) => `${c.ok ? (c.pending ? "wait" : "ok  ") : "FAIL"} ${c.name}${c.detail ? `: ${c.detail}` : ""}`).join("\n") + `\n${pending ? "NOT YET IN THE LOG. Everything else is verified. Run verify again in 60 seconds" : ok ? (state ? "VERIFIED" : "VALID RECORD, STATE NOT CHECKED: whoever signed it may be withdrawn") : signed ? verdict(state!, "RECORD") : "VERIFICATION FAILED"}`,
     code: pending ? EXIT.PENDING : signed && ended ? stateCode(state!) : ok ? 0 : EXIT.VERIFY,
   };
 }

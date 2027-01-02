@@ -280,7 +280,7 @@ def test_cli_verify_entity_file_and_failures(url, home, capsys, tmp_path, monkey
     reg = ["--registry", url]
     doc, decl = client.build_adoption(KP, "T", "d", "http://x")  # verify now checks the schemas too
     Stub.leaves = [{"type": "Declaration", "eid": f"did:key:z{i}", "object_sha256": "00" * 32, "received_at": core.now_seconds()} for i in range(5)]
-    Stub.entity = {"document": doc, "declaration": decl, "log_index": 3, "withdrawn": False, "lineage": {"successor": None}}
+    Stub.entity = {"eid": KP.did, "document": doc, "declaration": decl, "log_index": 3, "withdrawn": False, "lineage": {"successor": None}}
     client.record(SEED, [("arc_opened", {"arc_id": "a", "title": "A"}), ("arc_opened", {"arc_id": "b", "title": "B"})], registry=url)
     Stub.leaves += [{"type": "RecordEntry", "eid": KP.did, "object_sha256": core.record_entry_hash(e), "received_at": core.now_seconds()} for e in Stub.chain]
     code, out, _ = run(capsys, "verify", KP.did, "--json", *reg)

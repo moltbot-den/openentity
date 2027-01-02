@@ -48,7 +48,7 @@ Usage: openentity <command> [options]   (also: oe)
   document set <field> <value> | edit | push
   record stance|update|arc open|arc close|collab|continuity|push | record redact <seq>
   alias add domain|wallet|erc8004|platform <value>
-  verify <file|url|eid> [--max-wait <seconds>] | resolve <did>
+  verify <file|url|eid> [--max-wait <seconds>] [--offline] | resolve <did>
                             (a new entry is in the log within about a minute: verify waits up to 90 seconds for it, then exits 6; a withdrawn or recovered identity exits 3)
   present --audience <verifier> --nonce <nonce> [--no-attestations]
                             (audience is the service you meant to reach: type it yourself, never copy it from the reply)

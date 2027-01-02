@@ -2,7 +2,7 @@
 // The decision is verifyAgentForCheckout from the SDK. This file gathers what the SDK must not take from the request
 // (registry facts, the owner's key log, the mandate status), refuses replays, and writes the hash-chained evidence record.
 import {
-  canonicalize, cartDigest, normalizeEid, parseJson, sha256Hex, verifyAgentForCheckout, verifyKeyLog, verifyMandate, verifyRequest,
+  canonicalize, cartDigest, endedText, normalizeEid, parseJson, sha256Hex, verifyAgentForCheckout, verifyKeyLog, verifyMandate, verifyRequest,
   type AgentFacts, type AgentPolicy, type KeyLogState, type MandateStatus,
 } from "./sdk.ts";
 import { type Env, nowIso } from "./env.ts";
@@ -89,6 +89,7 @@ export async function mandateCheck(env: CommerceEnv, mandate: unknown, agentDid:
   if (!keyLog) return { ok: false, error: "no_key_log" };
   if (!status) return { ok: false, error: "mandate_status_unavailable" };
   const r = verifyMandate(mandate, { keyLog: keyLog.keyLog, origins: keyLog.origins, agentDid, status });
+  if (r.ok && endedText(await stateOf(env.db, String(mandate.agent_did)))) return { ok: false, error: "agent_withdrawn", message: "the agent this mandate names was withdrawn, or its key was replaced because it was lost or stolen" };
   return r.ok ? { ok: true, mandate_id: r.mandate_id, owner_did: mandate.issuer_did, limits: r.limits, scope: r.scope, step_up_over: r.step_up_over, period_spent: r.period_spent, total_spent: r.total_spent } : { ok: false, error: r.error, message: r.message };
 }
 
@@ -131,8 +132,7 @@ async function agentFacts(env: Env, did: string, now: string): Promise<{ facts: 
   const viol = await db.first<{ sha256: string }>(`SELECT a.sha256 FROM attestations a JOIN observers o ON o.did = a.issuer WHERE a.subject = $1 AND a.claim_type = 'custom:clawgrc:violation' AND a.revoked_at IS NULL AND a.expires > $2 LIMIT 1`, [eid, now]);
   if (viol) used.push(viol.sha256);
   // Withdrawn, or recovered because its key was lost or stolen; also when that happened to a newer key after a rotation.
-  const state = e ? await stateOf(db, eid) : null;
-  return { facts, used, withdrawn: !!e && state?.state !== "active", violation: !!viol, ownerLevel };
+  return { facts, used, withdrawn: !!endedText(await stateOf(db, eid)), violation: !!viol, ownerLevel };
 }
 
 /** The merchant's published `agent_policy` (Entity Document extension `openentity:merchant`), overlaid by the inline policy. */

@@ -2,6 +2,7 @@
 import json
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from urllib.parse import unquote
 
 import pytest
 
@@ -117,11 +118,11 @@ _CASES = json.loads((Path(__file__).resolve().parents[3] / "test-vectors" / "ide
 def test_identity_state(case):
     """Whether an identity is still in use: the same cases as the TypeScript SDK."""
     def fetch(url):
-        eid = url.split("/v1/entities/")[1]
-        if eid not in case["entities"] or case["entities"][eid] == "down":
-            raise RegistryError(503 if eid in case["entities"] else 404, {})
-        return case["entities"][eid]
-    s = report.identity_state("did:key:z6MkA", "https://r.example", fetch=fetch)
+        e = case["entities"].get(unquote(url.split("/v1/entities/")[1]), {"error": "entity_not_found"})
+        if e in ("down", "404 page") or (e and "error" in e):
+            raise RegistryError(503 if e == "down" else 404, e)
+        return e
+    s = report.identity_state(case.get("eid", "did:key:z6MkA"), "https://r.example", fetch=fetch)
     if case["state"]["state"] == "unknown":
         assert s["state"] == "unknown" and s["error"]
     else:

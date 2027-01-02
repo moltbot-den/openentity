@@ -330,7 +330,7 @@ def test_verify_checks_continuity_link_proofs(capsys, tmp_path):
     f = tmp_path / "l.json"
     f.write_text(json.dumps(body["link"]))
     code, out = j(capsys, "verify", str(f))
-    assert code == 0 and len(out["checks"]) == 4  # schema, the two link proofs, and that the signer's state was not asked
+    assert code == 0 and len(out["checks"]) == 3  # schema + the two link proofs
     f.write_text(json.dumps({**body["link"], "basis": "migration"}))
     assert run(capsys, "verify", str(f))[0] == 3
 

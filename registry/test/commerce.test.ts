@@ -219,6 +219,10 @@ describe("Agent Commerce Check", () => {
     expect(await v({ mandate: m, agent_did: (await generateKeyPair()).did })).toMatchObject({ ok: false, error: "wrong_agent" });
     expect(await v({ mandate: { ...m, step_up_over: 9 } })).toMatchObject({ ok: false, error: "bad_signature" });
     expect((await call("POST", "/commerce/mandate", { nope: 1 }, ip, CE)).body.error).toBe("bad_request");
+    const gone = (await adopted("Gone")).kp, its = mandate(gone.did);
+    expect((await v({ mandate: its })).ok).toBe(true);
+    await E.db.run("UPDATE entities SET withdrawn_at = 'x' WHERE eid = $1", [gone.did]);
+    expect(await v({ mandate: its })).toMatchObject({ ok: false, error: "agent_withdrawn" }); // also when nobody names the agent
   });
 
   it("deletes evidence after 400 days", async () => {

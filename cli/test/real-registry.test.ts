@@ -2,6 +2,8 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { createServer } from "node:http";
+import { adopt as sdkAdopt, keyPairFromSeed, signAttestation, withdraw as sdkWithdraw } from "@openentity/sdk";
 import { run } from "../src/main";
 import { resolveSigner } from "../src/wallet";
 import { startReal, type Real } from "./real-registry";
@@ -174,6 +176,23 @@ describe("an identity that is no longer in use is never VERIFIED", () => {
     for (const r of await check(eid, f)) expect([/VERIFIED/.test(r.out), /newest key is did:key:/.test(r.out)]).toEqual([true, true]);
     await cli("withdraw", "--force", "--registry", real.url);
     ends(await check(eid, f), 3, /WITHDRAWN since/);
+  });
+  it("an attestation by an identity that has withdrawn is not VERIFIED either, and --offline never says VERIFIED", async () => {
+    const { eid, f } = await first(), file = join(home, "att.json");
+    const key = await keyPairFromSeed(Uint8Array.from({ length: 32 }, () => 7)), by = await sdkAdopt(key, { name: "Issuer", registry: real.url });
+    await writeFile(file, JSON.stringify(await signAttestation(key, { issuer: by.did, subject: eid, claimType: "capability", claim: { capability: "code-review", evidence_ref: "x" } })));
+    const last = (r: { out: string }) => r.out.trim().split("\n").at(-1);
+    expect(last(await cli("verify", file, "--registry", real.url))).toBe("VERIFIED");
+    await sdkWithdraw(key, { registry: real.url });
+    const r = await cli("verify", file, "--registry", real.url);
+    expect([r.code, last(r)]).toEqual([3, expect.stringMatching(/^VALID RECORD, WITHDRAWN since/)]);
+    for (const x of [file, f]) expect(last(await cli("verify", x, "--offline"))).toMatch(/^VALID RECORD, STATE NOT CHECKED/);
+    const html = createServer((_q, a) => a.writeHead(404).end("<html>Not found")); // some other web server
+    await new Promise<void>((ok) => html.listen(0, "127.0.0.1", ok));
+    try {
+      const at = ["--registry", `http://127.0.0.1:${(html.address() as any).port}`];
+      for (const x of [await cli("verify", file, ...at), await cli("verify-presentation", f, ...ask, ...at)]) expect([x.code, last(x)]).toEqual([2, expect.stringMatching(/STATE UNKNOWN/)]);
+    } finally { html.close(); }
   });
   it("state unknown: not VERIFIED, exit 2; --offline says that it did not ask", async () => {
     const { f } = await first();

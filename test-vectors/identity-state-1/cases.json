@@ -1,5 +1,5 @@
 {
-  "description": "Whether an identity is still in use, from what a registry answers at GET /v1/entities/{eid}. `entities` holds the answers: absent is 404, \"down\" is 503. Every case asks for did:key:z6MkA. An implementation must refuse withdrawn, recovered and unknown.",
+  "description": "Whether an identity is still in use, from what a registry answers at GET /v1/entities/{eid}. `entities` holds the answers: absent is 404 with the error `entity_not_found`, \"down\" is 503, \"404 page\" is a 404 from some other web server. The path segment is the percent-encoded EID, so a registry looks up exactly the name asked for. A case asks for `eid`, or for did:key:z6MkA. An implementation must refuse withdrawn, recovered and unknown.",
   "cases": [
     {
       "name": "in use",
@@ -449,6 +449,301 @@
                 "created": "2027-01-02T00:00:00Z"
               }
             }
+          }
+        }
+      },
+      "state": {
+        "state": "unknown"
+      }
+    },
+    {
+      "name": "a 404 from some other web server",
+      "entities": {
+        "did:key:z6MkA": "404 page"
+      },
+      "state": {
+        "state": "unknown"
+      }
+    },
+    {
+      "name": "an answer that names nobody",
+      "entities": {
+        "did:key:z6MkA": {
+          "level": "L0",
+          "withdrawn": false,
+          "withdrawn_at": null,
+          "lineage": {
+            "successor": null,
+            "successor_link": null
+          }
+        }
+      },
+      "state": {
+        "state": "unknown"
+      }
+    },
+    {
+      "name": "withdrawn, with a port in the name",
+      "eid": "did:web:shop.example%3A8443",
+      "entities": {
+        "did:web:shop.example%3A8443": {
+          "eid": "did:web:shop.example%3A8443",
+          "level": "L0",
+          "withdrawn": true,
+          "withdrawn_at": "2027-01-02T03:00:46Z",
+          "lineage": {
+            "successor": null,
+            "successor_link": null
+          }
+        }
+      },
+      "state": {
+        "state": "withdrawn",
+        "since": "2027-01-02T03:00:46Z"
+      }
+    },
+    {
+      "name": "a did:web with a path, in use",
+      "eid": "did:web:shop.example:agents:a_1",
+      "entities": {
+        "did:web:shop.example:agents:a_1": {
+          "eid": "did:web:shop.example:agents:a_1",
+          "level": "L0",
+          "withdrawn": false,
+          "withdrawn_at": null,
+          "lineage": {
+            "successor": null,
+            "successor_link": null
+          }
+        }
+      },
+      "state": {
+        "state": "active"
+      }
+    },
+    {
+      "name": "a wallet in lower case, answered under its stored spelling",
+      "eid": "did:pkh:eip155:8453:0xfe8d934e2fcb515e3b8204ca5cbcdea9c758e28d",
+      "entities": {
+        "did:pkh:eip155:8453:0xfe8d934e2fcb515e3b8204ca5cbcdea9c758e28d": {
+          "eid": "did:pkh:eip155:8453:0xfe8D934e2fCb515e3b8204Ca5cbCDEA9c758e28D",
+          "level": "L0",
+          "withdrawn": true,
+          "withdrawn_at": "2027-01-02T03:00:46Z",
+          "lineage": {
+            "successor": null,
+            "successor_link": null
+          }
+        }
+      },
+      "state": {
+        "state": "withdrawn",
+        "since": "2027-01-02T03:00:46Z"
+      }
+    },
+    {
+      "name": "the short form of a Base wallet",
+      "eid": "eid:base:0xfe8D934e2fCb515e3b8204Ca5cbCDEA9c758e28D",
+      "entities": {
+        "did:pkh:eip155:8453:0xfe8D934e2fCb515e3b8204Ca5cbCDEA9c758e28D": {
+          "eid": "did:pkh:eip155:8453:0xfe8D934e2fCb515e3b8204Ca5cbCDEA9c758e28D",
+          "level": "L0",
+          "withdrawn": true,
+          "withdrawn_at": "2027-01-02T03:00:46Z",
+          "lineage": {
+            "successor": null,
+            "successor_link": null
+          }
+        }
+      },
+      "state": {
+        "state": "withdrawn",
+        "since": "2027-01-02T03:00:46Z"
+      }
+    },
+    {
+      "name": "another spelling of a withdrawn did:web: did:web:SHOP.example",
+      "eid": "did:web:SHOP.example",
+      "entities": {
+        "did:web:shop.example": {
+          "eid": "did:web:shop.example",
+          "level": "L0",
+          "withdrawn": true,
+          "withdrawn_at": "2027-01-02T03:00:46Z",
+          "lineage": {
+            "successor": null,
+            "successor_link": null
+          }
+        }
+      },
+      "state": {
+        "state": "unknown"
+      }
+    },
+    {
+      "name": "another spelling of a withdrawn did:web: did:web:shop.example.",
+      "eid": "did:web:shop.example.",
+      "entities": {
+        "did:web:shop.example": {
+          "eid": "did:web:shop.example",
+          "level": "L0",
+          "withdrawn": true,
+          "withdrawn_at": "2027-01-02T03:00:46Z",
+          "lineage": {
+            "successor": null,
+            "successor_link": null
+          }
+        }
+      },
+      "state": {
+        "state": "unknown"
+      }
+    },
+    {
+      "name": "another spelling of a withdrawn did:web: did:web:shop.example%3A443",
+      "eid": "did:web:shop.example%3A443",
+      "entities": {
+        "did:web:shop.example": {
+          "eid": "did:web:shop.example",
+          "level": "L0",
+          "withdrawn": true,
+          "withdrawn_at": "2027-01-02T03:00:46Z",
+          "lineage": {
+            "successor": null,
+            "successor_link": null
+          }
+        }
+      },
+      "state": {
+        "state": "unknown"
+      }
+    },
+    {
+      "name": "another spelling of a withdrawn did:web: did:web:shop.example%3a8443",
+      "eid": "did:web:shop.example%3a8443",
+      "entities": {
+        "did:web:shop.example": {
+          "eid": "did:web:shop.example",
+          "level": "L0",
+          "withdrawn": true,
+          "withdrawn_at": "2027-01-02T03:00:46Z",
+          "lineage": {
+            "successor": null,
+            "successor_link": null
+          }
+        }
+      },
+      "state": {
+        "state": "unknown"
+      }
+    },
+    {
+      "name": "another spelling of a withdrawn did:web: did:web:sh%6Fp.example",
+      "eid": "did:web:sh%6Fp.example",
+      "entities": {
+        "did:web:shop.example": {
+          "eid": "did:web:shop.example",
+          "level": "L0",
+          "withdrawn": true,
+          "withdrawn_at": "2027-01-02T03:00:46Z",
+          "lineage": {
+            "successor": null,
+            "successor_link": null
+          }
+        }
+      },
+      "state": {
+        "state": "unknown"
+      }
+    },
+    {
+      "name": "another spelling of a withdrawn did:web: did:web:shop.example:.well-known",
+      "eid": "did:web:shop.example:.well-known",
+      "entities": {
+        "did:web:shop.example": {
+          "eid": "did:web:shop.example",
+          "level": "L0",
+          "withdrawn": true,
+          "withdrawn_at": "2027-01-02T03:00:46Z",
+          "lineage": {
+            "successor": null,
+            "successor_link": null
+          }
+        }
+      },
+      "state": {
+        "state": "unknown"
+      }
+    },
+    {
+      "name": "another spelling of a withdrawn did:web: did:web:shop.example:a%62c",
+      "eid": "did:web:shop.example:a%62c",
+      "entities": {
+        "did:web:shop.example": {
+          "eid": "did:web:shop.example",
+          "level": "L0",
+          "withdrawn": true,
+          "withdrawn_at": "2027-01-02T03:00:46Z",
+          "lineage": {
+            "successor": null,
+            "successor_link": null
+          }
+        }
+      },
+      "state": {
+        "state": "unknown"
+      }
+    },
+    {
+      "name": "another spelling of a withdrawn did:web: did:web:shop.example:..:x",
+      "eid": "did:web:shop.example:..:x",
+      "entities": {
+        "did:web:shop.example": {
+          "eid": "did:web:shop.example",
+          "level": "L0",
+          "withdrawn": true,
+          "withdrawn_at": "2027-01-02T03:00:46Z",
+          "lineage": {
+            "successor": null,
+            "successor_link": null
+          }
+        }
+      },
+      "state": {
+        "state": "unknown"
+      }
+    },
+    {
+      "name": "another spelling of a withdrawn did:web: did:web:127.1",
+      "eid": "did:web:127.1",
+      "entities": {
+        "did:web:shop.example": {
+          "eid": "did:web:shop.example",
+          "level": "L0",
+          "withdrawn": true,
+          "withdrawn_at": "2027-01-02T03:00:46Z",
+          "lineage": {
+            "successor": null,
+            "successor_link": null
+          }
+        }
+      },
+      "state": {
+        "state": "unknown"
+      }
+    },
+    {
+      "name": "a chain number with a leading zero",
+      "eid": "did:pkh:eip155:08453:0xfe8D934e2fCb515e3b8204Ca5cbCDEA9c758e28D",
+      "entities": {
+        "did:pkh:eip155:8453:0xfe8D934e2fCb515e3b8204Ca5cbCDEA9c758e28D": {
+          "eid": "did:pkh:eip155:8453:0xfe8D934e2fCb515e3b8204Ca5cbCDEA9c758e28D",
+          "level": "L0",
+          "withdrawn": true,
+          "withdrawn_at": "2027-01-02T03:00:46Z",
+          "lineage": {
+            "successor": null,
+            "successor_link": null
           }
         }
       },
