@@ -125,7 +125,20 @@ def test_the_signer_is_the_identity_the_object_names(case, tmp_path, capsys):
     f.write_text(json.dumps(case["object"]))
     code = cli.main(["verify", str(f), "--offline"])
     last = capsys.readouterr().out.strip().splitlines()[-1]
-    assert (code, last.split(":")[0]) == ((0, "VALID RECORD, STATE NOT CHECKED") if case["ok"] else (3, "VERIFICATION FAILED"))
+    assert (code, last.split(":")[0]) == ((3, "VALID RECORD, RECOVERY NOT PROVEN") if case.get("unproven") else (0, "VALID RECORD, STATE NOT CHECKED") if case["ok"] else (3, "VERIFICATION FAILED"))
+
+
+def test_a_recovery_link_while_the_registry_does_not_answer(tmp_path, capsys):
+    f = tmp_path / "o.json"
+    f.write_text(json.dumps(next(c for c in _FORGED if c.get("unproven"))["object"]))
+    assert cli.main(["verify", str(f), "--registry", "http://127.0.0.1:9"]) == 2  # not a final no
+    assert "STATE UNKNOWN" in capsys.readouterr().out.strip().splitlines()[-1]
+
+
+def test_a_type_that_is_not_text_fails_with_a_message(tmp_path, capsys):
+    f = tmp_path / "o.json"
+    f.write_text('{"type": ["Declaration"]}')
+    assert cli.main(["verify", str(f), "--offline"]) == 3 and "cannot tell what kind" in capsys.readouterr().out
 
 
 _CASES = json.loads((Path(__file__).resolve().parents[3] / "test-vectors" / "identity-state-1" / "cases.json").read_text())["cases"]

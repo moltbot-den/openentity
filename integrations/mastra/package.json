@@ -1,6 +1,6 @@
 {
   "name": "@openentity/mastra",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "description": "Open Entity tools for Mastra: load or create an identity, adopt, read yourself, record stances and arcs, and verify a counterparty before you act.",
   "license": "MIT",
   "type": "module",
@@ -16,7 +16,7 @@
   },
   "peerDependencies": {
     "@mastra/core": ">=1.0.0",
-    "@openentity/sdk": "^1.3.0",
+    "@openentity/sdk": "^1.3.1",
     "zod": ">=3.25.0"
   },
   "devDependencies": {

@@ -152,7 +152,7 @@ describe("one identity has one name (spec 9.4)", () => {
   });
   it("guard: POST /verify refuses a good signature by somebody the object does not name", async () => {
     const { cases } = JSON.parse(readFileSync(new URL("../../test-vectors/forged-1/cases.json", import.meta.url), "utf8"));
-    for (const c of cases) expect((await call("POST", "/verify", c.object)).body.ok, c.name).toBe(c.ok);
+    for (const c of cases) expect((await call("POST", "/verify", c.object)).body.ok, c.name).toBe(c.ok && !c.unproven);
   });
   it("guard: POST /verify says so when the issuer of an attestation has withdrawn", async () => {
     const a = await adopted("Issuer"), b = await adopted("Subject");

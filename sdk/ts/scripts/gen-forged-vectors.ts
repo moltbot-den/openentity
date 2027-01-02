@@ -26,9 +26,10 @@ const cases = [
   { name: "the same with type null", ok: false, object: await sign({ ...doc, type: null }, second) },
   { name: "the same with an empty type", ok: false, object: await sign({ ...doc, type: "" }, second) },
   { name: "a rotation signed by both keys", ok: true, signer: second.did, object: link([await p(entity), await p(second)]) },
+  { name: "a recovery by the successor alone: the signature is its own, and the registry has to know it", ok: true, unproven: true, signer: second.did, object: link([await p(second, "recovery")], "recovery") },
   { name: "a rotation without the previous key", ok: false, object: link([await p(second), await p(second)]) },
   { name: "a rotation without the successor", ok: false, object: link([await p(entity), await p(entity)]) },
   { name: "a rotation by a stranger only", ok: false, object: { ...bare("rotation"), previous: entity.did, successor: "did:key:z6MkhaXgBZDvotDkL5257faiztiGiC2QtKLGpbnnEGta2doK", proofs: [await o.signProof({ ...bare("rotation"), successor: "did:key:z6MkhaXgBZDvotDkL5257faiztiGiC2QtKLGpbnnEGta2doK" }, second, T)] } },
 ];
 for (const c of cases) { const t = (c.object as any).type || "EntityDocument", v = o.validate(t, c.object); if (!v.ok) console.log(c.name, v.errors); }
-writeFileSync(new URL("../../../test-vectors/forged-1/cases.json", import.meta.url), JSON.stringify({ description: "Signed objects whose signatures are all valid. `ok` says whether verifyObject must accept them: the signer must be the identity the object names. `signer` is the DID it must report where the object carries two. Keys: `entity` and `second` of ../keys.json.", cases }, null, 2) + "\n");
+writeFileSync(new URL("../../../test-vectors/forged-1/cases.json", import.meta.url), JSON.stringify({ description: "Signed objects whose signatures are all valid. `ok` says whether verifyObject must accept them: the signer must be the identity the object names. `signer` is the DID it must report where the object carries two. `unproven`: `openentity verify` and POST /verify must still refuse it. Keys: `entity` and `second` of ../keys.json.", cases }, null, 2) + "\n");

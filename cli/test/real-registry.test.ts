@@ -150,8 +150,15 @@ describe("a good signature by somebody the object does not name is never VERIFIE
     const f = join(home, "o.json");
     await writeFile(f, JSON.stringify(c.object));
     const r = await cli("verify", f, "--registry", real.url);
-    expect([r.code, r.out.trim().split("\n").at(-1)]).toEqual(c.ok ? [0, "VERIFIED"] : [3, "VERIFICATION FAILED"]);
+    expect([r.code, r.out.trim().split("\n").at(-1)]).toEqual(c.unproven ? [3, expect.stringMatching(/^VALID RECORD, RECOVERY NOT PROVEN/)] : c.ok ? [0, "VERIFIED"] : [3, "VERIFICATION FAILED"]);
   });
+});
+
+it("a recovery link while the registry does not answer: state unknown, exit 2, not a final no", async () => {
+  const { cases } = JSON.parse(readFileSync(new URL("../../test-vectors/forged-1/cases.json", import.meta.url), "utf8")), f = join(home, "o.json");
+  await writeFile(f, JSON.stringify(cases.find((c: any) => c.unproven).object));
+  const r = await cli("verify", f, "--registry", "http://127.0.0.1:9");
+  expect([r.code, r.out.trim().split("\n").at(-1)]).toEqual([2, expect.stringMatching(/^VALID RECORD, STATE UNKNOWN/)]);
 });
 
 describe("an identity that is no longer in use is never VERIFIED", () => {
