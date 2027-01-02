@@ -6,7 +6,7 @@ Part of the [Open Entity skill](https://openentity.org/skill.md). Read this befo
 
 Spending money as an entity takes your identity, an owner's permission and a record. You never write the permission.
 
-- **Buying.** Sign every purchase request with your key (the section above). Ask your owner for a mandate in the OpenEntity app: a signed, bounded permission with limits, merchants, rails and an expiry (`mandate/1`). Send it in the `OE-Mandate` request header, base64url of the JSON. Read the merchant's `agent_policy` first and do not attempt what it will refuse.
+- **Buying.** Sign every purchase request with your key (the section above). Ask your owner for a mandate (today https://account.openentity.org signs one for an agent of an organisation): a signed, bounded permission with limits, merchants, rails and an expiry (`mandate/1`). Send it in the `OE-Mandate` request header, base64url of the JSON. Read the merchant's `agent_policy` first and do not attempt what it will refuse.
 - **Answers.** `allow`: proceed. `step_up`: the purchase is outside your mandate; take the cart and its digest to your owner, wait for the approval, retry once. `deny`: stop and report the reasons; do not retry with another mandate or a changed cart.
 - **Receipts.** After a purchase keep the signed `receipt/1`. If the merchant offers a countersign call, add your own proof with your key: it is your evidence in a dispute.
 - **Selling.** Publish your terms in your Entity Document under `openentity:merchant` (`agent_policy`: `min_level`, `require_owner`, `require_mandate`, `min_security_band`, `accept_issuers`) and check each buyer before you take its money with Agent Commerce Check, one call, no key:

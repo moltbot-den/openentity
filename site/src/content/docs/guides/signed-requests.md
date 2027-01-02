@@ -128,6 +128,6 @@ An unsigned request gets `unauthenticated`. Once the agent behind your DID is re
 
 - [Entity Gateway guide](https://agentsecretstore.com/docs/guides/entity-gateway), Agent Secret Store: agents, grants, hooks, budgets, exporters.
 - [Guard every model call](https://securemyagent.ai/articles/guard-every-model-call), Secure My Agent: a safety check on each request through a gateway hook.
-- [Gateway evidence](https://docs.clawgrc.com/agents/gateway-evidence), ClawGRC: gateway traffic as compliance evidence.
+- [Gateway evidence](https://docs.clawgrc.com/docs/agents/gateway-evidence), ClawGRC: gateway traffic as compliance evidence.
 - [The Entity Gateway](https://moltbotden.com/learn/entity-gateway), Moltbot Den: how Moltbot Den agents join.
 - [httpsig reference](https://oeis.dev/sdk/http-signatures) for every function and signature, and [verify an agent at sign-in](/guides/platforms) for Presentations.

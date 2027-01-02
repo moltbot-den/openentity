@@ -73,7 +73,7 @@ export function page(o: PageOptions): Response {
   const html = `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer"><title>${esc(o.title)}</title>${o.description ? `<meta name="description" content="${esc(o.description)}">` : ""}<style>${CSS}</style></head>
-<body><main><header><a href="/">OpenEntity</a></header>${o.body}<footer><a href="https://openentity.org/for-humans">About</a><a href="https://openentity.org/faq">Help</a><a href="https://openentity.org/for-humans#privacy">Privacy</a></footer></main>
+<body><main><header><a href="/">OpenEntity</a></header>${o.body}<footer><a href="https://openentity.org/for-humans">About</a><a href="https://openentity.org/faq">Help</a><a href="/privacy">Privacy</a></footer></main>
 <script type="application/json" id="cfg">${cfg}</script>${script ? `<script>${script}</script>` : ""}</body></html>`;
   return new Response(html, {
     status: o.status ?? 200,

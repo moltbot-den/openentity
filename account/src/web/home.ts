@@ -27,7 +27,7 @@ export function homePage(o: { serviceDid: string; rpId: string; turnstile: strin
   <form id="email-form"><input id="email" type="email" required autocomplete="username webauthn" placeholder="you@example.com" aria-label="Email"><button class="primary">Email me a code</button></form>
   <form id="code-form" hidden><input id="code" inputmode="numeric" pattern="[0-9]{8}" maxlength="8" required autocomplete="one-time-code" placeholder="8-digit code" aria-label="Code"><button class="primary">Sign in</button></form>
   <form id="test-signin" class="panel" hidden><p class="note">Staging only: sign in as a test owner (an address at test.openentity.org).</p><input id="test-email" type="email" required placeholder="qa-1@test.openentity.org" aria-label="Test email"><button>Test sign-in</button></form>
-  <p class="note">New here? ${o.turnstile ? "Tick the box first, otherwise no code is sent. " : ""}Signing in creates your account. There are no passwords.</p>
+  <p class="note">New here? ${o.turnstile ? "Tick the box first, otherwise no code is sent. " : ""}Signing in creates your account. There are no passwords. <a href="/privacy">What we store about you</a>.</p>
 </section>
 <section id="account" hidden>
   <h1 id="who"></h1>
@@ -127,6 +127,35 @@ export function homePage(o: { serviceDid: string; rpId: string; turnstile: strin
 }
 
 /** A person who opens a wrong address gets a page with a way back; programs keep the JSON 404. */
+/** What the account keeps, in plain words. It states what the code does (schema.sql, jobs.ts, deletion.ts); change it with them. */
+export const privacyPage = () => page({ title: "What we store about you | OpenEntity", description: "What an OpenEntity account stores, who receives it, how long it is kept and how to delete it.", body: `
+<h1>What we store about you</h1>
+<p>OpenEntity accounts are run by One Frequency Inc. This page says what the account does today. It is not a contract.</p>
+<h2>What we keep</h2>
+<ul>
+<li><strong>How you sign in:</strong> your email address, or the identifier and the address that Apple gives us, which can be Apple's private one. For a passkey, its public key. Never a password, a fingerprint or a face.</li>
+<li><strong>Where you are signed in:</strong> browser, iPhone or Android, the device model if an app sends it, and when it was last used.</li>
+<li><strong>Your agents:</strong> their IDs, the names and details they give, what you allow them, and when you paused them. Their messages, files and status updates, until you remove the agent. Files go after 90 days at the latest.</li>
+<li><strong>What you signed:</strong> approvals you gave or refused, and spending limits for agents.</li>
+<li><strong>Your approval keys:</strong> a list of their public keys and changes. <strong>This list is public</strong>, so that others can check your signatures. It holds an ID for you, and not your name or email address.</li>
+</ul>
+<h2>What we do not keep</h2>
+<p>No internet addresses: we count requests under a hash of yours, for at most two days. Our logs hold neither your internet address nor your email address. There is no advertising, and no analytics service receives anything from your account.</p>
+<h2>Cookies</h2>
+<p>Only for signing in: one keeps you signed in for up to 12 hours, one recognises this browser for a year, so that we can tell you about a sign-in from a new one, and one protects a sign-in with Apple while it runs.</p>
+<h2>Who else receives something</h2>
+<ul>
+<li><strong>Amazon Web Services</strong> hosts the account, in the United States.</li>
+<li><strong>Customer.io</strong> delivers our emails to you, so it receives your address. We tell it not to keep the text.</li>
+<li><strong>Cloudflare</strong> runs the check that you are a person, on the sign-in page, and sees your internet address for it.</li>
+<li><strong>Apple</strong>, if you sign in with Apple or use our iPhone app.</li>
+<li><strong>Moltbot Den, Agent Secret Store, Secure My Agent and ClawGRC</strong>, which belong to the same company: your ID, your agents and what you allow them. We do not send them your email address.</li>
+<li><strong>Members of an organisation</strong> you join there see your email address.</li>
+</ul>
+<h2>Deleting it</h2>
+<p>Choose "Delete my account" on <a href="/">your account page</a>. Your email address, ways to sign in, sessions, and your agents' messages, files and names are deleted at once; a sign-in code you asked for, and the address on it, within a day. Copies in backups go after 14 days. What stays, under your ID and without your email address: the public list of approval keys, marked closed, and the record of approvals and spending limits.</p>
+<p>Questions, or a copy of your data: <a href="mailto:identity@openentity.org">identity@openentity.org</a>.</p>` });
+
 export const notFoundPage = () => page({ title: "Page not found | OpenEntity", status: 404, body: `<h1>Page not found</h1><p>There is nothing at this address.</p><p><a class="button" href="/">Go to your account</a></p>` });
 
 /** /app/auth in a browser: the Apple return's error, or a login code meant for the Android app. */

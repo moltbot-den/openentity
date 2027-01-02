@@ -218,6 +218,7 @@ test("permissions: narrowing at once, widening is a step-up; unlink tells every 
   await wsEvent(d, { requestContext: { routeKey: "$connect", connectionId: "u1" }, headers: await signRequest({ method: "GET", url: `wss://agents.${HOST}/`, privateKey: kp, did: kp.did }) });
   calls.length = 0;
   expect((await call("DELETE", `/v1/agents/${kp.did}`, undefined, o.auth)).status).toBe(204);
+  expect(await d.db.first("SELECT label, framework, host, status FROM agents WHERE did = $1", [kp.did])).toEqual({ label: null, framework: null, host: null, status: null }); // as /privacy says
   expect(frames.get("u1")!.at(-1)).toMatchObject({ error: "unlinked", close_code: 4003 });
   expect(calls.map((x) => x.body.type)).toEqual(PRODUCTS.map(() => "agent.unlinked"));
   expect((await asAgent(kp, "GET", "/v1/agent")).body.error).toBe("not_paired");

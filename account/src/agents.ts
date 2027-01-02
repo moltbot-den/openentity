@@ -67,7 +67,7 @@ export async function unlink(d: Deps, a: AgentRow, message: string) {
   if (a.state !== "paused" && await endedNow(d, a.did)) await pause(d, a, "identity");
   await revokeFor(d, a, "agent_unlinked");
   const files = await d.db.tx(async (tx) => {
-    await tx.run("UPDATE agents SET state = 'unlinked', unlinked_at = $2, label = NULL, status = NULL WHERE did = $1", [a.did, now()]);
+    await tx.run("UPDATE agents SET state = 'unlinked', unlinked_at = $2, label = NULL, framework = NULL, host = NULL, status = NULL WHERE did = $1", [a.did, now()]);
     await tx.run("DELETE FROM messages WHERE agent_did = $1", [a.did]);
     await tx.run("DELETE FROM inbox WHERE agent_did = $1", [a.did]);
     return tx.all<{ s3_key: string }>("DELETE FROM uploads WHERE agent_did = $1 RETURNING s3_key", [a.did]);

@@ -15,7 +15,7 @@ import { type Identity, appleKeys, googleKeys, nonceHash, verifyApple, verifyGoo
 import { notifyOwner } from "./notify.ts";
 import { authenticationOptions, registrationOptions, verifyAuthentication, verifyRegistration } from "./passkey.ts";
 import { COOKIE, type Platform, accessToken, me, openSession } from "./sessions.ts";
-import { appAuthPage, homePage } from "./web/home.ts";
+import { appAuthPage, homePage, privacyPage } from "./web/home.ts";
 import { emitMetrics } from "./metrics.ts";
 
 export const NONCE_TTL = 600, CHALLENGE_TTL = 300, LOGIN_CODE_TTL = 120;
@@ -372,6 +372,7 @@ export function routes(app: Hono, d: Deps) {
   // The web pages: sign-in or the account at /, and /app/auth for the Apple return or an App Link opened in a browser.
   const home = (c: Context) => homePage({ serviceDid: did, rpId: d.rp.id, turnstile: d.web.turnstile?.siteKey ?? null, google: d.web.googleWebClientId ?? null, error: c.req.query("error") ?? null, testSignIn: !!test });
   for (const path of ["/", "/signup", "/login"]) app.get(path, home);
+  app.get("/privacy", () => privacyPage());
   app.get("/app/auth", (c) => appAuthPage({ error: c.req.query("error"), login_code: c.req.query("login_code") }));
 
   // Staging only (testIdpOf): Apple-shaped and Google-shaped tokens for automated sign-in tests. Absent in production.
