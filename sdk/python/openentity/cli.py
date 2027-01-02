@@ -1255,6 +1255,8 @@ def _verify_once(args):
     # A recovery link holds only the new key's word. The registry saw the domain or wallet proof, so its record of the old identity decides.
     if o.get("type") == "ContinuityLink" and o.get("basis") == "recovery":
         old = {} if args.offline else report.identity_state(o["previous"], reg.base, fetch=client._request)
+        if old.get("state") == "unknown":  # it did not answer, which is not a no
+            return _report(t, checks, old)
         if not (old.get("state") == "recovered" and old.get("successor") == o["successor"]):
             why = "not checked" if args.offline else f"the registry does not show {o['successor']} as the recovery of {o['previous']}"
             return _report(t, [*checks, {"name": "recovery", "ok": False, "detail": why}], state, unproven=True)

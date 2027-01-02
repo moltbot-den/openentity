@@ -263,7 +263,8 @@ async function verifyOnce({ args, v }: Ctx): Promise<Result> {
     // A recovery link holds only the new key's word. The registry saw the domain or wallet proof, so its record of the old identity decides.
     if (obj.type === "ContinuityLink" && obj.basis === "recovery" && checks.every((c) => c.ok)) {
       const old = v.offline ? undefined : await askState(String(obj.previous), regUrl(v));
-      unproven = !(old?.state === "recovered" && old.successor === obj.successor);
+      if (old?.state === "unknown") state = old; // it did not answer, which is not a no
+      else unproven = !(old?.state === "recovered" && old.successor === obj.successor);
       if (unproven) checks.push({ name: "recovery", ok: false, detail: v.offline ? "not checked" : `the registry does not show ${obj.successor} as the recovery of ${obj.previous}` });
     }
   }
