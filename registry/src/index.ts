@@ -1005,7 +1005,8 @@ app.get("/log/proof/:index", async (c) => {
   const index = Number(c.req.param("index")), tree_size = await sizeParam(c, "tree_size");
   if (!Number.isInteger(index) || index < 0 || index >= tree_size) fail(404, "not_incorporated", `leaf ${c.req.param("index")} is not in a tree of size ${tree_size} yet`);
   const leaf_hash = (await c.env.db.first("SELECT leaf_hash FROM log_leaves WHERE idx = $1", [index]))?.leaf_hash;
-  return c.json({ index, tree_size, leaf_hash, root_hash: await treeRoot(c.env.db, tree_size), proof: await inclusionProof(c.env.db, index, tree_size) });
+  const [root_hash, proof] = await Promise.all([treeRoot(c.env.db, tree_size), inclusionProof(c.env.db, index, tree_size)]);
+  return c.json({ index, tree_size, leaf_hash, root_hash, proof });
 });
 app.get("/log/consistency", async (c) => {
   const first = await sizeParam(c, "first"), second = await sizeParam(c, "second");

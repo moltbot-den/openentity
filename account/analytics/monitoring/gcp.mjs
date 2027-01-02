@@ -17,7 +17,8 @@ export const PROJECTS = {
       { name: "API /health", host: "api.moltbotden.com", path: "/health", noPolicy: true }, // existing "API down" policy covers it,
       { name: "Web /", host: "moltbotden.com", path: "/", noPolicy: true },
       { name: "openentity-registry /v1/stats", host: "openentity.org", path: "/v1/stats" },
-      { name: "securemyagent-site /", host: "securemyagent.ai", path: "/" }, // ponytail: SMA has no health route yet; swap the path when it ships one
+      { name: "securemyagent-site /", host: "securemyagent.ai", path: "/" },
+      { name: "securemyagent-api /health", host: "api.securemyagent.ai", path: "/health" },
       { name: "account-service jwks", host: "account.openentity.org", path: "/.well-known/jwks.json" },
     ],
   },
@@ -105,16 +106,23 @@ export const latencyPolicy = (names, channel) => ({
     comparison: "COMPARISON_GT", thresholdValue: 0.8, duration: "300s", trigger: { count: 1 } } }],
   alertStrategy: { autoClose: "1800s" }, // without it an incident whose series goes quiet stays open 7 days
 });
-/** 5xx responses above 1% of requests for 5 minutes. */
-export const errorRatePolicy = (names, channel) => {
+/**
+ * 5xx responses above 1% of requests for 5 minutes, and at least 3 of them: at 10 requests a minute one failure is already 2%.
+ * Mails nobody: the alert loop (oneentity scripts/alert-triage.py) reads it. An API that is down mails through its uptime check.
+ */
+export const errorRatePolicy = (names) => {
   const agg = [{ alignmentPeriod: "300s", perSeriesAligner: "ALIGN_RATE", crossSeriesReducer: "REDUCE_SUM" }];
   const req = `metric.type="run.googleapis.com/request_count" AND ${RUN} AND ${svc(names)}`;
   return {
-    displayName: `5xx above 1%: ${names.join(", ")}`, combiner: "OR", enabled: true, notificationChannels: [channel],
+    displayName: `5xx above 1%: ${names.join(", ")}`, combiner: "AND", enabled: true, notificationChannels: [],
     conditions: [{ displayName: "5xx ratio above 1%", conditionThreshold: {
       filter: `${req} AND metric.label.response_code_class="5xx"`, aggregations: agg,
       denominatorFilter: req, denominatorAggregations: agg,
-      comparison: "COMPARISON_GT", thresholdValue: 0.01, duration: "300s", trigger: { count: 1 } } }],
+      comparison: "COMPARISON_GT", thresholdValue: 0.01, duration: "0s", trigger: { count: 1 } } },
+    { displayName: "at least 3 in 5 minutes", conditionThreshold: {
+      filter: `${req} AND metric.label.response_code_class="5xx"`, aggregations: [{ ...agg[0], perSeriesAligner: "ALIGN_DELTA" }],
+      comparison: "COMPARISON_GT", thresholdValue: 2, duration: "0s", trigger: { count: 1 } } }],
+    alertStrategy: { autoClose: "1800s" },
   };
 };
 
@@ -129,11 +137,11 @@ export const forkPolicy = (channel) => ({
   alertStrategy: { notificationRateLimit: { period: "300s" }, autoClose: "1800s" }, // a log-match condition requires the rate limit
 });
 
-async function ensure(project, kind, key, displayName, make, label, update = false) {
+async function ensure(project, kind, key, displayName, make, label, update = "") {
   const found = (await list(project, kind, key)).find((x) => x.displayName === displayName);
   if (found && update) {
     console.log(`${project}: update ${label} "${displayName}"`);
-    return dry ? found : api("PATCH", `${found.name}?updateMask=conditions,alertStrategy`, make());
+    return dry ? found : api("PATCH", `${found.name}?updateMask=${update}`, make());
   }
   if (found) { console.log(`${project}: ${label} "${displayName}" exists`); return found; }
   console.log(`${project}: create ${label} "${displayName}"`);
@@ -164,10 +172,10 @@ if (process.argv[1] === new URL(import.meta.url).pathname) {
       // PUT creates or updates; the policy needs the metric to exist first.
       if (!dry) await api("PUT", `projects/${project}/metrics/${LATENCY_METRIC}`, latencyMetric(), "https://logging.googleapis.com/v2");
       const lp = latencyPolicy(cfg.api.services, ch.name);
-      await ensure(project, "alertPolicies", "alertPolicies", lp.displayName, () => lp, "alert policy", true);
+      await ensure(project, "alertPolicies", "alertPolicies", lp.displayName, () => lp, "alert policy", "conditions,alertStrategy");
       if (cfg.api.errors) {
-        const ep = errorRatePolicy(cfg.api.services, ch.name);
-        await ensure(project, "alertPolicies", "alertPolicies", ep.displayName, () => ep, "alert policy");
+        const ep = errorRatePolicy(cfg.api.services);
+        await ensure(project, "alertPolicies", "alertPolicies", ep.displayName, () => ep, "alert policy", "combiner,conditions,alertStrategy,notificationChannels");
       }
     }
     const fp = forkPolicy(ch.name);

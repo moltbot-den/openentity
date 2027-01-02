@@ -21,6 +21,18 @@ Backlog for this repo. Ticket ids are `G-YYYY-NNN` across the Open Entity produc
 
 ---
 
+### G-2026-109 [fixed] P1 bug
+
+- file: account/analytics/monitoring/, infra/lib/stack.ts, infra/lib/account-stack.ts, registry/src/db.ts, registry/src/log.ts
+- area: monitoring
+- discovered: 2027-01-02 by the reliability pass
+- summary: 28 alert mails in two weeks, none of them an outage. Every p95 firing was a handful of requests a minute with one cold start; staging mailed when its sleeping database made the first job time out. The one alarm that matters for the log, CronStalled, mailed nobody: its email subscription was never confirmed. One registry cron run failed on a database deadlock that was safe to retry.
+- owner-agent: openentity
+- reviewer-agent: adversarial-review
+- suggested-fix: Only a target that is down and a stalled cron mail, in production, through the relay. Latency and 5xx alarms need 50 requests in 5 minutes (5xx also 3 failures). Everything else is an alarm without mail that the alert loop reads. A statement outside a transaction is retried after a deadlock, and a log proof reads its nodes side by side.
+- linked-pr: (none yet)
+- linked-issue: (none yet)
+
 ### G-2026-108 [fixed] P1 feature
 
 - file: spec/wag-profile.md, sdk/ts/src/wag.ts, sdk/python/openentity/wag.py, test-vectors/wag-1/
