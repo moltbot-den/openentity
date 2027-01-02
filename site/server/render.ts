@@ -328,7 +328,7 @@ export function keepFilters(html: string, query: URLSearchParams): string {
 export function renderObservers(res: unknown): string {
   const rows = list(res, 'observers');
   const asked = list(res, 'asked');
-  const waiting = asked.length ? `<p>Asked, not decided, and counting for nothing until a person has decided: ${asked.map((o) => `${esc(o.name ?? o.did)} (<code>${esc(o.did)}</code>, ${date(o.asked_at)})`).join('; ')}.</p>` : '';
+  const waiting = asked.length ? `<p>Asked, not decided, and counting for nothing until a person has decided: ${asked.map((o) => `${esc(o.domain)} (${date(o.asked_at)})`).join('; ')}.</p>` : '';
   if (!rows.length) return '<p>No observer is accredited yet.</p>' + waiting;
   return `<table><thead><tr><th>Observer</th><th>Accredited</th><th>Methodology</th></tr></thead><tbody>${rows
     .map(

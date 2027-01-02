@@ -107,7 +107,7 @@ CREATE TABLE IF NOT EXISTS observers (
 -- Who meets the published conditions and asks to be an observer (spec 8.4). Kept apart from `observers`, which every level query joins:
 -- nobody gets there without the steward's decision (index.ts accreditObserver).
 CREATE TABLE IF NOT EXISTS observer_requests (
-  did TEXT PRIMARY KEY, name TEXT, trust_policy_url TEXT, methodology_url TEXT, asked_at TEXT NOT NULL
+  did TEXT PRIMARY KEY, name TEXT, trust_policy_url TEXT, methodology_url TEXT, asked_at TEXT NOT NULL -- name: the domain, never the applicant's words
 );
 
 CREATE TABLE IF NOT EXISTS stats_daily (

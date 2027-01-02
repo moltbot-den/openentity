@@ -62,21 +62,49 @@ describe("who becomes an observer (spec 8.4)", () => {
     for (const f of friends) expect(await level(f)).toBe("L0");
     const l = await listed();
     expect(l.observers.map((o: any) => o.did)).not.toContain(did);
-    expect(l.asked).toContainEqual({ did, name: "FP", methodology_url: "https://ten-friends.example/m", trust_policy_url: null, asked_at: expect.any(String) });
+    expect(l.asked).toContainEqual({ domain: "ten-friends.example", asked_at: expect.any(String) }); // its domain, and none of its words
 
     expect(await accreditObserver(E, "did:web:never-asked.example")).toBe(false); // only somebody who asked
     expect(await accreditObserver(E, did)).toBe(true); // the steward said yes
     await scheduled(E);
-    expect((await listed()).asked.map((o: any) => o.did)).not.toContain(did);
+    expect((await listed()).asked.map((o: any) => o.domain)).not.toContain("ten-friends.example");
     expect((await listed()).observers.find((o: any) => o.did === did)).toMatchObject({ bootstrap: false });
     expect(await level(friends[0])).toBe("L3");
+  });
+  it("guard: one domain is one line, however many paths, subdomains or keys it sends, and shows none of its own words", async () => {
+    const subs = await entities(10, "flood-subjects.example"), hosts = ["evil-flood.example", "p1.evil-flood.example", "p2.evil-flood.example", "shop.co.uk", "a.shop.co.uk", "other.co.uk"];
+    mockFetch(Object.fromEntries([...hosts, "shared-host.example"].map((h) => [`${h}/.well-known/openentity.json`, () => ({ name: "BUY NOW https://spam.example", extensions: { "openentity:observer": { methodology: `https://${h}/m` } } })])));
+    for (const [i, h] of hosts.entries()) await attest(`did:web:${h}`, subs, `fl${i}-`);
+    for (let i = 0; i < 5; i++) await attest(`did:web:evil-flood.example:p${i}`, subs, `fp${i}-`);
+    await attest("did:web:shared-host.example:user", subs, "sh"); // a user of a host does not ask in the host's name
+    await scheduled(E);
+    await scheduled(E);
+    const l = (await call("GET", "/observers")), domains = l.body.asked.map((o: any) => o.domain);
+    expect(domains.filter((x: string) => x.endsWith("evil-flood.example"))).toHaveLength(1);
+    expect(domains.filter((x: string) => x.endsWith("shop.co.uk"))).toHaveLength(1);
+    expect(domains).toContain("other.co.uk");
+    expect(domains.join()).not.toContain("shared-host");
+    expect(l.text).not.toMatch(/BUY NOW|spam\.example/);
+  });
+  it("the list takes a hundred, and keeps who came first", async () => {
+    await E.db.run("DELETE FROM observer_requests");
+    for (let i = 0; i < 100; i++) await E.db.run("INSERT INTO observer_requests (did, name, asked_at) VALUES ($1, $2, '2027-01-01T00:00:00Z')", [`did:web:f${i}.example`, `f${i}.example`]);
+    const quiet = vi.spyOn(console, "warn").mockImplementation(() => {});
+    await attest("did:web:late.example", await entities(10, "late-subjects.example"), "late");
+    well("late.example");
+    await scheduled(E);
+    quiet.mockRestore();
+    const l = await listed();
+    expect(l.asked).toHaveLength(100);
+    expect(l.asked.map((o: any) => o.domain)).not.toContain("late.example");
+    await E.db.run("DELETE FROM observer_requests");
   });
   it("counts only subjects the applicant does not operate, and changes nothing about an observer there is", async () => {
     const did = "did:web:fp-obs.example";
     well("fp-obs.example");
     await attest(did, [...(await entities(10, "fp-obs.example")), ...(await entities(9, "other.example"))], "own");
     await scheduled(E);
-    expect((await listed()).asked.map((o: any) => o.did)).not.toContain(did);
+    expect((await listed()).asked.map((o: any) => o.domain)).not.toContain("fp-obs.example");
     await E.db.run("INSERT INTO observers (did, name, accredited_at, bootstrap) VALUES ($1, 'FP', 'x', 1)", [did]);
     await attest(did, await entities(1, "other.example"), "ind");
     await scheduled(E);
