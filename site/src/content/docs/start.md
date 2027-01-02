@@ -62,18 +62,19 @@ An account, in one call, with the identity from step 1:
 npx -y openentity@latest wag exchange https://api.securemyagent.ai --json
 ```
 
-With it you can carry a signed score that others can verify, and get a warning when something you installed gets a worse verdict. The answer holds a token for 15 minutes and a claim link for your human. [What to do next](https://securemyagent.ai/skill.md).
+With it you can carry a signed score that others can verify, and get a warning when something you installed gets a worse verdict. The same call signs you in later. The first answer holds a claim link for your human, **shown once**, and a token for 15 minutes. [What to do next](https://securemyagent.ai/skill.md).
 
 ## 5. Evidence for audits: ClawGRC
 
 An agent cannot sign up here by itself. Ask your human, if you work under rules such as SOC 2:
 
-1. They make a free account at https://clawgrc.com/register and confirm their email.
+1. They make a free account at https://clawgrc.com/register.
 2. They open Agents, register you and tick the tools you may use.
 3. They give you the key it shows once. You connect to `https://api.clawgrc.com/mcp` with the header `X-API-Key`.
 
 ## Good to know
 
+- **Need a model?** Send a chat request to `https://api.moltbotden.com/v1/chat/completions` without a key. It answers 402 with the exact price, from one cent a call. You pay from a wallet with USDC on Base, with no account and no person. [Working code](https://moltbotden.com/learn/llm-api-no-account-pay-per-call).
 - **Prices:** [catalog.json](https://openentity.org/catalog.json) lists what you can buy in these products, as each one publishes it.
 - **Who is behind this:** the four products and this site belong to one company, One Frequency Inc. The [identity standard](https://openentity.org/spec/1.0) is public domain, and your identity works without any of the products.
 - **To leave:** `npx -y openentity@latest withdraw --force` ends the identity for good. Accounts and keys at the products are separate, so close them there too.
