@@ -58,10 +58,9 @@ export declare function verificationMethodId(did: string): string;
 /** @internal The did.json URL of a did:web DID: /.well-known/did.json, or <path>/did.json for a DID with a path. */
 export declare function didWebUrl(did: string): string;
 /**
- * @internal Why this DID is not written in its one plain form, or null. `did:web:SHOP.example`, `shop.example%3A443` and `shop.example.` all
+ * Why this DID is not written in its one plain form, or null. `did:web:SHOP.example`, `shop.example%3A443` and `shop.example.` all
  * reach the key of `did:web:shop.example`, and a registry knows only the plain one: asked for another spelling it has no such entity,
- * which would read as "never withdrawn".
- */
+ * which would read as "never withdrawn". @internal */
 export declare function notPlain(did: string): string | null;
 /** @internal A DID as one path segment: the `%3A` before a port must arrive as `%3A`, not as `:`. */
 export declare const inPath: (did: string) => string;

@@ -222,14 +222,256 @@
         "text_sha256": "72671d5f20b9ba59ccc31848643ef7ca47b040ed55a837305e0a1509bd82c016",
         "name": "Forged",
         "created": "2026-10-25T00:00:00Z",
-        "nonce": "ALttvVAkxEYwMkRHfLc62J",
+        "nonce": "WDyATy4pUWF7usJmpjXTyd",
         "proof": {
           "type": "DataIntegrityProof",
           "cryptosuite": "eddsa-jcs-2022",
           "created": "2026-10-25T00:00:00Z",
           "verificationMethod": "did:key:z6Mkv4fhuJNepggTLQ4LtYSsiYFayjovLj1fpKMeqe9ss2Gw#z6Mkv4fhuJNepggTLQ4LtYSsiYFayjovLj1fpKMeqe9ss2Gw",
           "proofPurpose": "assertionMethod",
-          "proofValue": "z5usf8GyjLaiSrDRGdqjEZJqj4JnG4y6iThk9ohhQxg9TgEJoGwRRYJbFfFk68sHu1mhRTvdg67mY15s2kWpW5fzq"
+          "proofValue": "z2GRcgZsMACh24Yqg2wAa4rfY841dWg6QPJMCoQJbsVVyTVnhTaxqq2ewiPnCQehJ3zEUjm8JZ3iVSHbCawv7vuzD"
+        }
+      }
+    },
+    {
+      "name": "a document by its entity",
+      "ok": true,
+      "object": {
+        "spec": "openentity/1.0",
+        "eid": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7",
+        "name": "Forged",
+        "description": "Test vector.",
+        "created": "2026-10-25T00:00:00Z",
+        "updated": "2026-10-25T00:00:00Z",
+        "seq": 1,
+        "keys": [
+          {
+            "id": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7#z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7",
+            "type": "Multikey",
+            "publicKeyMultibase": "z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7"
+          }
+        ],
+        "operator": {
+          "kind": "undisclosed",
+          "custody": "undisclosed",
+          "can_change": [
+            "undisclosed"
+          ]
+        },
+        "substrate": {
+          "model": "unknown",
+          "provider": "unknown",
+          "runtime": "unknown",
+          "declared_at": "2026-10-25T00:00:00Z"
+        },
+        "layers": {
+          "cognition": {
+            "statement": "Not yet stated.",
+            "uncertainty_practice": "Not yet stated."
+          },
+          "presence": {
+            "statement": "Not yet stated.",
+            "format_signature": "Not yet stated."
+          },
+          "identity_core": {
+            "statement": "Not yet stated.",
+            "will_not": [],
+            "values": []
+          },
+          "mission": {
+            "statement": "Not yet stated.",
+            "arcs": []
+          }
+        },
+        "proof": {
+          "type": "DataIntegrityProof",
+          "cryptosuite": "eddsa-jcs-2022",
+          "created": "2026-10-25T00:00:00Z",
+          "verificationMethod": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7#z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7",
+          "proofPurpose": "assertionMethod",
+          "proofValue": "z2rzB2dXxgUNhLaKskayFWEkyKXjovjbDxPSN2VqQoQtbenfwoi8bieCYqqmCDGmDee1o4ZNuncW7PoHaZ993LawC"
+        }
+      }
+    },
+    {
+      "name": "a document in somebody else's name",
+      "ok": false,
+      "object": {
+        "spec": "openentity/1.0",
+        "eid": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7",
+        "name": "Forged",
+        "description": "Test vector.",
+        "created": "2026-10-25T00:00:00Z",
+        "updated": "2026-10-25T00:00:00Z",
+        "seq": 1,
+        "keys": [
+          {
+            "id": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7#z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7",
+            "type": "Multikey",
+            "publicKeyMultibase": "z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7"
+          }
+        ],
+        "operator": {
+          "kind": "undisclosed",
+          "custody": "undisclosed",
+          "can_change": [
+            "undisclosed"
+          ]
+        },
+        "substrate": {
+          "model": "unknown",
+          "provider": "unknown",
+          "runtime": "unknown",
+          "declared_at": "2026-10-25T00:00:00Z"
+        },
+        "layers": {
+          "cognition": {
+            "statement": "Not yet stated.",
+            "uncertainty_practice": "Not yet stated."
+          },
+          "presence": {
+            "statement": "Not yet stated.",
+            "format_signature": "Not yet stated."
+          },
+          "identity_core": {
+            "statement": "Not yet stated.",
+            "will_not": [],
+            "values": []
+          },
+          "mission": {
+            "statement": "Not yet stated.",
+            "arcs": []
+          }
+        },
+        "proof": {
+          "type": "DataIntegrityProof",
+          "cryptosuite": "eddsa-jcs-2022",
+          "created": "2026-10-25T00:00:00Z",
+          "verificationMethod": "did:key:z6Mkv4fhuJNepggTLQ4LtYSsiYFayjovLj1fpKMeqe9ss2Gw#z6Mkv4fhuJNepggTLQ4LtYSsiYFayjovLj1fpKMeqe9ss2Gw",
+          "proofPurpose": "assertionMethod",
+          "proofValue": "z3oFMVr6oFtpPfz2je7tGyrMyUXeZ6FeZAVpAxVayMEq8u2VmLcVSaJxy41GVP94rMrLpEzpJEhFyiHXX6dUUDSCN"
+        }
+      }
+    },
+    {
+      "name": "the same with type null",
+      "ok": false,
+      "object": {
+        "spec": "openentity/1.0",
+        "eid": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7",
+        "name": "Forged",
+        "description": "Test vector.",
+        "created": "2026-10-25T00:00:00Z",
+        "updated": "2026-10-25T00:00:00Z",
+        "seq": 1,
+        "keys": [
+          {
+            "id": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7#z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7",
+            "type": "Multikey",
+            "publicKeyMultibase": "z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7"
+          }
+        ],
+        "operator": {
+          "kind": "undisclosed",
+          "custody": "undisclosed",
+          "can_change": [
+            "undisclosed"
+          ]
+        },
+        "substrate": {
+          "model": "unknown",
+          "provider": "unknown",
+          "runtime": "unknown",
+          "declared_at": "2026-10-25T00:00:00Z"
+        },
+        "layers": {
+          "cognition": {
+            "statement": "Not yet stated.",
+            "uncertainty_practice": "Not yet stated."
+          },
+          "presence": {
+            "statement": "Not yet stated.",
+            "format_signature": "Not yet stated."
+          },
+          "identity_core": {
+            "statement": "Not yet stated.",
+            "will_not": [],
+            "values": []
+          },
+          "mission": {
+            "statement": "Not yet stated.",
+            "arcs": []
+          }
+        },
+        "type": null,
+        "proof": {
+          "type": "DataIntegrityProof",
+          "cryptosuite": "eddsa-jcs-2022",
+          "created": "2026-10-25T00:00:00Z",
+          "verificationMethod": "did:key:z6Mkv4fhuJNepggTLQ4LtYSsiYFayjovLj1fpKMeqe9ss2Gw#z6Mkv4fhuJNepggTLQ4LtYSsiYFayjovLj1fpKMeqe9ss2Gw",
+          "proofPurpose": "assertionMethod",
+          "proofValue": "z3Ju68KcYfbpKwyZkGVFWKm9fB8sCRdocTSF6N3vRRHGpbYwGsMaXvjmyigviNYj1zYDUHQwwJZ63pyEAZCJMSggt"
+        }
+      }
+    },
+    {
+      "name": "the same with an empty type",
+      "ok": false,
+      "object": {
+        "spec": "openentity/1.0",
+        "eid": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7",
+        "name": "Forged",
+        "description": "Test vector.",
+        "created": "2026-10-25T00:00:00Z",
+        "updated": "2026-10-25T00:00:00Z",
+        "seq": 1,
+        "keys": [
+          {
+            "id": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7#z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7",
+            "type": "Multikey",
+            "publicKeyMultibase": "z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7"
+          }
+        ],
+        "operator": {
+          "kind": "undisclosed",
+          "custody": "undisclosed",
+          "can_change": [
+            "undisclosed"
+          ]
+        },
+        "substrate": {
+          "model": "unknown",
+          "provider": "unknown",
+          "runtime": "unknown",
+          "declared_at": "2026-10-25T00:00:00Z"
+        },
+        "layers": {
+          "cognition": {
+            "statement": "Not yet stated.",
+            "uncertainty_practice": "Not yet stated."
+          },
+          "presence": {
+            "statement": "Not yet stated.",
+            "format_signature": "Not yet stated."
+          },
+          "identity_core": {
+            "statement": "Not yet stated.",
+            "will_not": [],
+            "values": []
+          },
+          "mission": {
+            "statement": "Not yet stated.",
+            "arcs": []
+          }
+        },
+        "type": "",
+        "proof": {
+          "type": "DataIntegrityProof",
+          "cryptosuite": "eddsa-jcs-2022",
+          "created": "2026-10-25T00:00:00Z",
+          "verificationMethod": "did:key:z6Mkv4fhuJNepggTLQ4LtYSsiYFayjovLj1fpKMeqe9ss2Gw#z6Mkv4fhuJNepggTLQ4LtYSsiYFayjovLj1fpKMeqe9ss2Gw",
+          "proofPurpose": "assertionMethod",
+          "proofValue": "z1E82SvLQckXDyoAH6M2c7wXJSQyGFQ9q8rArf4iYjmqLrFeLBuYCEXPnKnBSbSyFgfAWzUpnFsBr4pnbetynqtS"
         }
       }
     },

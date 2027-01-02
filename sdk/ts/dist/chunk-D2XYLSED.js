@@ -259,7 +259,7 @@ async function verifyProof(obj, proof, resolver = defaultResolver) {
 }
 function namedBy(o) {
   if (o.type === "Attestation" || o.type === "Revocation" || o.type === "Dispute") return { did: o.issuer };
-  if (["EntityDocument", "Declaration", "RecordEntry", "Withdrawal", "Presentation", "Redaction"].includes(String(o.type)) || o.type === void 0 && "layers" in o && "keys" in o) return { did: o.eid };
+  if (["EntityDocument", "Declaration", "RecordEntry", "Withdrawal", "Presentation", "Redaction"].includes(String(o.type)) || "layers" in o && "keys" in o) return { did: o.eid };
   return null;
 }
 var isBy = (signer, did) => typeof did === "string" && !!signer && sameEid(normalizeEid(signer), normalizeEid(did));

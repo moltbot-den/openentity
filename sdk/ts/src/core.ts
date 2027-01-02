@@ -202,10 +202,9 @@ export function didWebUrl(did: string): string {
   return `https://${host}/${path.length ? path.join("/") : ".well-known"}/did.json`;
 }
 /**
- * @internal Why this DID is not written in its one plain form, or null. `did:web:SHOP.example`, `shop.example%3A443` and `shop.example.` all
+ * Why this DID is not written in its one plain form, or null. `did:web:SHOP.example`, `shop.example%3A443` and `shop.example.` all
  * reach the key of `did:web:shop.example`, and a registry knows only the plain one: asked for another spelling it has no such entity,
- * which would read as "never withdrawn".
- */
+ * which would read as "never withdrawn". @internal */
 export function notPlain(did: string): string | null {
   if (did.startsWith("did:web:")) {
     const [host, ...path] = did.slice(8).split(":"), m = /^(?:[a-z0-9_-]+\.)*[a-z](?:[a-z0-9-]*[a-z0-9])?(?:%3A([1-9]\d{0,4}))?$/.exec(host);
@@ -303,7 +302,7 @@ export async function verifyProof(obj: object, proof: Proof, resolver: Resolver 
 /** The DID an Open Entity object says it is by: `issuer` for what one identity says about another, else `eid`. Never "whichever is there". */
 function namedBy(o: { type?: unknown; issuer?: unknown; eid?: unknown; layers?: unknown; keys?: unknown }): { did: unknown } | null {
   if (o.type === "Attestation" || o.type === "Revocation" || o.type === "Dispute") return { did: o.issuer };
-  if (["EntityDocument", "Declaration", "RecordEntry", "Withdrawal", "Presentation", "Redaction"].includes(String(o.type)) || (o.type === undefined && "layers" in o && "keys" in o)) return { did: o.eid };
+  if (["EntityDocument", "Declaration", "RecordEntry", "Withdrawal", "Presentation", "Redaction"].includes(String(o.type)) || ("layers" in o && "keys" in o)) return { did: o.eid };
   return null;
 }
 const isBy = (signer: string | undefined, did: unknown) => typeof did === "string" && !!signer && sameEid(normalizeEid(signer), normalizeEid(did));

@@ -9,6 +9,7 @@ const link = (proofs: o.Proof[], basis = "rotation") => ({ spec: S, type: "Conti
 const bare = (basis: string) => { const { proofs: _, ...b } = link([], basis); return b; };
 const p = (by: o.KeyPair, basis = "rotation") => o.signProof(bare(basis), by, T);
 const decl = o.buildDeclaration({ eid: entity.did, name: "Forged" } as any);
+const doc = o.buildDocument({ kp: entity, name: "Forged", description: "Test vector.", created: T });
 const cases = [
   { name: "an attestation by its issuer", ok: true, object: await sign(att, entity) },
   { name: "an attestation in somebody else's name", ok: false, object: await sign(att, second) },
@@ -20,10 +21,14 @@ const cases = [
   { name: "a dispute in somebody else's name", ok: false, object: await sign({ spec: S, type: "Dispute", issuer: entity.did, subject: second.did, reason: "inaccurate", statement: "x", created: T, nonce: N }, second) },
   { name: "a redaction in somebody else's name", ok: false, object: await sign({ spec: S, type: "Redaction", eid: entity.did, seq: 2, entry_sha256: "0".repeat(64), created: T, nonce: N }, second) },
   { name: "a declaration in somebody else's name", ok: false, object: await sign({ ...decl, created: T }, second) },
+  { name: "a document by its entity", ok: true, object: await sign(doc, entity) },
+  { name: "a document in somebody else's name", ok: false, object: await sign(doc, second) },
+  { name: "the same with type null", ok: false, object: await sign({ ...doc, type: null }, second) },
+  { name: "the same with an empty type", ok: false, object: await sign({ ...doc, type: "" }, second) },
   { name: "a rotation signed by both keys", ok: true, signer: second.did, object: link([await p(entity), await p(second)]) },
   { name: "a rotation without the previous key", ok: false, object: link([await p(second), await p(second)]) },
   { name: "a rotation without the successor", ok: false, object: link([await p(entity), await p(entity)]) },
   { name: "a rotation by a stranger only", ok: false, object: { ...bare("rotation"), previous: entity.did, successor: "did:key:z6MkhaXgBZDvotDkL5257faiztiGiC2QtKLGpbnnEGta2doK", proofs: [await o.signProof({ ...bare("rotation"), successor: "did:key:z6MkhaXgBZDvotDkL5257faiztiGiC2QtKLGpbnnEGta2doK" }, second, T)] } },
 ];
-for (const c of cases) { const t = (c.object as any).type, v = o.validate(t, c.object); if (!v.ok) console.log(c.name, v.errors); }
+for (const c of cases) { const t = (c.object as any).type || "EntityDocument", v = o.validate(t, c.object); if (!v.ok) console.log(c.name, v.errors); }
 writeFileSync(new URL("../../../test-vectors/forged-1/cases.json", import.meta.url), JSON.stringify({ description: "Signed objects whose signatures are all valid. `ok` says whether verifyObject must accept them: the signer must be the identity the object names. `signer` is the DID it must report where the object carries two. Keys: `entity` and `second` of ../keys.json.", cases }, null, 2) + "\n");

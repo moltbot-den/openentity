@@ -338,7 +338,7 @@ def _named_by(o: dict) -> tuple | None:
     t = o.get("type")
     if t in ("Attestation", "Revocation", "Dispute"):
         return (o.get("issuer"),)
-    if t in ("EntityDocument", "Declaration", "RecordEntry", "Withdrawal", "Presentation", "Redaction") or (t is None and "layers" in o and "keys" in o):
+    if t in ("EntityDocument", "Declaration", "RecordEntry", "Withdrawal", "Presentation", "Redaction") or ("layers" in o and "keys" in o):
         return (o.get("eid"),)
     return None
 
