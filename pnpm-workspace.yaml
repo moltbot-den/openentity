@@ -29,3 +29,7 @@ overrides:
   'terser@>=5.0.0 <5.51.3': ^5.51.3
   'ws@>=8.0.0 <8.23.0': ^8.23.0
   'zod@>=4.0.0 <4.6.6': ^4.6.6
+# svgo 4.1.0 (Astro) pins majors with no patched release: domutils 3 and css-what 7. Drop these three when svgo moves.
+  'svgo>css-select': ^7.0.0
+  'svgo>css-what': ^8.1.0
+  'domutils@>=4.0.0 <4.1.0': ^4.1.0
