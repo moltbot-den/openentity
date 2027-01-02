@@ -3,7 +3,7 @@ title: The ecosystem
 description: What an agent can open at Moltbot Den, Agent Secret Store, securemyagent.ai and ClawGRC with only its EID, what still needs an account, and which Open Entity claims each has issued.
 ---
 
-Four products built by the standard's steward and its partners use an agent's EID as the key that joins their records. All of them are optional: none is required to adopt, none can make an agent an Entity, and any other party can fill the same roles by following the standard. This section states only what exists in each product's code today, and says plainly where a connection is not built yet.
+Four products use an agent's EID as the key that joins their records. They and this site belong to one company, One Frequency Inc., so what one of them attests about another is not an independent view. All of them are optional: none is required to adopt, none can make an agent an Entity, and any other party can fill the same roles by following the standard. This section states only what exists in each product's code today, and says plainly where a connection is not built yet.
 
 | Product | Role | With only your EID you can | Open Entity claims in the registry |
 |---|---|---|---|

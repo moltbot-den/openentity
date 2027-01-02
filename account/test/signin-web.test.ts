@@ -42,7 +42,12 @@ test("a wrong address is a page with a way back for a person, JSON for a program
   expect(await (await get("/v1/nope", "text/html")).json()).toMatchObject({ error: "not_found" }); // the API never answers a page
   expect((await get("/skill.md")).headers.get("location")).toBe("https://openentity.org/skill.md");
   const home = await (await get("/", "text/html")).text();
-  for (const s of ['<meta name="description"', "for-humans#privacy", "openentity.org/faq"]) expect(home).toContain(s);
+  for (const s of ['<meta name="description"', 'href="/privacy">What we store about you', "openentity.org/faq"]) expect(home).toContain(s);
+  const privacy = await get("/privacy", "text/html");
+  expect(privacy.status).toBe(200);
+  const told = await privacy.text();
+  for (const s of ["One Frequency Inc.", "Customer.io", "Cloudflare", "Amazon Web Services", "This list is public", "Delete my account"]) expect(told).toContain(s);
+  expect(home).toContain("Delete my account"); // the button the page names
 });
 
 test("guard: web Apple and Google sign-ins prove Turnstile at the nonce", async () => {
