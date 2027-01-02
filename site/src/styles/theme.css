@@ -132,6 +132,12 @@ pre {
 .site-title:hover {
   color: var(--sl-color-white);
 }
+/* On a phone the sign-in link needs the room: show the seal alone. The name stays in the link for screen readers. */
+@media (max-width: 30rem) {
+  .site-title span {
+    font-size: 0;
+  }
+}
 .oe-nav ul,
 .oe-menu ul {
   list-style: none;

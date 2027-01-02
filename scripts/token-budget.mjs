@@ -2,7 +2,7 @@
 // which is on the high side for English and commands; no tokenizer is installed. Over budget: move depth into skill/openentity/references/.
 import { readFileSync } from "node:fs";
 
-const BUDGET = { "skill/openentity/SKILL.md": 1500, "site/public/llms.txt": 2000 };
+const BUDGET = { "skill/openentity/SKILL.md": 1500, "site/public/llms.txt": 2000, "site/src/content/docs/start.md": 1500 };
 let fail = false;
 for (const [file, max] of Object.entries(BUDGET)) {
   const tokens = Math.ceil(readFileSync(new URL(`../${file}`, import.meta.url), "utf8").length / 3.5);
