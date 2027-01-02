@@ -5,6 +5,7 @@ import json
 import math
 import os
 import re
+import urllib.parse
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 
@@ -21,7 +22,7 @@ __all__ = [
     "did_key_from_public_key", "public_key_from_did_key", "verification_method_id", "normalize_eid",
     "generate_key_pair", "key_pair_from_seed", "now_seconds", "random_nonce", "check_timestamp",
     "sign_proof", "sign_object", "verify_object", "default_resolver", "successor_document", "build_rotation",
-    "eip712_digest", "recover_eip712", "build_presentation", "own_document", "own_record_head", "verify_presentation",
+    "eip712_digest", "recover_eip712", "build_presentation", "ended_text", "own_document", "own_record_head", "verify_presentation",
     "mint_stamp", "check_stamp", "leaf_hash", "node_hash", "merkle_root", "inclusion_proof", "verify_inclusion",
     "verify_note", "log_leaf",
     "build_document", "build_declaration", "hash_data", "verify_proof", "key_pair_from_jwk", "consistency_proof", "verify_consistency",
@@ -332,11 +333,43 @@ def default_resolver(did: str) -> dict:
     raise InvalidInputError(f"cannot resolve {':'.join(did.split(':')[:2])} offline; pass a resolver")
 
 
+def _named_by(o: dict) -> tuple | None:
+    """The DID an Open Entity object says it is by: `issuer` for what one identity says about another, else `eid`. Never "whichever is there"."""
+    t = o.get("type")
+    if t in ("Attestation", "Revocation", "Dispute"):
+        return (o.get("issuer"),)
+    if t in ("EntityDocument", "Declaration", "RecordEntry", "Withdrawal", "Presentation", "Redaction") or ("layers" in o and "keys" in o):
+        return (o.get("eid"),)
+    return None
+
+
+def _is_by(signer: str, did) -> bool:
+    return isinstance(did, str) and same_eid(normalize_eid(signer), normalize_eid(did))
+
+
 def verify_object(obj: dict, resolver=default_resolver) -> tuple[bool, str]:
-    """Returns (ok, signer did or error) for the object's own `proof`. eddsa-jcs-2022 (Ed25519) or EIP-712 (did:pkh), spec 4.5."""
+    """Returns (ok, signer did or error) for the object's own `proof`. eddsa-jcs-2022 (Ed25519) or EIP-712 (did:pkh), spec 4.5.
+
+    For an Open Entity object the signer must be the identity it names (`issuer` or `eid`): a good signature by somebody else's key proves
+    nothing about that identity. A Continuity Link needs a valid proof by the successor, and by the previous key too unless it is a recovery.
+    An issuer whose keys cannot be resolved is never ok."""
     try:
-        return verify_proof(obj, obj["proof"], resolver)
-    except (KeyError, TypeError) as e:
+        if obj.get("type") == "ContinuityLink":
+            bare, by = {k: v for k, v in obj.items() if k != "proofs"}, []
+            for p in obj["proofs"]:
+                ok, who = verify_proof(bare, p, resolver)
+                if not ok:
+                    return ok, who
+                by.append(who)
+            for k in ("successor",) if obj.get("basis") == "recovery" else ("successor", "previous"):
+                if not any(_is_by(s, obj.get(k)) for s in by):
+                    return False, f"no proof by the {k} {obj.get(k)}"
+            return True, normalize_eid(obj["successor"])
+        ok, who = verify_proof(obj, obj["proof"], resolver)
+        if ok and (named := _named_by(obj)) and not _is_by(who, named[0]):
+            return False, f"signed by {who}, not {named[0]}"
+        return ok, who
+    except (KeyError, TypeError, AttributeError) as e:
         return False, f"{type(e).__name__}: {e}"
 
 
@@ -432,14 +465,27 @@ def build_presentation(kp: KeyPair, audience: str, nonce_: str, attestations: li
     return sign_object({**obj, "attestations": attestations} if attestations else obj, kp, created)
 
 
+def ended_text(state: dict) -> str | None:
+    """One sentence for an identity_state that must not be accepted, or None for `active` and `unlisted`."""
+    kind, when, nxt = state.get("state"), f" since {state['since']}" if state.get("since") else "", state.get("successor")
+    if kind == "withdrawn":
+        return f"withdrawn{when}" + (f", by its newest key {nxt}" if nxt else "")
+    if kind == "recovered":
+        return f"recovered{when}: its key was lost or stolen, and the new one is {nxt}"
+    return None if kind in ("active", "unlisted") else f"state unknown: {state.get('error')}"
+
+
 def verify_presentation(p: dict, audience: str, nonce_: str, now: datetime | None = None, max_age: int = 300,
-                        resolver=default_resolver) -> dict:
+                        resolver=default_resolver, check_state=None) -> dict:
     """Check a Presentation this verifier asked for. ok covers the presentation; attestations are reported one by one.
-    Offline it resolves did:key and did:pkh; pass a resolver for did:web. Revocation needs the issuer or a registry and is the caller's to check."""
+    Offline it resolves did:key and did:pkh; pass a resolver for did:web. Revocation needs the issuer or a registry and is the caller's to check.
+
+    A withdrawn or stolen key still signs. Pass `check_state=identity_state` and ok is True only when the identity is in use; without it
+    `state` is "not_checked" and ok says that the key holder answered, not that the identity is still good."""
     t = now or datetime.now(timezone.utc)
     errors: list[str] = []
     if p.get("type") != "Presentation" or p.get("spec") != SPEC:
-        return {"ok": False, "errors": ["not a Presentation"], "attestations": []}
+        return {"ok": False, "state": {"state": "not_checked"}, "errors": ["not a Presentation"], "attestations": []}
     eid = p.get("eid")
     ok, signer = verify_object(p, resolver)
     if not ok or signer != eid:
@@ -468,7 +514,10 @@ def verify_presentation(p: dict, audience: str, nonce_: str, now: datetime | Non
             else:
                 c["error"] = f"issuer signature: {a_signer}"
         checks.append(c)
-    return {"ok": not errors, "eid": eid, "errors": errors, "attestations": checks}
+    state = check_state(eid) if check_state and not errors else {"state": "not_checked"}  # only a presentation that is good otherwise is worth a read
+    if state["state"] != "not_checked" and (ended := ended_text(state)):
+        errors.append(ended)
+    return {"ok": not errors, "eid": eid, "state": state, "errors": errors, "attestations": checks}
 
 
 # ---- proof-of-work stamp (spec 10.4) ----
@@ -643,6 +692,30 @@ def log_leaf(type_: str, eid: str, object_sha256: str, received_at: str) -> dict
 def record_entry_hash(entry: dict) -> str:
     """sha256 hex of the canonical entry INCLUDING its proof: the next entry's `prev` (spec 7.4)."""
     return canonical_hash(entry).hex()
+
+
+def not_plain(did: str) -> str | None:
+    """Why this DID is not written in its one plain form, or None. `did:web:SHOP.example`, `shop.example%3A443` and `shop.example.` all reach
+    the key of `did:web:shop.example`, and a registry knows only the plain one: asked for another spelling it has no such entity, which would
+    read as "never withdrawn"."""
+    if did.startswith("did:web:"):
+        host, *path = did[8:].split(":")
+        m = re.fullmatch(r"(?:[a-z0-9_-]+\.)*[a-z](?:[a-z0-9-]*[a-z0-9])?(?:%3A([1-9][0-9]{0,4}))?", host)
+        if not m or m[1] == "443" or path == [".well-known"] or not all(re.fullmatch(r"[A-Za-z0-9._~-]+", p) and p not in (".", "..") for p in path):
+            return "a did:web is written in lower case, with no default port, no dot at the end and no encoded letters"
+    if did.startswith("did:pkh:") and not re.fullmatch(r"did:pkh:[a-z0-9-]+:[A-Za-z1-9][A-Za-z0-9_-]*:[A-Za-z0-9.%-]+", did):
+        return "a did:pkh names its chain without leading zeros"
+    return None
+
+
+def in_path(did: str) -> str:
+    """A DID as one path segment: the `%3A` before a port must arrive as `%3A`, not as `:`."""
+    return urllib.parse.quote(did, safe=":")
+
+
+def same_eid(a: str, b: str) -> bool:
+    """The same identity: a wallet address means the same in any case."""
+    return a == b or (a.startswith("did:pkh:") and a.lower() == b.lower())
 
 
 def normalize_eid(eid: str) -> str:

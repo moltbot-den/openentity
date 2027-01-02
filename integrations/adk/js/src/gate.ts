@@ -45,8 +45,9 @@ export async function evaluate(eid: string, bar: Partial<Bar> = {}, trust: Trust
   const deny = (reason: string, detail: string, observed?: object) => denial(eid, b, reason, detail, observed);
   try {
     const r = await trust(eid);
-    if (!r.ok) return deny("trust_unavailable", `Trust could not be established (${r.error}); denied.`);
     if (r.withdrawn) return deny("withdrawn", "The entity withdrew its Declaration.");
+    if (r.state?.state === "recovered") return deny("recovered", `This identity was ${r.error}.`);
+    if (!r.ok) return deny("trust_unavailable", `Trust could not be established (${r.error}); denied.`);
     const tier = r.trustTier[b.tierIssuer] ?? 0;
     if (tier < b.minTier) return deny("tier_too_low", `trust_tier ${tier} from ${b.tierIssuer} is below ${b.minTier}.`, { trust_tier: tier });
     if (b.requireSma && !r.securityPosture) return deny("sma_posture_missing", "No live Secure My Agent security_posture attestation.");

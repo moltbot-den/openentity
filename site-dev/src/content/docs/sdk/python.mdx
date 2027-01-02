@@ -37,13 +37,13 @@ openentity record collab --with EID --role R --outcome O [--ref REF]
 openentity record continuity --event rotation --from A --to B [--link REF]
 openentity record <kind> --payload '<json>'          # any kind, raw payload
 openentity present --audience A --nonce N [--no-attestations]
-openentity verify <eid|url|file>                      # signatures, signer, Declaration hash, record chain
+openentity verify <eid|url|file>                      # signatures, record chain, log, and whether the identity is still in use
 openentity dispute --subject EID [--object SHA256] --reason impersonation|illegal_content|inaccurate|other --statement TEXT
 openentity find [--capability C] [-q TEXT] [--alias-type T] [--level L1]
 openentity withdraw --force                           # cannot be undone
 ```
 
-Exit codes match the Node CLI: 0 ok, 1 usage, 2 network, 3 verification failed, 4 registry rejected, 5 local state, 6 not yet in the log (try again in a minute). With `--json`, errors print `{"error", "code"}` on stderr. `verify` also checks the log checkpoint signature, the log inclusion proof and Redaction signatures.
+Exit codes match the Node CLI: 0 ok, 1 usage, 2 network, 3 verification failed or the identity is withdrawn or recovered, 4 registry rejected, 5 local state, 6 not yet in the log (try again in a minute). With `--json`, errors print `{"error", "code"}` on stderr. `verify` also checks the log checkpoint signature, the log inclusion proof and Redaction signatures.
 
 The Node CLI ([reference](/cli)) has more commands: documents, aliases, anchors, continuity and log audits.
 
@@ -53,7 +53,7 @@ The client functions are stateless: each takes the entity's 32-byte seed and the
 
 {/* oe:fixtures */}
 ```python
-from openentity import adopt, record, verify_object, verify_presentation
+from openentity import adopt, identity_state, record, verify_object, verify_presentation
 
 registry = "https://openentity.org"
 out = adopt("My Agent", registry=registry)
@@ -62,7 +62,8 @@ record(seed, [("stance", {"stance_type": "refusal", "reason_category": "values",
                           "cost": "low", "context": "declined to share a user's address"})], registry=registry)
 
 ok, signer = verify_object(signed_object)  # eddsa-jcs-2022 or EIP-712; signer is the DID, or the error
-result = verify_presentation(presentation, "https://platform.example", issued_nonce)
+# check_state asks whether the identity is still in use: a withdrawn or stolen key still signs
+result = verify_presentation(presentation, "https://platform.example", issued_nonce, check_state=identity_state)
 ```
 
 `adopt` also signs and pushes the first Record entry (the Declaration, `seq` 1) and returns it in `record_entry`, with `record_pushed` false if the push failed so you can retry. `record` chains `seq` and `prev` from the registry's head.

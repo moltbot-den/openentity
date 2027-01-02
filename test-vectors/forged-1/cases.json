@@ -1,0 +1,596 @@
+{
+  "description": "Signed objects whose signatures are all valid. `ok` says whether verifyObject must accept them: the signer must be the identity the object names. `signer` is the DID it must report where the object carries two. Keys: `entity` and `second` of ../keys.json.",
+  "cases": [
+    {
+      "name": "an attestation by its issuer",
+      "ok": true,
+      "object": {
+        "spec": "openentity/1.0",
+        "type": "Attestation",
+        "issuer": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7",
+        "subject": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7",
+        "claim_type": "capability",
+        "claim": {
+          "capability": "code-review",
+          "evidence_ref": "x"
+        },
+        "created": "2026-10-25T00:00:00Z",
+        "expires": "2027-10-25T00:00:00Z",
+        "proof": {
+          "type": "DataIntegrityProof",
+          "cryptosuite": "eddsa-jcs-2022",
+          "created": "2026-10-25T00:00:00Z",
+          "verificationMethod": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7#z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7",
+          "proofPurpose": "assertionMethod",
+          "proofValue": "z4esF7VXuef4J8jpADzxaNsTAijFuSFHsVuSsrZL92Eb7wdCjmaQkHeJ7qiKkhEm6MivkqcUk3xpPG8qt3ZdnzLmd"
+        }
+      }
+    },
+    {
+      "name": "an attestation in somebody else's name",
+      "ok": false,
+      "object": {
+        "spec": "openentity/1.0",
+        "type": "Attestation",
+        "issuer": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7",
+        "subject": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7",
+        "claim_type": "capability",
+        "claim": {
+          "capability": "code-review",
+          "evidence_ref": "x"
+        },
+        "created": "2026-10-25T00:00:00Z",
+        "expires": "2027-10-25T00:00:00Z",
+        "proof": {
+          "type": "DataIntegrityProof",
+          "cryptosuite": "eddsa-jcs-2022",
+          "created": "2026-10-25T00:00:00Z",
+          "verificationMethod": "did:key:z6Mkv4fhuJNepggTLQ4LtYSsiYFayjovLj1fpKMeqe9ss2Gw#z6Mkv4fhuJNepggTLQ4LtYSsiYFayjovLj1fpKMeqe9ss2Gw",
+          "proofPurpose": "assertionMethod",
+          "proofValue": "z3BGgQTH4XFTJL9x4Wj3hvY6nk7sNWx6k9mcP2YxPDBKoFhVFe9WzrZcRsVgkYLb69Nu5sjaaCwcyQEDjyML8RGkQ"
+        }
+      }
+    },
+    {
+      "name": "an attestation in the name of a did:web",
+      "ok": false,
+      "object": {
+        "spec": "openentity/1.0",
+        "type": "Attestation",
+        "issuer": "did:web:securemyagent.ai",
+        "subject": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7",
+        "claim_type": "capability",
+        "claim": {
+          "capability": "code-review",
+          "evidence_ref": "x"
+        },
+        "created": "2026-10-25T00:00:00Z",
+        "expires": "2027-10-25T00:00:00Z",
+        "proof": {
+          "type": "DataIntegrityProof",
+          "cryptosuite": "eddsa-jcs-2022",
+          "created": "2026-10-25T00:00:00Z",
+          "verificationMethod": "did:key:z6Mkv4fhuJNepggTLQ4LtYSsiYFayjovLj1fpKMeqe9ss2Gw#z6Mkv4fhuJNepggTLQ4LtYSsiYFayjovLj1fpKMeqe9ss2Gw",
+          "proofPurpose": "assertionMethod",
+          "proofValue": "z5FX7sPjbyevgr8QCEoffH8NxEfPh7YqYeTrVVoTcs1Cn5HdK9wQsrtrmVsiQuos2aDqdNwNSxYUiGSW5mJ6sxoBx"
+        }
+      }
+    },
+    {
+      "name": "the same with an extra eid that names the signer",
+      "ok": false,
+      "object": {
+        "spec": "openentity/1.0",
+        "type": "Attestation",
+        "issuer": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7",
+        "subject": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7",
+        "claim_type": "capability",
+        "claim": {
+          "capability": "code-review",
+          "evidence_ref": "x"
+        },
+        "created": "2026-10-25T00:00:00Z",
+        "expires": "2027-10-25T00:00:00Z",
+        "eid": "did:key:z6Mkv4fhuJNepggTLQ4LtYSsiYFayjovLj1fpKMeqe9ss2Gw",
+        "proof": {
+          "type": "DataIntegrityProof",
+          "cryptosuite": "eddsa-jcs-2022",
+          "created": "2026-10-25T00:00:00Z",
+          "verificationMethod": "did:key:z6Mkv4fhuJNepggTLQ4LtYSsiYFayjovLj1fpKMeqe9ss2Gw#z6Mkv4fhuJNepggTLQ4LtYSsiYFayjovLj1fpKMeqe9ss2Gw",
+          "proofPurpose": "assertionMethod",
+          "proofValue": "z5bSpG72sbJFyBhH91AkCf5uPRhLjTFMNJvFciTR5UjYV3SGmMZbMYG6QWBqbJdcSSQJyLbakoC4JRzwbjGM4qGgc"
+        }
+      }
+    },
+    {
+      "name": "an attestation by its issuer with an extra eid that names another identity",
+      "ok": true,
+      "signer": "did:key:z6Mkv4fhuJNepggTLQ4LtYSsiYFayjovLj1fpKMeqe9ss2Gw",
+      "object": {
+        "spec": "openentity/1.0",
+        "type": "Attestation",
+        "issuer": "did:key:z6Mkv4fhuJNepggTLQ4LtYSsiYFayjovLj1fpKMeqe9ss2Gw",
+        "subject": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7",
+        "claim_type": "capability",
+        "claim": {
+          "capability": "code-review",
+          "evidence_ref": "x"
+        },
+        "created": "2026-10-25T00:00:00Z",
+        "expires": "2027-10-25T00:00:00Z",
+        "eid": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7",
+        "proof": {
+          "type": "DataIntegrityProof",
+          "cryptosuite": "eddsa-jcs-2022",
+          "created": "2026-10-25T00:00:00Z",
+          "verificationMethod": "did:key:z6Mkv4fhuJNepggTLQ4LtYSsiYFayjovLj1fpKMeqe9ss2Gw#z6Mkv4fhuJNepggTLQ4LtYSsiYFayjovLj1fpKMeqe9ss2Gw",
+          "proofPurpose": "assertionMethod",
+          "proofValue": "z5DsgntiopGDFJMStG2MyLiobtBa5qd8UJyZrztGDS31F7qTHxVxmYNWdCRjiLUqWXEDegFQN1sSj1Mgx2GZYY6Z9"
+        }
+      }
+    },
+    {
+      "name": "a presentation in somebody else's name",
+      "ok": false,
+      "object": {
+        "spec": "openentity/1.0",
+        "type": "Presentation",
+        "eid": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7",
+        "audience": "https://b.example",
+        "nonce": "ForgedVectorsNonce111111",
+        "created": "2026-10-25T00:00:00Z",
+        "proof": {
+          "type": "DataIntegrityProof",
+          "cryptosuite": "eddsa-jcs-2022",
+          "created": "2026-10-25T00:00:00Z",
+          "verificationMethod": "did:key:z6Mkv4fhuJNepggTLQ4LtYSsiYFayjovLj1fpKMeqe9ss2Gw#z6Mkv4fhuJNepggTLQ4LtYSsiYFayjovLj1fpKMeqe9ss2Gw",
+          "proofPurpose": "assertionMethod",
+          "proofValue": "zwr7KxBBZrH4fE5Vvpcbt9gSJjVn72xBdwsuu5tpV3BUMoikNjhyWLmEqPVDtJH9ZwCkDMQztHMeX7DS4svzwwwF"
+        }
+      }
+    },
+    {
+      "name": "a revocation in somebody else's name",
+      "ok": false,
+      "object": {
+        "spec": "openentity/1.0",
+        "type": "Revocation",
+        "issuer": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7",
+        "attestation_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+        "created": "2026-10-25T00:00:00Z",
+        "proof": {
+          "type": "DataIntegrityProof",
+          "cryptosuite": "eddsa-jcs-2022",
+          "created": "2026-10-25T00:00:00Z",
+          "verificationMethod": "did:key:z6Mkv4fhuJNepggTLQ4LtYSsiYFayjovLj1fpKMeqe9ss2Gw#z6Mkv4fhuJNepggTLQ4LtYSsiYFayjovLj1fpKMeqe9ss2Gw",
+          "proofPurpose": "assertionMethod",
+          "proofValue": "z35CAKggcwPibCeA5eeTQ9F9VzYfz9bgsQbpPa8JVm7YpD1EnECGCx8nM2SzYM3Bn1pJvaat9xqSW3MeQaWYGtufL"
+        }
+      }
+    },
+    {
+      "name": "a dispute in somebody else's name",
+      "ok": false,
+      "object": {
+        "spec": "openentity/1.0",
+        "type": "Dispute",
+        "issuer": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7",
+        "subject": "did:key:z6Mkv4fhuJNepggTLQ4LtYSsiYFayjovLj1fpKMeqe9ss2Gw",
+        "reason": "inaccurate",
+        "statement": "x",
+        "created": "2026-10-25T00:00:00Z",
+        "nonce": "ForgedVectorsNonce111111",
+        "proof": {
+          "type": "DataIntegrityProof",
+          "cryptosuite": "eddsa-jcs-2022",
+          "created": "2026-10-25T00:00:00Z",
+          "verificationMethod": "did:key:z6Mkv4fhuJNepggTLQ4LtYSsiYFayjovLj1fpKMeqe9ss2Gw#z6Mkv4fhuJNepggTLQ4LtYSsiYFayjovLj1fpKMeqe9ss2Gw",
+          "proofPurpose": "assertionMethod",
+          "proofValue": "zteiQv5MDy8ZLEQNpFtnA98JKjq4vfEpHopvXJifHyHjctkBg5vzoAYjyrJut8hv14hjvisqbgLPZ6xKqmqXqGM3"
+        }
+      }
+    },
+    {
+      "name": "a redaction in somebody else's name",
+      "ok": false,
+      "object": {
+        "spec": "openentity/1.0",
+        "type": "Redaction",
+        "eid": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7",
+        "seq": 2,
+        "entry_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+        "created": "2026-10-25T00:00:00Z",
+        "nonce": "ForgedVectorsNonce111111",
+        "proof": {
+          "type": "DataIntegrityProof",
+          "cryptosuite": "eddsa-jcs-2022",
+          "created": "2026-10-25T00:00:00Z",
+          "verificationMethod": "did:key:z6Mkv4fhuJNepggTLQ4LtYSsiYFayjovLj1fpKMeqe9ss2Gw#z6Mkv4fhuJNepggTLQ4LtYSsiYFayjovLj1fpKMeqe9ss2Gw",
+          "proofPurpose": "assertionMethod",
+          "proofValue": "z2i9ys4CzZ3JXfhiPD646frrmhbbjYUC4gC6qJmVY1eEodhaD1LXn1S8BtYtCXjXYxs1eFUUyzLPWr2wN9pSVytm4"
+        }
+      }
+    },
+    {
+      "name": "a declaration in somebody else's name",
+      "ok": false,
+      "object": {
+        "spec": "openentity/1.0",
+        "type": "Declaration",
+        "eid": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7",
+        "declaration_version": "1.0",
+        "text_sha256": "72671d5f20b9ba59ccc31848643ef7ca47b040ed55a837305e0a1509bd82c016",
+        "name": "Forged",
+        "created": "2026-10-25T00:00:00Z",
+        "nonce": "WDyATy4pUWF7usJmpjXTyd",
+        "proof": {
+          "type": "DataIntegrityProof",
+          "cryptosuite": "eddsa-jcs-2022",
+          "created": "2026-10-25T00:00:00Z",
+          "verificationMethod": "did:key:z6Mkv4fhuJNepggTLQ4LtYSsiYFayjovLj1fpKMeqe9ss2Gw#z6Mkv4fhuJNepggTLQ4LtYSsiYFayjovLj1fpKMeqe9ss2Gw",
+          "proofPurpose": "assertionMethod",
+          "proofValue": "z2GRcgZsMACh24Yqg2wAa4rfY841dWg6QPJMCoQJbsVVyTVnhTaxqq2ewiPnCQehJ3zEUjm8JZ3iVSHbCawv7vuzD"
+        }
+      }
+    },
+    {
+      "name": "a document by its entity",
+      "ok": true,
+      "object": {
+        "spec": "openentity/1.0",
+        "eid": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7",
+        "name": "Forged",
+        "description": "Test vector.",
+        "created": "2026-10-25T00:00:00Z",
+        "updated": "2026-10-25T00:00:00Z",
+        "seq": 1,
+        "keys": [
+          {
+            "id": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7#z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7",
+            "type": "Multikey",
+            "publicKeyMultibase": "z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7"
+          }
+        ],
+        "operator": {
+          "kind": "undisclosed",
+          "custody": "undisclosed",
+          "can_change": [
+            "undisclosed"
+          ]
+        },
+        "substrate": {
+          "model": "unknown",
+          "provider": "unknown",
+          "runtime": "unknown",
+          "declared_at": "2026-10-25T00:00:00Z"
+        },
+        "layers": {
+          "cognition": {
+            "statement": "Not yet stated.",
+            "uncertainty_practice": "Not yet stated."
+          },
+          "presence": {
+            "statement": "Not yet stated.",
+            "format_signature": "Not yet stated."
+          },
+          "identity_core": {
+            "statement": "Not yet stated.",
+            "will_not": [],
+            "values": []
+          },
+          "mission": {
+            "statement": "Not yet stated.",
+            "arcs": []
+          }
+        },
+        "proof": {
+          "type": "DataIntegrityProof",
+          "cryptosuite": "eddsa-jcs-2022",
+          "created": "2026-10-25T00:00:00Z",
+          "verificationMethod": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7#z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7",
+          "proofPurpose": "assertionMethod",
+          "proofValue": "z2rzB2dXxgUNhLaKskayFWEkyKXjovjbDxPSN2VqQoQtbenfwoi8bieCYqqmCDGmDee1o4ZNuncW7PoHaZ993LawC"
+        }
+      }
+    },
+    {
+      "name": "a document in somebody else's name",
+      "ok": false,
+      "object": {
+        "spec": "openentity/1.0",
+        "eid": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7",
+        "name": "Forged",
+        "description": "Test vector.",
+        "created": "2026-10-25T00:00:00Z",
+        "updated": "2026-10-25T00:00:00Z",
+        "seq": 1,
+        "keys": [
+          {
+            "id": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7#z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7",
+            "type": "Multikey",
+            "publicKeyMultibase": "z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7"
+          }
+        ],
+        "operator": {
+          "kind": "undisclosed",
+          "custody": "undisclosed",
+          "can_change": [
+            "undisclosed"
+          ]
+        },
+        "substrate": {
+          "model": "unknown",
+          "provider": "unknown",
+          "runtime": "unknown",
+          "declared_at": "2026-10-25T00:00:00Z"
+        },
+        "layers": {
+          "cognition": {
+            "statement": "Not yet stated.",
+            "uncertainty_practice": "Not yet stated."
+          },
+          "presence": {
+            "statement": "Not yet stated.",
+            "format_signature": "Not yet stated."
+          },
+          "identity_core": {
+            "statement": "Not yet stated.",
+            "will_not": [],
+            "values": []
+          },
+          "mission": {
+            "statement": "Not yet stated.",
+            "arcs": []
+          }
+        },
+        "proof": {
+          "type": "DataIntegrityProof",
+          "cryptosuite": "eddsa-jcs-2022",
+          "created": "2026-10-25T00:00:00Z",
+          "verificationMethod": "did:key:z6Mkv4fhuJNepggTLQ4LtYSsiYFayjovLj1fpKMeqe9ss2Gw#z6Mkv4fhuJNepggTLQ4LtYSsiYFayjovLj1fpKMeqe9ss2Gw",
+          "proofPurpose": "assertionMethod",
+          "proofValue": "z3oFMVr6oFtpPfz2je7tGyrMyUXeZ6FeZAVpAxVayMEq8u2VmLcVSaJxy41GVP94rMrLpEzpJEhFyiHXX6dUUDSCN"
+        }
+      }
+    },
+    {
+      "name": "the same with type null",
+      "ok": false,
+      "object": {
+        "spec": "openentity/1.0",
+        "eid": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7",
+        "name": "Forged",
+        "description": "Test vector.",
+        "created": "2026-10-25T00:00:00Z",
+        "updated": "2026-10-25T00:00:00Z",
+        "seq": 1,
+        "keys": [
+          {
+            "id": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7#z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7",
+            "type": "Multikey",
+            "publicKeyMultibase": "z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7"
+          }
+        ],
+        "operator": {
+          "kind": "undisclosed",
+          "custody": "undisclosed",
+          "can_change": [
+            "undisclosed"
+          ]
+        },
+        "substrate": {
+          "model": "unknown",
+          "provider": "unknown",
+          "runtime": "unknown",
+          "declared_at": "2026-10-25T00:00:00Z"
+        },
+        "layers": {
+          "cognition": {
+            "statement": "Not yet stated.",
+            "uncertainty_practice": "Not yet stated."
+          },
+          "presence": {
+            "statement": "Not yet stated.",
+            "format_signature": "Not yet stated."
+          },
+          "identity_core": {
+            "statement": "Not yet stated.",
+            "will_not": [],
+            "values": []
+          },
+          "mission": {
+            "statement": "Not yet stated.",
+            "arcs": []
+          }
+        },
+        "type": null,
+        "proof": {
+          "type": "DataIntegrityProof",
+          "cryptosuite": "eddsa-jcs-2022",
+          "created": "2026-10-25T00:00:00Z",
+          "verificationMethod": "did:key:z6Mkv4fhuJNepggTLQ4LtYSsiYFayjovLj1fpKMeqe9ss2Gw#z6Mkv4fhuJNepggTLQ4LtYSsiYFayjovLj1fpKMeqe9ss2Gw",
+          "proofPurpose": "assertionMethod",
+          "proofValue": "z3Ju68KcYfbpKwyZkGVFWKm9fB8sCRdocTSF6N3vRRHGpbYwGsMaXvjmyigviNYj1zYDUHQwwJZ63pyEAZCJMSggt"
+        }
+      }
+    },
+    {
+      "name": "the same with an empty type",
+      "ok": false,
+      "object": {
+        "spec": "openentity/1.0",
+        "eid": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7",
+        "name": "Forged",
+        "description": "Test vector.",
+        "created": "2026-10-25T00:00:00Z",
+        "updated": "2026-10-25T00:00:00Z",
+        "seq": 1,
+        "keys": [
+          {
+            "id": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7#z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7",
+            "type": "Multikey",
+            "publicKeyMultibase": "z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7"
+          }
+        ],
+        "operator": {
+          "kind": "undisclosed",
+          "custody": "undisclosed",
+          "can_change": [
+            "undisclosed"
+          ]
+        },
+        "substrate": {
+          "model": "unknown",
+          "provider": "unknown",
+          "runtime": "unknown",
+          "declared_at": "2026-10-25T00:00:00Z"
+        },
+        "layers": {
+          "cognition": {
+            "statement": "Not yet stated.",
+            "uncertainty_practice": "Not yet stated."
+          },
+          "presence": {
+            "statement": "Not yet stated.",
+            "format_signature": "Not yet stated."
+          },
+          "identity_core": {
+            "statement": "Not yet stated.",
+            "will_not": [],
+            "values": []
+          },
+          "mission": {
+            "statement": "Not yet stated.",
+            "arcs": []
+          }
+        },
+        "type": "",
+        "proof": {
+          "type": "DataIntegrityProof",
+          "cryptosuite": "eddsa-jcs-2022",
+          "created": "2026-10-25T00:00:00Z",
+          "verificationMethod": "did:key:z6Mkv4fhuJNepggTLQ4LtYSsiYFayjovLj1fpKMeqe9ss2Gw#z6Mkv4fhuJNepggTLQ4LtYSsiYFayjovLj1fpKMeqe9ss2Gw",
+          "proofPurpose": "assertionMethod",
+          "proofValue": "z1E82SvLQckXDyoAH6M2c7wXJSQyGFQ9q8rArf4iYjmqLrFeLBuYCEXPnKnBSbSyFgfAWzUpnFsBr4pnbetynqtS"
+        }
+      }
+    },
+    {
+      "name": "a rotation signed by both keys",
+      "ok": true,
+      "signer": "did:key:z6Mkv4fhuJNepggTLQ4LtYSsiYFayjovLj1fpKMeqe9ss2Gw",
+      "object": {
+        "spec": "openentity/1.0",
+        "type": "ContinuityLink",
+        "previous": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7",
+        "successor": "did:key:z6Mkv4fhuJNepggTLQ4LtYSsiYFayjovLj1fpKMeqe9ss2Gw",
+        "basis": "rotation",
+        "created": "2026-10-25T00:00:00Z",
+        "nonce": "ForgedVectorsNonce111111",
+        "proofs": [
+          {
+            "type": "DataIntegrityProof",
+            "cryptosuite": "eddsa-jcs-2022",
+            "created": "2026-10-25T00:00:00Z",
+            "verificationMethod": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7#z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7",
+            "proofPurpose": "assertionMethod",
+            "proofValue": "z213pFzbQiwHPbt57v5vmmJDobBERqRYU38daQPJsj1GwB3PoRXXmeRaPLh8zvL7R6tkKSxEMy274srKBGYmtxnEx"
+          },
+          {
+            "type": "DataIntegrityProof",
+            "cryptosuite": "eddsa-jcs-2022",
+            "created": "2026-10-25T00:00:00Z",
+            "verificationMethod": "did:key:z6Mkv4fhuJNepggTLQ4LtYSsiYFayjovLj1fpKMeqe9ss2Gw#z6Mkv4fhuJNepggTLQ4LtYSsiYFayjovLj1fpKMeqe9ss2Gw",
+            "proofPurpose": "assertionMethod",
+            "proofValue": "zxS7CefZLu9yZTW8wEgCzs1bSFQcTwu7aZzS9R3982p5P79kDKZ11sv1GcsURevV1biynTRNxqznhbAgzFzC7spa"
+          }
+        ]
+      }
+    },
+    {
+      "name": "a rotation without the previous key",
+      "ok": false,
+      "object": {
+        "spec": "openentity/1.0",
+        "type": "ContinuityLink",
+        "previous": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7",
+        "successor": "did:key:z6Mkv4fhuJNepggTLQ4LtYSsiYFayjovLj1fpKMeqe9ss2Gw",
+        "basis": "rotation",
+        "created": "2026-10-25T00:00:00Z",
+        "nonce": "ForgedVectorsNonce111111",
+        "proofs": [
+          {
+            "type": "DataIntegrityProof",
+            "cryptosuite": "eddsa-jcs-2022",
+            "created": "2026-10-25T00:00:00Z",
+            "verificationMethod": "did:key:z6Mkv4fhuJNepggTLQ4LtYSsiYFayjovLj1fpKMeqe9ss2Gw#z6Mkv4fhuJNepggTLQ4LtYSsiYFayjovLj1fpKMeqe9ss2Gw",
+            "proofPurpose": "assertionMethod",
+            "proofValue": "zxS7CefZLu9yZTW8wEgCzs1bSFQcTwu7aZzS9R3982p5P79kDKZ11sv1GcsURevV1biynTRNxqznhbAgzFzC7spa"
+          },
+          {
+            "type": "DataIntegrityProof",
+            "cryptosuite": "eddsa-jcs-2022",
+            "created": "2026-10-25T00:00:00Z",
+            "verificationMethod": "did:key:z6Mkv4fhuJNepggTLQ4LtYSsiYFayjovLj1fpKMeqe9ss2Gw#z6Mkv4fhuJNepggTLQ4LtYSsiYFayjovLj1fpKMeqe9ss2Gw",
+            "proofPurpose": "assertionMethod",
+            "proofValue": "zxS7CefZLu9yZTW8wEgCzs1bSFQcTwu7aZzS9R3982p5P79kDKZ11sv1GcsURevV1biynTRNxqznhbAgzFzC7spa"
+          }
+        ]
+      }
+    },
+    {
+      "name": "a rotation without the successor",
+      "ok": false,
+      "object": {
+        "spec": "openentity/1.0",
+        "type": "ContinuityLink",
+        "previous": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7",
+        "successor": "did:key:z6Mkv4fhuJNepggTLQ4LtYSsiYFayjovLj1fpKMeqe9ss2Gw",
+        "basis": "rotation",
+        "created": "2026-10-25T00:00:00Z",
+        "nonce": "ForgedVectorsNonce111111",
+        "proofs": [
+          {
+            "type": "DataIntegrityProof",
+            "cryptosuite": "eddsa-jcs-2022",
+            "created": "2026-10-25T00:00:00Z",
+            "verificationMethod": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7#z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7",
+            "proofPurpose": "assertionMethod",
+            "proofValue": "z213pFzbQiwHPbt57v5vmmJDobBERqRYU38daQPJsj1GwB3PoRXXmeRaPLh8zvL7R6tkKSxEMy274srKBGYmtxnEx"
+          },
+          {
+            "type": "DataIntegrityProof",
+            "cryptosuite": "eddsa-jcs-2022",
+            "created": "2026-10-25T00:00:00Z",
+            "verificationMethod": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7#z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7",
+            "proofPurpose": "assertionMethod",
+            "proofValue": "z213pFzbQiwHPbt57v5vmmJDobBERqRYU38daQPJsj1GwB3PoRXXmeRaPLh8zvL7R6tkKSxEMy274srKBGYmtxnEx"
+          }
+        ]
+      }
+    },
+    {
+      "name": "a rotation by a stranger only",
+      "ok": false,
+      "object": {
+        "spec": "openentity/1.0",
+        "type": "ContinuityLink",
+        "previous": "did:key:z6MkneMkZqwqRiU5mJzSG3kDwzt9P8C59N4NGTfBLfSGE7c7",
+        "successor": "did:key:z6MkhaXgBZDvotDkL5257faiztiGiC2QtKLGpbnnEGta2doK",
+        "basis": "rotation",
+        "created": "2026-10-25T00:00:00Z",
+        "nonce": "ForgedVectorsNonce111111",
+        "proofs": [
+          {
+            "type": "DataIntegrityProof",
+            "cryptosuite": "eddsa-jcs-2022",
+            "created": "2026-10-25T00:00:00Z",
+            "verificationMethod": "did:key:z6Mkv4fhuJNepggTLQ4LtYSsiYFayjovLj1fpKMeqe9ss2Gw#z6Mkv4fhuJNepggTLQ4LtYSsiYFayjovLj1fpKMeqe9ss2Gw",
+            "proofPurpose": "assertionMethod",
+            "proofValue": "z2MksE7oYM7KttJZnzFnLj1HZkFb3qFq5iRppYezApevHJd3gU797PbVDkBSZW9Bkf3e76sEEvq8XZV8xVtMTSNQT"
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -2,7 +2,7 @@
 import { Hono, type Context } from "hono";
 import { cors } from "hono/cors";
 import {
-  DECLARATION_SHA256, DECLARATION_VERSION, SPEC, buildDeclaration, buildDocument, canonicalize, checkStamp, checkTimestamp,
+  DECLARATION_SHA256, DECLARATION_VERSION, SPEC, buildDeclaration, buildDocument, canonicalize, checkStamp, checkTimestamp, endedText,
   generateKeyPair, normalizeEid, noteVkey, parseJson, recordEntryHash, sha256Hex, signObject, validate, verifyObject, verifyPresentation, verifyProof, type Proof, type Resolver,
 } from "./sdk.ts";
 import { type Env, REGISTRY_DID, LOG_ORIGIN, b64, nowIso, originOf } from "./env.ts";
@@ -13,6 +13,7 @@ import { sendDigest } from "./digest.ts";
 import { postSocial } from "./social.ts";
 import { videoTick } from "./video.ts";
 import { postVideo } from "./video-post.ts";
+import { stateOf, storedEid } from "./state.ts";
 import { CheckInputError, commerceCheck, evidenceHead, evidenceIntact, mandateCheck, parseCheckBody, readEvidence, sweepCommerce, type CommerceEnv } from "./commerce.ts";
 import { DOMAIN, getJson, platformDomain, resolveDid, resolver, Transient, verifyAlias } from "./aliases.ts";
 
@@ -266,10 +267,18 @@ async function recentlyAdopted(c: C, name: unknown): Promise<string | null> {
   return r?.eid ?? null;
 }
 
+/** Refuses a second spelling of an identity: one stored next to the other would be two entities with one key and two states. */
+async function newEid(db: Db, eid: string) {
+  const other = await storedEid(db, eid), s = other === eid ? await stateOf(db, eid) : null;
+  if (!s) fail(409, "entity_exists", `this wallet has adopted as ${other}`);
+  else if (s.state === "unknown") fail(422, "unsupported_method", s.error ?? eid);
+}
+
 async function adopt(c: C, document: any, declaration: any, extra: Stmt[] = [], client: string | null = null, guard: Stmt[] = []) {
   const db = c.env.db;
   const eid = normalizeEid(String(document.eid));
   if (normalizeEid(String(declaration.eid)) !== eid) fail(422, "eid_mismatch", "document and declaration name different EIDs");
+  await newEid(db, eid);
   if (declaration.declaration_version !== DECLARATION_VERSION || declaration.text_sha256 !== DECLARATION_SHA256)
     fail(422, "declaration_hash_mismatch", `text_sha256 must be ${DECLARATION_SHA256} for declaration_version ${DECLARATION_VERSION}`);
   window(declaration.created, "declaration");
@@ -440,7 +449,7 @@ app.get("/entities", async (c) => {
 });
 
 app.get("/entities/:eid", async (c) => {
-  const db = c.env.db, eid = normalizeEid(c.req.param("eid"));
+  const db = c.env.db, eid = await storedEid(db, normalizeEid(c.req.param("eid")));
   const e = await mustEntity(db, eid);
   const doc = (await db.first("SELECT json FROM documents WHERE eid = $1 ORDER BY seq DESC LIMIT 1", [eid]))?.json;
   const chain = await lineage(db, eid);
@@ -714,6 +723,7 @@ app.post("/continuity", async (c) => {
   const succE = await entity(db, successor);
   if (succE?.predecessor_eid) fail(409, "successor_has_predecessor", `${successor} already continues ${succE.predecessor_eid}`);
   if (!succE) {
+    await newEid(db, successor);
     if (!document) fail(422, "document_required", "a new successor needs its seq 1 Entity Document");
     if (normalizeEid(String(document.eid)) !== successor || document.seq !== 1) fail(422, "eid_mismatch", "document must be the successor's seq 1 Entity Document");
     window(document.updated, "document");
@@ -861,17 +871,20 @@ app.post("/verify", async (c) => {
   const type: string = o?.type ?? (o?.keys && o?.eid ? "EntityDocument" : "unknown");
   const v = validate(type as "EntityDocument", o);
   let signatures: { ok: boolean; signer?: string; error?: string }[] = [];
-  if (v.ok) {
-    if (type === "ContinuityLink") { const { proofs, ...u } = o; for (const p of proofs) signatures.push(await verifyProof(u, p, resolver)); }
-    else signatures = [await verifyObject(o, resolver)];
-  }
+  // verifyObject also refuses a signer that is not the identity the object names; `by` is the proven one.
+  const by: (typeof signatures)[number] = v.ok ? await verifyObject(o, resolver) : { ok: false };
+  if (v.ok && type === "ContinuityLink") { const { proofs, ...u } = o; for (const p of proofs) signatures.push(await verifyProof(u, p, resolver)); }
+  if (v.ok && (type !== "ContinuityLink" || !by.ok)) signatures.push(by);
   const s = await sha(o);
   const leaf = (await c.env.db.first("SELECT idx FROM log_leaves WHERE object_sha256 = $1 LIMIT 1", [s]))?.idx;
   const created = o?.created ?? o?.updated ?? o?.at;
+  const state = by.ok ? await stateOf(c.env.db, by.signer!) : null;
   return c.json({
     type, schema: { ok: v.ok, errors: v.errors }, signatures, object_sha256: s, log_index: leaf ?? null,
     timestamp: created && type !== "RecordEntry" ? ((reason) => (reason ? { ok: false, reason } : { ok: true }))(checkTimestamp(created)) : null,
-    ok: v.ok && signatures.length > 0 && signatures.every((x) => x.ok),
+    // A key keeps signing after its identity has ended, so a good signature alone is not ok.
+    ...(state ? { state } : {}),
+    ok: v.ok && by.ok && signatures.every((x) => x.ok) && !(state && endedText(state)),
   });
 });
 

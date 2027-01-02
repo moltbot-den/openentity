@@ -1,7 +1,9 @@
 // Guards of spec/OEIS-1.md that no other test pins down; docs/CONFORMANCE-MATRIX.md lists each with its test.
+import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { buildDeclaration, buildDocument, generateKeyPair, nowSeconds, randomNonce, recordEntryHash, signObject, signProof, type KeyPair } from "../src/sdk.ts";
 import { scheduled } from "../src/index.ts";
+import { stateOf } from "../src/state.ts";
 import { E, adopted, call, didWebDoc, later, mockFetch, signAs, signed, write } from "./helpers.ts";
 
 afterEach(() => vi.restoreAllMocks());
@@ -131,7 +133,51 @@ describe("attestation expiry (spec 8.4)", () => {
   });
 });
 
+describe("one identity has one name (spec 9.4)", () => {
+  const WALLET = "did:pkh:eip155:8453:0xfe8D934e2fCb515e3b8204Ca5cbCDEA9c758e28D";
+  it("guard: a withdrawn identity is found under a port and in any case of a wallet, and no second spelling can be adopted", async () => {
+    for (const eid of ["did:web:shop.example%3A8443", "did:web:shop.example", WALLET])
+      await E.db.run("INSERT INTO entities (eid, root_method, name, level, created, updated, latest_seq, withdrawn_at) VALUES ($1, 'x', 'Old', 0, $2, $2, 1, $2)", [eid, "2027-01-02T00:00:00Z"]);
+    const state = async (eid: string) => (await stateOf(E.db, eid)).state;
+    for (const eid of ["did:web:shop.example%3A8443", "did:web:shop.example", WALLET, WALLET.toLowerCase(), `eid:base:${WALLET.slice(20).toLowerCase()}`]) expect(await state(eid), eid).toBe("withdrawn");
+    for (const eid of ["did:web:SHOP.example", "did:web:shop.example%3A443", "did:web:shop.example."]) expect(await state(eid), eid).toBe("unknown");
+    expect(await state("did:web:other.example")).toBe("unlisted");
+    expect((await call("GET", `/entities/${WALLET.toLowerCase()}`)).body).toMatchObject({ eid: WALLET, withdrawn: true });
+    expect((await call("GET", `/entities/${encodeURIComponent("did:web:shop.example%3A8443")}`)).body).toMatchObject({ withdrawn: true });
+    for (const [did, status, error] of [["did:web:SHOP.example", 422, "unsupported_method"], [WALLET.toLowerCase(), 409, "entity_exists"]] as const) {
+      const { document, declaration } = await signed(await generateKeyPair(), "Second"); // refused by its name, before any signature is read
+      const r = await write("POST", "/adopt", did, { document: { ...document, eid: did }, declaration: { ...declaration, eid: did } });
+      expect([r.status, r.body.error], did).toEqual([status, error]);
+    }
+  });
+  it("guard: POST /verify refuses a good signature by somebody the object does not name", async () => {
+    const { cases } = JSON.parse(readFileSync(new URL("../../test-vectors/forged-1/cases.json", import.meta.url), "utf8"));
+    for (const c of cases) expect((await call("POST", "/verify", c.object)).body.ok, c.name).toBe(c.ok);
+  });
+  it("guard: POST /verify says so when the issuer of an attestation has withdrawn", async () => {
+    const a = await adopted("Issuer"), b = await adopted("Subject");
+    const att = await signObject({ spec: "openentity/1.0", type: "Attestation", issuer: a.kp.did, subject: b.kp.did, claim_type: "capability", claim: { capability: "code-review", evidence_ref: "x" }, created: nowSeconds(), expires: "2027-12-01T00:00:00Z" }, a.kp);
+    const v = async () => (await call("POST", "/verify", att)).body;
+    expect(await v()).toMatchObject({ ok: true, state: { state: "active" } });
+    await E.db.run("UPDATE entities SET withdrawn_at = 'x' WHERE eid = $1", [a.kp.did]);
+    expect(await v()).toMatchObject({ ok: false, state: { state: "withdrawn" } });
+  });
+});
+
 describe("continuity (spec 9.2, 9.3)", () => {
+  it("guard: POST /verify is ok for a document only while its identity is in use, and names the state", async () => {
+    const a = await adopted("State"), succ = await generateKeyPair(), v = async () => { const b = (await call("POST", "/verify", a.document)).body; return [b.ok, b.state]; };
+    expect(await v()).toEqual([true, { state: "active" }]);
+    expect((await post(succ, { link: await link(a.kp, succ, "rotation", [a.kp, succ]), document: (await signed(succ, "State")).document })).status).toBe(201);
+    expect(await v()).toEqual([true, { state: "active", successor: succ.did }]);
+    await E.db.run("UPDATE continuity_links SET basis = 'recovery' WHERE previous = $1", [a.kp.did]);
+    expect(await v()).toEqual([false, { state: "recovered", since: expect.stringMatching(/^20/), successor: succ.did }]);
+    await E.db.run("UPDATE continuity_links SET basis = 'rotation' WHERE previous = $1", [a.kp.did]);
+    await E.db.run("UPDATE entities SET withdrawn_at = '2027-01-02T00:00:00Z' WHERE eid = $1", [succ.did]);
+    expect(await v()).toEqual([false, { state: "withdrawn", since: "2027-01-02T00:00:00Z", successor: succ.did }]);
+    expect((await call("POST", "/verify", (await signed(await generateKeyPair(), "Nobody")).document)).body).toMatchObject({ ok: true }); // not listed: nothing to withdraw
+  });
+
   it("a successor cannot have two predecessors by migration or by recovery either", async () => {
     for (const second of ["migration", "recovery"]) {
       const a = await adopted("Old"), b = await adopted("Other");

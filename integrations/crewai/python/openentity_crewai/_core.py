@@ -68,17 +68,20 @@ def record_arc(action: str, arc_id: str, title: str, outcome: str = "") -> dict:
 
 
 def verify(eid: str) -> dict:
-    """Check a counterparty's signed Entity Document and Declaration locally. ok=False on any failure."""
+    """Check a counterparty's signed Entity Document and Declaration locally, and that the identity is still in use. ok=False on any failure."""
     try:
-        ent = _request(f"{_registry()}/v1/entities/{eid}")
+        ent = _request(f"{_registry()}/v1/entities/{core.in_path(eid)}")
         doc, decl = ent["document"], ent["declaration"]
         checks = {"eid": ent["eid"] == eid and doc["eid"] == eid,
                   "document_signature": core.verify_object(doc) == (True, eid),
                   "declaration_signature": core.verify_object(decl) == (True, eid),
                   "declaration_text": decl["text_sha256"] == core.DECLARATION_SHA256}
+        # A key keeps signing after its identity was withdrawn or recovered, so good signatures are not the whole answer.
+        state = openentity.identity_state(eid, _registry(), fetch=_request)
+        checks["in_use"] = not openentity.ended_text(state)
     except Exception as e:  # fail closed: anything unreadable or malformed is not verified
         return {"eid": eid, "ok": False, "error": f"{type(e).__name__}: {e}"}
-    return {"eid": eid, "ok": all(checks.values()), "checks": checks}
+    return {"eid": eid, "ok": all(checks.values()), "state": state, "checks": checks}
 
 
 def trust(eid: str) -> dict:

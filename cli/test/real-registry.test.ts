@@ -1,7 +1,10 @@
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { readFileSync } from "node:fs";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { createServer } from "node:http";
+import { adopt as sdkAdopt, keyPairFromSeed, signAttestation, signObject, withdraw as sdkWithdraw } from "@openentity/sdk";
 import { run } from "../src/main";
 import { resolveSigner } from "../src/wallet";
 import { startReal, type Real } from "./real-registry";
@@ -138,6 +141,78 @@ describe("verify <eid> just after a write", () => {
     expect((await cli("verify", a.eid, "--max-wait", "soon")).code).toBe(1);
     real.tamper.response = withTree("2026-10-24T00:00:00Z");
     expect((await cli("verify", a.eid, "--registry", real.url)).code).toBe(3);
+  });
+});
+
+describe("a good signature by somebody the object does not name is never VERIFIED", () => {
+  const { cases } = JSON.parse(readFileSync(new URL("../../test-vectors/forged-1/cases.json", import.meta.url), "utf8"));
+  it.each(cases as any[])("$name", async (c) => {
+    const f = join(home, "o.json");
+    await writeFile(f, JSON.stringify(c.object));
+    const r = await cli("verify", f, "--registry", real.url);
+    expect([r.code, r.out.trim().split("\n").at(-1)]).toEqual(c.ok ? [0, "VERIFIED"] : [3, "VERIFICATION FAILED"]);
+  });
+});
+
+describe("an identity that is no longer in use is never VERIFIED", () => {
+  const nonce = "n".repeat(32), ask = ["--audience", "https://b.example", "--nonce", nonce];
+  /** A proof the key signed, and both checks of it. */
+  const proof = async (eid: string) => { const f = join(home, `${eid.slice(-8)}.json`); await writeFile(f, (await cli("present", "--eid", eid, "--audience", "https://b.example", "--nonce", nonce, "--registry", real.url)).out); return f; };
+  const check = async (eid: string, f: string) => [await cli("verify", eid, "--registry", real.url, "--max-wait", "0"), await cli("verify-presentation", f, ...ask, "--registry", real.url)];
+  const first = async () => { const eid = JSON.parse((await adopt()).out).eid as string; return { eid, f: await proof(eid) }; };
+  const ends = (rs: { code: number; out: string }[], code: number, last: RegExp) => { for (const r of rs) { expect(r.out).not.toMatch(/^VERIFIED/m); expect(r.out.trim().split("\n").at(-1)).toMatch(last); expect(r.code).toBe(code); } };
+
+  it("withdrawn: says so with the date, exit 3; before that it was fine", async () => {
+    const { eid, f } = await first();
+    expect((await cli("verify-presentation", f, ...ask, "--registry", real.url)).code).toBe(0);
+    await cli("withdraw", "--force", "--registry", real.url);
+    ends(await check(eid, f), 3, /^VALID (RECORD|PROOF), WITHDRAWN since 20\d\d-.*do not accept this identity$/);
+    const j = JSON.parse((await cli("verify", eid, "--registry", real.url, "--max-wait", "0", "--json")).out);
+    expect([j.ok, j.state.state]).toEqual([false, "withdrawn"]);
+    const doc = join(home, "doc.json");
+    await writeFile(doc, JSON.stringify(await (await fetch(`${real.url}/v1/entities/${eid}/document`)).json()));
+    for (const signed of [doc, f]) expect((await cli("verify", signed, "--registry", real.url)).code).toBe(3); // signed just as well
+  });
+  it("recovered: names the new key, exit 3", async () => {
+    const { eid, f } = await first();
+    const c = JSON.parse((await cli("rotate", "--registry", real.url, "--json")).out);
+    // A real recovery needs a proven wallet or domain; what matters here is the basis the registry reports.
+    real.tamper.response = async (req, res) => (new URL(req.url).pathname.endsWith(`/entities/${eid}`) ? Response.json(JSON.parse((await res.text()).replace('"basis":"rotation"', '"basis":"recovery"'))) : res);
+    const next = c.did ?? c.successor ?? c.link?.successor;
+    ends(await check(eid, f), 3, new RegExp(`RECOVERED to ${next}.*do not accept the old key$`));
+  });
+  it("rotated: still in use, and names the newest key; once that one withdrew, the old one is withdrawn too", async () => {
+    const { eid, f } = await first();
+    await cli("rotate", "--registry", real.url);
+    for (const r of await check(eid, f)) expect([/VERIFIED|NOT YET IN THE LOG/.test(r.out), /newest key is did:key:/.test(r.out)]).toEqual([true, true]);
+    await cli("withdraw", "--force", "--registry", real.url);
+    ends(await check(eid, f), 3, /WITHDRAWN since/);
+  });
+  it("an attestation by an identity that has withdrawn is not VERIFIED either, and --offline never says VERIFIED", async () => {
+    const { eid, f } = await first(), file = join(home, "att.json");
+    const key = await keyPairFromSeed(Uint8Array.from({ length: 32 }, () => 7)), by = await sdkAdopt(key, { name: "Issuer", registry: real.url });
+    await writeFile(file, JSON.stringify(await signAttestation(key, { issuer: by.did, subject: eid, claimType: "capability", claim: { capability: "code-review", evidence_ref: "x" } })));
+    const last = (r: { out: string }) => r.out.trim().split("\n").at(-1);
+    expect(last(await cli("verify", file, "--registry", real.url))).toBe("VERIFIED");
+    await sdkWithdraw(key, { registry: real.url });
+    const r = await cli("verify", file, "--registry", real.url);
+    expect([r.code, last(r)]).toEqual([3, expect.stringMatching(/^VALID RECORD, WITHDRAWN since/)]);
+    const extra = join(home, "extra.json"); // an extra eid that names an identity in use does not help
+    await writeFile(extra, JSON.stringify(await signObject({ ...JSON.parse(await readFile(file, "utf8")), proof: undefined, eid }, key)));
+    expect((await cli("verify", extra, "--registry", real.url)).code).toBe(3);
+    for (const x of [file, f]) expect(last(await cli("verify", x, "--offline"))).toMatch(/^VALID RECORD, STATE NOT CHECKED/);
+    const html = createServer((_q, a) => a.writeHead(404).end("<html>Not found")); // some other web server
+    await new Promise<void>((ok) => html.listen(0, "127.0.0.1", ok));
+    try {
+      const at = ["--registry", `http://127.0.0.1:${(html.address() as any).port}`];
+      for (const x of [await cli("verify", file, ...at), await cli("verify-presentation", f, ...ask, ...at)]) expect([x.code, last(x)]).toEqual([2, expect.stringMatching(/STATE UNKNOWN/)]);
+    } finally { html.close(); }
+  });
+  it("state unknown: not VERIFIED, exit 2; --offline says that it did not ask", async () => {
+    const { f } = await first();
+    ends([await cli("verify-presentation", f, ...ask, "--registry", "http://127.0.0.1:9")], 2, /^VALID PROOF, STATE UNKNOWN: /);
+    const off = await cli("verify-presentation", f, ...ask, "--offline", "--registry", "http://127.0.0.1:9");
+    expect([off.code, off.out.trim().split("\n").at(-1)]).toEqual([0, expect.stringMatching(/^VALID PROOF by did:key:.*STATE NOT CHECKED/)]);
   });
 });
 

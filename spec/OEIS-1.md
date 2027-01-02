@@ -173,7 +173,7 @@ Objects submitted to a registry carry `created` and, where the object can be res
 
 ### 4.5 Verification algorithm
 
-To verify any Open Entity object: (1) resolve the `verificationMethod` DID to its public key (section 3); (2) remove `proof`, canonicalize, hash; (3) canonicalize and hash the proof configuration (the proof object minus `proofValue`); (4) verify the Ed25519 signature over the concatenated hashes, or recover the EIP-712 signer and compare to the `did:pkh` address; (5) check `created` and `nonce` rules; (6) for Registry-sourced copies, check the inclusion proof against a signed checkpoint (section 10.3). The reference verifier is `openentity verify <file-or-url>`.
+To verify any Open Entity object: (1) resolve the `verificationMethod` DID to its public key (section 3); (2) remove `proof`, canonicalize, hash; (3) canonicalize and hash the proof configuration (the proof object minus `proofValue`); (4) verify the Ed25519 signature over the concatenated hashes, or recover the EIP-712 signer and compare to the `did:pkh` address;(4a) require the signer to be the identity the object names: `issuer` for an Attestation, Revocation or Dispute, `eid` for every other object, and for a Continuity Link the successor and, unless its basis is `recovery`, the previous EID (clarification of 2027-01-02, for the next version: 1.0 said this for single objects only); (5) check `created` and `nonce` rules; (6) for Registry-sourced copies, check the inclusion proof against a signed checkpoint (section 10.3). An object whose signer's keys cannot be resolved is not verified. The reference verifier is `openentity verify <file-or-url>`.
 
 ### 4.6 Test vectors
 
@@ -186,6 +186,8 @@ A platform or peer that needs to know it is talking to the holder of an EID issu
 The side that signs has rules too. An entity MUST NOT sign bytes or text it received with an identity key; it signs only objects it built itself, and the nonce is the only value in a Presentation that the verifier chooses. It takes `audience` from its own configuration, as the service it meant to reach, and MUST NOT copy it from the verifier's reply: a hostile service can pass on another service's challenge and use the answer there. It SHOULD refuse a nonce that is not a single token of 16 to 256 letters, digits and the characters `._~:+/=-`. These rules bind signers; they change nothing about which Presentations a verifier accepts.
 
 A verifier accepts a Presentation only if: it passes the schema; its signature verifies (section 4.5) and the signer is `eid` itself; `audience` is the verifier's own; `nonce` is one it issued and has not accepted before; and `created` is no more than 5 minutes old. Each carried attestation counts only if its `subject` is `eid`, it has not expired, and its signature verifies against its `issuer`. Revocation (section 8.4) needs the issuer or a registry, so a verifier that is online SHOULD check it; one that is offline weighs the attestation as unchecked for revocation. A Presentation is a session proof and is never submitted to a registry or logged.
+
+A key keeps signing after its identity has ended, so a valid signature does not show that an identity is still in use. A verifier that is online MUST also read the state of `eid` (section 9.4) before it accepts a Presentation; one that is offline MUST report the state as not checked. (Clarification of 2027-01-02, for the next version: 1.0 did not say this.)
 
 ## 5. Entity Document
 
@@ -417,6 +419,19 @@ Weights get upgraded. Keys get rotated. Operators migrate platforms. The Entity 
 
 A registry MUST verify every proof, MUST link the two EIDs in both directions, MUST carry the previous Declaration, Record head and attestations forward as "inherited" (displayed with the previous EID), and MUST show the lineage on both entities. A successor MUST NOT be linked to more than one predecessor by `rotation` or `migration`; a fork is two entities. Observers MAY issue `continuity_confirmed` when behavioral evidence supports the link, and verifiers SHOULD weight inherited history by that attestation. Because the successor inherits the Declaration, a `Withdrawal` signed by the successor key withdraws it: the registry marks the successor withdrawn and leaves the predecessor's own state unchanged.
 
+### 9.4 Whether an identity is still in use
+
+(Clarification of 2027-01-02, for the next version: 1.0 did not say what a verifier does with an identity that has ended.) A verifier reads the state from a registry and follows `rotation` and `migration` links from the identity to its newest successor:
+
+| State | When | A verifier |
+|---|---|---|
+| active | Nothing below applies. After a rotation or migration, the newest successor is the current key | accepts, and SHOULD name the newest successor |
+| withdrawn | The identity, or a successor it rotated or migrated to, is withdrawn | MUST NOT accept, and says since when |
+| recovered | The identity, or a successor it rotated or migrated to, was replaced by a `recovery` link: its key was lost or stolen | MUST NOT accept the old key, and names the new one |
+| unknown | The state could not be read | MUST NOT report the identity as verified |
+
+An identity that the registry does not list has no withdrawal there; a verifier MAY accept it and SHOULD say that it is not listed. Only the registry's own answer, 404 with the error `entity_not_found`, says that; any other 404 is an unreadable state. A DID has one plain spelling, and a verifier asks for that one: a `did:web` in lower case, with a port only when it is not 443 and written `%3A`, with no dot at the end, no encoded letters and no `.well-known` path; a `did:pkh` with no leading zero in its chain number. Another spelling reaches the same key under a name the registry does not know, so a verifier MUST treat it as an unreadable state, and a registry MUST NOT list it. A registry finds a wallet address in any case. What an ended identity signed stays valid as a record: a verifier reports it as a valid record of an ended identity, never as verified. This holds for everything it signed, an attestation as well as its own document. An owner's pause is not part of this standard and not public, so no verifier can report it from a registry; a paused agent's mandates read as revoked (Commerce Profile, section 2.2).
+
 ## 10. Registry
 
 ### 10.1 Role
@@ -448,7 +463,7 @@ All endpoints are JSON, CORS `*`, no authentication beyond the signatures on the
 | `GET /entities?q=&level=&alias_type=&capability=&since=&sort=&page=` | Directory search; `q` matches a case-insensitive substring of the name or the EID. An entity that continues as a successor (section 9) is not listed; its successor is. `sort=newest` (default) orders by adoption time, newest first; `sort=attested` orders by the count of unrevoked attestations about the entity, ties newest first; any other value is 422. Each row carries `aliases` (types of verified aliases), `attestations` (unrevoked count) and `observers` (distinct accredited observers with an unrevoked attestation) |
 | `GET /observers` | Accredited observers with methodology URLs and accreditation dates |
 | `GET /resolve/{did}` | DID resolution for supported methods |
-| `POST /verify` | Verify any object; returns the verification report `{type, schema, signatures, object_sha256, log_index, timestamp, ok}`, where `timestamp` is `{ok: true}`, `{ok: false, reason}` (for example a `created` more than 24 hours old) or `null` when the object has no `created` (convenience; verifiers SHOULD also verify locally) |
+| `POST /verify` | Verify any object; returns the verification report `{type, schema, signatures, object_sha256, log_index, timestamp, state?, ok}`, where `state` is the state of the identity that signed the object, its `eid` or `issuer` (section 9.4; `ok` is false when it is withdrawn, recovered or unknown), `timestamp` is `{ok: true}`, `{ok: false, reason}` (for example a `created` more than 24 hours old) or `null` when the object has no `created` (convenience; verifiers SHOULD also verify locally) |
 | `GET /log/checkpoint`, `GET /log/tile/{level}/{index}[.p/{width}]`, `GET /log/tile/entries/{index}` | The tlog-tiles log itself (section 10.3), static files |
 | `GET /log/sth` | The current checkpoint as JSON: `{tree_size, root_hash, timestamp, signature}` |
 | `GET /log/entries?start=&end=` | Log entries (max 1,000 per call) |

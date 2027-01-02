@@ -303,7 +303,7 @@ function serve({ registry, site, origin: ORIGIN = "https://openentity.org" }: Mc
       "openentity_verify",
       {
         annotations: READ,
-        description: "Verify an entity by EID, or any signed Open Entity object, and report schema, signatures and log inclusion.",
+        description: "Verify an entity by EID, or any signed Open Entity object: schema, signatures, log inclusion, and whether the identity is still in use. Accept it only when `ok` is true.",
         inputSchema: { eid: z.string().optional(), object: z.record(z.string(), z.any()).optional() },
       },
       async ({ eid, object }) => {
@@ -312,7 +312,9 @@ function serve({ registry, site, origin: ORIGIN = "https://openentity.org" }: Mc
         const e = await reg("GET", `/entities/${encodeURIComponent(eid)}`);
         if (!e.ok) return out(e);
         const [document, declaration] = await Promise.all([e.body.document, e.body.declaration].map((o) => (o ? reg("POST", "/verify", o).then((r) => r.body) : null)));
-        return text({ eid: e.body.eid, level: e.body.level, withdrawn: e.body.withdrawn, document, declaration });
+        // First whether the identity may be accepted at all: its signatures stay valid after it was withdrawn or its key was stolen.
+        const state = document?.state ?? { state: "unknown", error: "the registry did not say" }, ok = state.state === "active" && !!document?.ok && !!declaration?.ok;
+        return text({ eid: e.body.eid, ok, state, ...(ok ? {} : { do_not_accept: state.state === "withdrawn" ? "This identity was withdrawn." : state.state === "recovered" ? `This identity was recovered: its key was lost or stolen. The new one is ${state.successor}.` : "Something did not verify." }), level: e.body.level, withdrawn: e.body.withdrawn, document, declaration });
       },
     );
 

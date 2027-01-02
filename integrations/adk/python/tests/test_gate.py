@@ -11,8 +11,8 @@ CGRC = "did:web:api.clawgrc.com"
 POSTURE = {"score_band": "A", "checks_passed": [], "scanner_version": "1", "evidence_hash": "00"}
 
 
-def report(tier=3, posture=POSTURE, violations=(), ok=True, withdrawn=False):
-    return TrustReport(EID, ok, None if ok else "boom", "L1", withdrawn, {CGRC: tier} if tier is not None else {}, posture, list(violations))
+def report(tier=3, posture=POSTURE, violations=(), ok=True, withdrawn=False, state="active"):
+    return TrustReport(EID, ok, None if ok else "boom", "L1", withdrawn, {CGRC: tier} if tier is not None else {}, posture, list(violations), state={"state": state})
 
 
 def viol(severity):
@@ -34,6 +34,9 @@ def test_clean_entity_passes():
     (report(violations=[viol("high")]), "violation"),
     (report(violations=[viol("critical")]), "violation"),
     (report(withdrawn=True), "withdrawn"),
+    (report(ok=False, withdrawn=True, state="withdrawn"), "withdrawn"),
+    (report(ok=False, state="recovered"), "recovered"),
+    (report(ok=False, state="unknown"), "trust_unavailable"),
     (report(ok=False), "trust_unavailable"),
 ])
 def test_below_the_bar_returns_a_structured_denial(r, reason):

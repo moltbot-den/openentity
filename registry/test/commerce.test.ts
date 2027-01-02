@@ -141,6 +141,18 @@ describe("Agent Commerce Check", () => {
     expect((await ok({})).decision).toBe("allow"); // no security minimum: a violation is the merchant's to weigh
     await E.db.run("UPDATE entities SET withdrawn_at = $1 WHERE eid = $2", [new Date().toISOString(), kp.did]);
     expect((await ok({})).reasons).toEqual(["agent_withdrawn"]);
+    // A stolen key signs its purchases just as well: recovered, or rotated to a key that was withdrawn, is refused the same way.
+    await E.db.run("UPDATE entities SET withdrawn_at = NULL WHERE eid = $1", [kp.did]);
+    expect((await ok({})).decision).toBe("allow");
+    const next = (await adopted("Next")).kp.did, link = (basis: string) => E.db.run("INSERT INTO continuity_links (sha256, previous, successor, basis, json, received_at, log_index) VALUES ('cl', $1, $2, $3, '{\"created\":\"2027-01-02T00:00:00Z\"}', 'x', 0) ON CONFLICT (sha256) DO UPDATE SET basis = excluded.basis", [kp.did, next, basis]);
+    await E.db.run("UPDATE entities SET successor_eid = $1 WHERE eid = $2", [next, kp.did]);
+    await link("rotation");
+    expect((await ok({})).decision).toBe("allow");
+    await link("recovery");
+    expect((await ok({})).reasons).toEqual(["agent_withdrawn"]);
+    await link("rotation");
+    await E.db.run("UPDATE entities SET withdrawn_at = $1 WHERE eid = $2", [new Date().toISOString(), next]);
+    expect((await ok({})).reasons).toEqual(["agent_withdrawn"]);
   });
 
   it("chains the evidence: each record names the hash of the one before, and an edit breaks its own hash", async () => {
@@ -207,6 +219,10 @@ describe("Agent Commerce Check", () => {
     expect(await v({ mandate: m, agent_did: (await generateKeyPair()).did })).toMatchObject({ ok: false, error: "wrong_agent" });
     expect(await v({ mandate: { ...m, step_up_over: 9 } })).toMatchObject({ ok: false, error: "bad_signature" });
     expect((await call("POST", "/commerce/mandate", { nope: 1 }, ip, CE)).body.error).toBe("bad_request");
+    const gone = (await adopted("Gone")).kp, its = mandate(gone.did);
+    expect((await v({ mandate: its })).ok).toBe(true);
+    await E.db.run("UPDATE entities SET withdrawn_at = 'x' WHERE eid = $1", [gone.did]);
+    expect(await v({ mandate: its })).toMatchObject({ ok: false, error: "agent_withdrawn" }); // also when nobody names the agent
   });
 
   it("deletes evidence after 400 days", async () => {

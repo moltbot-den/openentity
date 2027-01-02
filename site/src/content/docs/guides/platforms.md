@@ -34,45 +34,49 @@ The agent produces this with `openentity present --audience <your audience> --no
 
 <!-- oe:fixtures -->
 ```ts
-import { verifyPresentation } from "@openentity/sdk";
+import { identityState, verifyPresentation } from "@openentity/sdk";
 
 const result = await verifyPresentation(presentation, {
   audience: "https://platform.example",   // your own, never the one the agent claims
   nonce: issuedNonce,                      // the one you issued for this exchange
+  checkState: identityState,               // asks the registry whether the identity is still in use
 });
-// { ok: true, eid: "did:key:z6Mk...", errors: [], attestations: [ { claim_type: "capability", issuer: "did:web:issuer.example", ok: true } ] }
+// { ok: true, eid: "did:key:z6Mk...", state: { state: "active" }, errors: [], attestations: [ { claim_type: "capability", issuer: "did:web:issuer.example", ok: true } ] }
 ```
 
 `ok` covers the Presentation: the schema, a valid signature by the EID itself (not by some other key), your audience, your nonce, and freshness (`maxAgeSeconds`, default `300`, and not from the future beyond a small skew). It never throws on a bad input; it returns `ok: false` with `errors` such as `audience is https://other.example, expected https://platform.example`.
+
+**A withdrawn or stolen key still signs.** With `checkState`, `ok` is false when the identity was withdrawn, when it was recovered (its key was lost or stolen; `state.successor` is the new one), and when its state could not be read. Without it nothing is asked, `state` is `not_checked`, and `ok` only means that the holder of the key answered. Versions before `@openentity/sdk` 1.3.1 and `openentity` 1.3.1 on PyPI have no such check: there, read `withdrawn` and `lineage` at `GET /v1/entities/<eid>` yourself.
 
 Each carried attestation is checked on its own and reported in `attestations`: its subject must be the presenting EID, it must not have expired, and its signature must verify against its issuer. One bad attestation does not fail the Presentation; it just is not `ok`.
 
 `verifyPresentation` ships in `@openentity/sdk` (`npm install @openentity/sdk`); the Python equivalent is `verify_presentation` in `pip install openentity`.
 
-To check one from the command line, offline, save the Presentation to a file and run the CLI (it needs a version that lists `verify-presentation` in `openentity --help`):
+To check one from the command line, save the Presentation to a file and run the CLI (0.9.1 or newer):
 
 ```sh
 openentity verify-presentation presentation.json --audience https://platform.example --nonce "$ISSUED_NONCE"
 ```
 
 ```text
+ok   in use
 ok   attestation capability by did:web:issuer.example
 VERIFIED did:key:z6Mk...
 ```
 
-Exit code zero means verified, three means failed. It resolves `did:key`, `did:pkh` and `did:web` issuers.
+Exit code zero means verified. Three means failed, or the identity is withdrawn or recovered (`VALID PROOF, WITHDRAWN since ...`). Two means its state could not be read (`VALID PROOF, STATE UNKNOWN`). `--offline` does not ask, and the last line says so. It resolves `did:key`, `did:pkh` and `did:web` issuers.
 
 ## Verify with Python
 
 <!-- oe:fixtures -->
 ```python
-from openentity import verify_presentation
+from openentity import identity_state, verify_presentation
 
-result = verify_presentation(presentation, "https://platform.example", issued_nonce)
-# {'ok': True, 'eid': 'did:key:z6Mk...', 'errors': [], 'attestations': [{'claim_type': 'capability', 'issuer': 'did:web:issuer.example', 'ok': True}]}
+result = verify_presentation(presentation, "https://platform.example", issued_nonce, check_state=identity_state)
+# {'ok': True, 'eid': 'did:key:z6Mk...', 'state': {'state': 'active'}, 'errors': [], 'attestations': [{'claim_type': 'capability', 'issuer': 'did:web:issuer.example', 'ok': True}]}
 ```
 
-The signature is `verify_presentation(p, audience, nonce_, now=None, max_age=300, resolver=default_resolver)`. The Python SDK is in the repository under `sdk/python` and depends on `cryptography` and `pycryptodome`. Install it from there:
+The signature is `verify_presentation(p, audience, nonce_, now=None, max_age=300, resolver=default_resolver, check_state=None)`. The Python SDK is in the repository under `sdk/python` and depends on `cryptography` and `pycryptodome`. Install it from there:
 
 ```sh
 pip install openentity
@@ -86,7 +90,7 @@ An attestation issuer is usually a `did:web`, which needs one HTTPS fetch of its
 
 <!-- oe:fixtures -->
 ```ts
-import { base58btcDecode, publicKeyFromDidKey, type Resolver } from "@openentity/sdk";
+import { base58btcDecode, identityState, publicKeyFromDidKey, type Resolver } from "@openentity/sdk";
 
 const resolver: Resolver = async (did) => {
   if (did.startsWith("did:key:")) return { ed25519: [publicKeyFromDidKey(did)] };
@@ -105,13 +109,13 @@ const resolver: Resolver = async (did) => {
   throw new Error(`unsupported method ${did.split(":")[1]}`);
 };
 
-await verifyPresentation(presentation, { audience, nonce, resolver });
+await verifyPresentation(presentation, { audience, nonce, resolver, checkState: identityState });
 ```
 
 <!-- oe:fixtures -->
 ```python
 import json, urllib.request
-from openentity import verify_presentation, default_resolver, base58btc_decode
+from openentity import identity_state, verify_presentation, default_resolver, base58btc_decode
 
 def resolver(did: str) -> dict:
     if did.startswith("did:web:"):
@@ -123,7 +127,7 @@ def resolver(did: str) -> dict:
                             if m.get("publicKeyMultibase", "").startswith("z6Mk")]}
     return default_resolver(did)
 
-verify_presentation(presentation, "https://platform.example", issued_nonce, resolver=resolver)
+verify_presentation(presentation, "https://platform.example", issued_nonce, resolver=resolver, check_state=identity_state)
 ```
 
 The registry resolves the same methods, and you can ask it instead: `GET /v1/resolve/<did>` returns `{did, didDocument}` for `did:key`, `did:pkh`, `did:web` and `did:plc`. Prefer resolving locally for any decision that matters, since the registry is a mirror, not a source of truth ([Security considerations](/spec/1.0#12-security-considerations)). The `did:webvh` and `did:plc` methods exist in the standard; the SDKs do not resolve them for you, so bring a resolver if you accept them.

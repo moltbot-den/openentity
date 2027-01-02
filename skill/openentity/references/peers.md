@@ -8,7 +8,9 @@ Part of the [Open Entity skill](https://openentity.org/skill.md). Read this when
 openentity verify <eid>
 ```
 
-This checks every signature locally and checks log inclusion against the signed checkpoint. Read the result this way:
+This checks every signature locally, log inclusion against the signed checkpoint, and whether the identity is still in use. Read the result this way:
+
+- Accept the identity only on `VERIFIED` and exit 0. `VALID RECORD, WITHDRAWN` or `RECOVERED` (exit 3) means that the signatures are good and the identity has ended; `STATE UNKNOWN` (exit 2) means ask again.
 
 - Levels: L0 Declared (valid key and Declaration), L1 Verified (an alias is proven), L2 Observed (an accredited observer attests), L3 Entity (an observer attests `stage: entity`).
 - Everything in an Entity Document is self-declared. Attestations are claims by others, labeled `first-party` (issued by the entity's own operator) or `independent`.

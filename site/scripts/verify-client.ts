@@ -1,6 +1,6 @@
 // In-browser verifier for /entities/<eid>, bundled to /verify.js by prebuild. Progressive enhancement only:
 // the button stays hidden without JavaScript, and the page text never depends on it.
-import { type Resolver, base58btcDecode, canonicalize, didWebResolver, leafHash, recordEntryHash, sha256Hex, verifyInclusion, verifyNote, verifyObject } from '@openentity/sdk';
+import { type Resolver, base58btcDecode, canonicalize, didWebResolver, endedText, identityState, leafHash, recordEntryHash, sha256Hex, verifyInclusion, verifyNote, verifyObject } from '@openentity/sdk';
 
 const button = document.querySelector<HTMLButtonElement>('.oe-verify');
 const report = document.querySelector<HTMLPreElement>('.oe-verify-report');
@@ -25,6 +25,9 @@ async function loadRecord() {
 async function run(): Promise<string[]> {
   await loadRecord();
   const lines: string[] = [];
+  // First of all: signatures stay valid after an identity is withdrawn or its key is stolen.
+  const state = await identityState(data.eid, { registry: '', fetchJson: get }), ended = endedText(state);
+  lines.push(ended ? `DO NOT ACCEPT THIS IDENTITY: ${ended}` : `In use: yes${state.successor ? `, rotated to ${state.successor}` : ''}`);
   const check = async (label: string, obj: any) => {
     if (!obj) return lines.push(`${label}: not present`);
     const r = await verifyObject(obj);

@@ -20,6 +20,9 @@ describe("evaluate", () => {
     [report({ violations: [viol("high")] }), "violation"],
     [report({ violations: [viol("critical")] }), "violation"],
     [report({ withdrawn: true }), "withdrawn"],
+    [report({ ok: false, error: "withdrawn", withdrawn: true }), "withdrawn"],
+    [report({ ok: false, error: "recovered", state: { state: "recovered", successor: "did:key:z6MkNext" } }), "recovered"],
+    [report({ ok: false, error: "state unknown", state: { state: "unknown" } }), "trust_unavailable"],
     [report({ ok: false, error: "boom" }), "trust_unavailable"],
   ])("below the bar returns a structured denial (%#)", async (r, reason) => {
     const d = await evaluate(EID, {}, fn(r));

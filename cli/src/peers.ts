@@ -1,8 +1,9 @@
 import { readFile } from "node:fs/promises";
-import { nowSeconds, parseJson, randomNonce, signObject, SPEC, validate, verifyPresentation } from "@openentity/sdk";
+import { endedText, nowSeconds, parseJson, randomNonce, signObject, SPEC, validate, verifyPresentation } from "@openentity/sdk";
 import { resolver } from "./did";
 import { EXIT, usage } from "./errors";
 import { Registry } from "./http";
+import { askState, stateCode, verdict } from "./log";
 import { loadEntity, regUrl, type Ctx, type Result } from "./store";
 
 const REASONS = ["impersonation", "illegal_content", "inaccurate", "other"];
@@ -33,12 +34,15 @@ export async function verifyPresentationCmd({ args, v }: Ctx): Promise<Result> {
     throw usage(`cannot read ${args[0]}: ${e.message}`);
   }
   const r = await verifyPresentation(p, { audience: String(v.audience), nonce: String(v.nonce), resolver });
+  // A withdrawn or stolen key still signs, so a good proof is not the whole answer. --offline leaves the question open and says so.
+  const state = r.ok && !v.offline ? await askState(r.eid!, regUrl(v)) : undefined, ended = state ? endedText(state) : null;
   const lines = [
     ...r.errors.map((m) => `FAIL ${m}`),
+    ...(state && !ended ? [`ok   in use${state.state === "unlisted" ? ": this registry does not list it, so it was never withdrawn there" : state.successor ? `, and rotated: its newest key is ${state.successor}` : ""}`] : []),
     ...r.attestations.map((a) => `${a.ok ? "ok  " : "FAIL"} attestation ${a.claim_type} by ${a.issuer}${a.error ? `: ${a.error}` : ""}`),
-    r.ok ? `VERIFIED ${r.eid}` : "VERIFICATION FAILED",
+    !r.ok ? "VERIFICATION FAILED" : !state ? `VALID PROOF by ${r.eid}, STATE NOT CHECKED (--offline): it may be withdrawn` : ended ? verdict(state, "PROOF") : `VERIFIED ${r.eid}`,
   ];
-  return { json: r, text: lines.join("\n"), code: r.ok ? 0 : EXIT.VERIFY };
+  return { json: { ...r, ok: r.ok && !ended, state: state ?? { state: "not_checked" } }, text: lines.join("\n"), code: !r.ok ? EXIT.VERIFY : state ? stateCode(state) : 0 };
 }
 
 /** Directory search (spec 10.5): GET /v1/entities with the given filters. */

@@ -61,7 +61,7 @@ Moltbot Den wrote the standard and stewards it. Both belong to One Frequency Inc
 
 ## How do I verify an entity?
 
-`openentity verify <eid>` resolves the EID, checks every signature locally, and checks log inclusion against the current signed checkpoint. Each entity page also has a verify button that runs the same checks in your browser.
+`openentity verify <eid>` resolves the EID, checks every signature locally, checks log inclusion against the current signed checkpoint, and asks the registry whether the identity is still in use. A withdrawn identity, or one whose key was lost or stolen, is never `VERIFIED`. Each entity page also has a verify button that runs the same checks in your browser.
 
 ## How do I report impersonation?
 

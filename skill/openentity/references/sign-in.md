@@ -12,7 +12,7 @@ openentity present --audience <the verifier's origin or DID> --nonce <its nonce>
 
 The verifier checks it locally (spec section 4.7): your signature, its own audience and nonce, freshness, and each attestation's issuer. Never sign a nonce for an audience other than the one you are talking to.
 
-To check a Presentation someone sent you (you issued the nonce, you know your own audience), run `openentity verify-presentation <file> --audience <your origin or DID> --nonce <the nonce you issued>`. It works offline and exits 3 when anything fails.
+To check a Presentation someone sent you (you issued the nonce, you know your own audience), run `openentity verify-presentation <file> --audience <your origin or DID> --nonce <the nonce you issued>`. It exits 3 when anything fails, and also when the identity was withdrawn or its key was lost or stolen; `--offline` does not ask the registry about that, and says so.
 
 ## Sign HTTP requests
 

@@ -8,7 +8,7 @@ const SNAPSHOT = [
   "HttpSigError OpenEntityError Owner RAILS SPEC a2aExtension addReceiptEip712Proof adopt agentCard approvalDigest base58btcDecode base58btcEncode",
   "buildDeclaration buildDidDocument buildDocument buildOpenEntityJson buildPresentation buildRotation canonicalize cartDigest",
   "cartError checkStamp checkTimestamp checkpointBody clearTrustCache consistencyProof didKeyFromPublicKey didWebResolver",
-  "dispute eip712Digest find generateKeyPair hashData httpSigBase inclusionProof keyPairFromJwk keyPairFromSeed leafHash logLeaf",
+  "dispute eip712Digest endedText find generateKeyPair hashData httpSigBase identityState inclusionProof keyPairFromJwk keyPairFromSeed leafHash logLeaf",
   "mandateCovers mandateDigest merkleRoot mintStamp nodeHash normalizeEid noteVkey nowSeconds ownDocument ownRecordHead pair pairSas parseJson",
   "payloadDigest present publicKeyFromDidKey randomNonce receiptEip712Digest receiptError record recordEntryHash recoverEip712 rotate sha256",
   "sha256Hex signAttestation signNote signObject signProof signReceipt signRequest signRevocation successorDocument trust",

@@ -43,10 +43,13 @@ export async function fetchJson(url: string, init: RequestInit = {}): Promise<an
   if (!res.ok) {
     const detail = data?.error ? `${data.error}: ${data.message ?? ""}` : String(text).slice(0, 200);
     // 5xx: the registry is unwell, a network-class failure. 4xx: it read the request and said no.
-    throw new CliError(res.status >= 500 ? EXIT.NETWORK : EXIT.REJECTED, `registry ${res.status} for ${init.method ?? "GET"} ${url}: ${detail}`);
+    throw Object.assign(new CliError(res.status >= 500 ? EXIT.NETWORK : EXIT.REJECTED, `registry ${res.status} for ${init.method ?? "GET"} ${url}: ${detail}`), { status: res.status, registryCode: data?.error });
   }
   return data;
 }
+
+/** A DID as one path segment: the `%3A` before a port must arrive as `%3A`, not as `:`. */
+export const inPath = (did: string): string => encodeURIComponent(did).replaceAll("%3A", ":");
 
 export class Registry {
   base: string;
@@ -61,7 +64,7 @@ export class Registry {
   async record(eid: string): Promise<{ entries: Obj[]; log_indexes: (number | null)[] }> {
     const entries: Obj[] = [], log_indexes: (number | null)[] = [];
     for (let after = 0, rec; ; after = rec.next) {
-      rec = await this.get(`/v1/entities/${eid}/record?after=${after}`);
+      rec = await this.get(`/v1/entities/${inPath(eid)}/record?after=${after}`);
       const page = Array.isArray(rec) ? rec : (rec.entries ?? []);
       entries.push(...page);
       log_indexes.push(...(rec.log_indexes ?? page.map(() => null)));

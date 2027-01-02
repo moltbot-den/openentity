@@ -187,6 +187,17 @@ function didWebUrl(did) {
   const [host, ...path2] = did.slice("did:web:".length).split(":").map(decodeURIComponent);
   return `https://${host}/${path2.length ? path2.join("/") : ".well-known"}/did.json`;
 }
+function notPlain(did) {
+  if (did.startsWith("did:web:")) {
+    const [host, ...path2] = did.slice(8).split(":"), m = /^(?:[a-z0-9_-]+\.)*[a-z](?:[a-z0-9-]*[a-z0-9])?(?:%3A([1-9]\d{0,4}))?$/.exec(host);
+    if (!m || m[1] === "443" || path2.length === 1 && path2[0] === ".well-known" || !path2.every((p) => /^[A-Za-z0-9._~-]+$/.test(p) && !/^\.\.?$/.test(p)))
+      return "a did:web is written in lower case, with no default port, no dot at the end and no encoded letters";
+  }
+  if (did.startsWith("did:pkh:") && !/^did:pkh:[a-z0-9-]+:[A-Za-z1-9][A-Za-z0-9_-]*:[A-Za-z0-9.%-]+$/.test(did)) return "a did:pkh names its chain without leading zeros";
+  return null;
+}
+var inPath = (did) => encodeURIComponent(did).replaceAll("%3A", ":");
+var sameEid = (a, b) => a === b || a.startsWith("did:pkh:") && a.toLowerCase() === b.toLowerCase();
 function normalizeEid(id) {
   return id.startsWith("eid:base:") ? "did:pkh:eip155:8453:" + id.slice("eid:base:".length) : id;
 }
@@ -246,9 +257,29 @@ async function verifyProof(obj, proof, resolver = defaultResolver) {
     return { ok: false, error: e.message };
   }
 }
+function namedBy(o) {
+  if (o.type === "Attestation" || o.type === "Revocation" || o.type === "Dispute") return { did: o.issuer };
+  if (["EntityDocument", "Declaration", "RecordEntry", "Withdrawal", "Presentation", "Redaction"].includes(String(o.type)) || "layers" in o && "keys" in o) return { did: o.eid };
+  return null;
+}
+var isBy = (signer, did) => typeof did === "string" && !!signer && sameEid(normalizeEid(signer), normalizeEid(did));
 async function verifyObject(obj, resolver) {
+  const o = obj;
+  if (o?.type === "ContinuityLink") {
+    const { proofs, ...bare } = o, by = [];
+    if (!Array.isArray(proofs)) return { ok: false, error: "missing proof" };
+    for (const p of proofs) {
+      const r2 = await verifyProof(bare, p, resolver);
+      if (!r2.ok) return r2;
+      by.push(r2.signer);
+    }
+    for (const k of o.basis === "recovery" ? ["successor"] : ["successor", "previous"]) if (!by.some((s) => isBy(s, o[k]))) return { ok: false, error: `no proof by the ${k} ${o[k]}` };
+    return { ok: true, signer: normalizeEid(String(o.successor)) };
+  }
   if (!obj?.proof) return { ok: false, error: "missing proof" };
-  return verifyProof(obj, obj.proof, resolver);
+  const r = await verifyProof(obj, obj.proof, resolver), named = namedBy(o);
+  if (r.ok && named && !isBy(r.signer, named.did)) return { ok: false, signer: r.signer, error: `signed by ${r.signer}, not ${named.did}` };
+  return r;
 }
 var eip712ObjectType = (obj) => {
   const { type, version } = obj;
@@ -2012,10 +2043,14 @@ async function buildPresentation(kp, opts) {
   const created = nowSeconds();
   return signObject({ spec: SPEC, type: "Presentation", eid: kp.did, audience: opts.audience, nonce: opts.nonce, created, ...opts.attestations?.length ? { attestations: opts.attestations } : {} }, kp, created);
 }
+var endedText = (s) => {
+  const when = s.since ? ` since ${s.since}` : "";
+  return s.state === "withdrawn" ? `withdrawn${when}${s.successor ? `, by its newest key ${s.successor}` : ""}` : s.state === "recovered" ? `recovered${when}: its key was lost or stolen, and the new one is ${s.successor}` : s.state === "unknown" ? `state unknown: ${s.error}` : null;
+};
 async function verifyPresentation(p, opts) {
   const errors = [];
   const v = validate("Presentation", p);
-  if (!v.ok) return { ok: false, errors: v.errors, attestations: [] };
+  if (!v.ok) return { ok: false, state: { state: "not_checked" }, errors: v.errors, attestations: [] };
   const eid = normalizeEid(p.eid), now = (opts.now ?? /* @__PURE__ */ new Date()).getTime();
   const sig = await verifyObject(p, opts.resolver);
   if (!sig.ok || normalizeEid(sig.signer ?? "") !== eid) errors.push(`signature: ${sig.error ?? `signed by ${sig.signer}, not ${eid}`}`);
@@ -2035,7 +2070,10 @@ async function verifyPresentation(p, opts) {
     }
     attestations.push(c);
   }
-  return { ok: errors.length === 0, eid, errors, attestations };
+  const state = opts.checkState && !errors.length ? await opts.checkState(eid) : { state: "not_checked" };
+  const ended = state.state === "not_checked" ? null : endedText(state);
+  if (ended) errors.push(ended);
+  return { ok: errors.length === 0, eid, state, errors, attestations };
 }
 var A2A_EXTENSION_URI = "https://openentity.org/spec/1.0";
 function a2aExtension(eid, documentUrl) {
@@ -2335,6 +2373,34 @@ var POSTURE = "custom:securemyagent:security_posture";
 var VIOLATION = "custom:clawgrc:violation";
 var ACCEPT = { [TIER]: [MOLTBOTDEN, CLAWGRC], [POSTURE]: SMA, [VIOLATION]: [CLAWGRC] };
 var TRUST_CACHE_MS = 3e5;
+var MAX_HOPS = 16;
+async function identityState(eid, o = {}) {
+  const base2 = (o.registry ?? "https://openentity.org").replace(/\/+$/, ""), get = o.fetchJson ?? registryJson;
+  const unknown = (error) => ({ state: "unknown", error });
+  let at = normalizeEid(eid);
+  for (let hop = 0; hop < MAX_HOPS; hop++) {
+    const odd = notPlain(at);
+    if (odd) return unknown(`${at}: ${odd}`);
+    let e;
+    try {
+      e = await get(`${base2}/v1/entities/${inPath(at)}`);
+    } catch (x) {
+      if (hop === 0 && x?.status === 404 && x.code === "entity_not_found") return { state: "unlisted" };
+      return unknown(x?.message ?? "the registry could not be read");
+    }
+    const moved = hop ? { successor: at } : {};
+    if (typeof e?.eid !== "string" || !sameEid(normalizeEid(e.eid), at)) return unknown(`the registry answered for ${e?.eid}`);
+    if (e?.withdrawn === true) return { state: "withdrawn", ...typeof e.withdrawn_at === "string" ? { since: e.withdrawn_at } : {}, ...moved };
+    const next = e?.lineage?.successor;
+    if (e?.withdrawn !== false || next === void 0) return unknown("the registry does not say whether this identity is in use");
+    if (next === null) return { state: "active", ...moved };
+    const link = e.lineage.successor_link, since = link?.link?.created;
+    if (typeof next !== "string" || typeof link?.basis !== "string") return unknown("the registry does not say how this identity was replaced");
+    if (link.basis === "recovery") return { state: "recovered", ...typeof since === "string" ? { since } : {}, successor: next };
+    at = normalizeEid(next);
+  }
+  return unknown(`more than ${MAX_HOPS} rotations`);
+}
 var trustCache = /* @__PURE__ */ new Map();
 var clearTrustCache = () => trustCache.clear();
 function didWebResolver(fetchJson = registryJson) {
@@ -2346,18 +2412,19 @@ async function trust(eid, o = {}) {
   if (hit && Date.now() - hit.at < TRUST_CACHE_MS) return hit.report;
   try {
     const report = await readTrust(eid, registry, (o.now ?? /* @__PURE__ */ new Date()).getTime(), o.fetchJson ?? registryJson, o.resolver ?? didWebResolver(o.fetchJson));
-    trustCache.set(key, { at: Date.now(), report });
+    if (report.state.state !== "unknown") trustCache.set(key, { at: Date.now(), report });
     return report;
   } catch (e) {
-    return { eid, ok: false, error: e.message, withdrawn: false, trustTier: {}, securityPosture: null, violations: [], revocations: [] };
+    return { eid, ok: false, error: e.message, withdrawn: false, state: { state: "unknown", error: e.message }, trustTier: {}, securityPosture: null, violations: [], revocations: [] };
   }
 }
 async function readTrust(eid, base2, now, get, resolver) {
   if (!eid.startsWith("did:")) throw new OpenEntityError("invalid_input", "eid must be a DID");
-  const ent = await get(`${base2}/v1/entities/${eid}`);
+  const url = `${base2}/v1/entities/${inPath(normalizeEid(eid))}`, ent = await get(url);
   if (ent.eid !== eid) throw new OpenEntityError("verification_failed", `registry answered for ${ent.eid}`);
-  const rows = (await get(`${base2}/v1/entities/${eid}/attestations`)).attestations;
-  const report = { eid, ok: true, level: ent.level, withdrawn: !!ent.withdrawn, trustTier: {}, securityPosture: null, violations: [], revocations: [] };
+  const rows = (await get(`${url}/attestations`)).attestations;
+  const state = await identityState(eid, { registry: base2, fetchJson: async (u) => u === url ? ent : get(u) }), ended = endedText(state);
+  const report = { eid, ok: !ended, ...ended ? { error: ended } : {}, level: ent.level, withdrawn: state.state === "withdrawn", state, trustTier: {}, securityPosture: null, violations: [], revocations: [] };
   for (const r of [...rows].sort((x, y) => y.attestation.created > x.attestation.created ? 1 : -1)) {
     const a = r.attestation, ct = a.claim_type;
     if (!(ACCEPT[ct] ?? []).some((i) => i.toLowerCase() === String(a.issuer).toLowerCase())) continue;
@@ -3778,6 +3845,7 @@ export {
   ownDocument,
   ownRecordHead,
   buildPresentation,
+  endedText,
   verifyPresentation,
   A2A_EXTENSION_URI,
   a2aExtension,
@@ -3793,6 +3861,7 @@ export {
   rotate,
   CLIENTS,
   adopt,
+  identityState,
   clearTrustCache,
   didWebResolver,
   trust,

@@ -24,7 +24,7 @@ function registry(rows: any[], entity: object = {}) {
       const did = `did:web:${new URL(url).host}`;
       return oe.buildDidDocument(did, KEYS[did].publicKey);
     }
-    return url.endsWith("/attestations") ? { attestations: rows } : { eid: SUBJECT, level: "L2", withdrawn: false, ...entity };
+    return url.endsWith("/attestations") ? { attestations: rows } : { eid: SUBJECT, level: "L2", withdrawn: false, lineage: { successor: null, successor_link: null }, ...entity };
   };
   return { calls, fetchJson };
 }
@@ -43,6 +43,48 @@ async function full() {
   ];
   return { rows, struck };
 }
+
+describe("verifyObject(): the signer is the identity the object names", () => {
+  const { cases } = JSON.parse(readFileSync(new URL("../../../test-vectors/forged-1/cases.json", import.meta.url), "utf8"));
+  it.each(cases as any[])("$name", async (c) => {
+    const r = await oe.verifyObject(c.object);
+    expect(r.ok, r.error).toBe(c.ok);
+    if (c.signer) expect(r.signer).toBe(c.signer);
+    if (!c.ok) expect(r.error).toMatch(/^(signed by did:key:\S+, not did:|no proof by the )/);
+  });
+  it("a wallet in another case is the same signer; an issuer that cannot be resolved is never ok", async () => {
+    const a = cases[0].object, kp = await seeded(1), by = await oe.signObject({ ...a, issuer: "did:web:unknown.example" }, { ...kp, did: kp.did });
+    expect((await oe.verifyObject(by)).ok).toBe(false);
+    const web = { ...by, proof: { ...by.proof, verificationMethod: "did:web:unknown.example#k" } };
+    expect((await oe.verifyObject(web, async () => { throw new Error("no such host"); })).ok).toBe(false);
+  });
+});
+
+describe("identityState(): whether an identity is still in use", () => {
+  const { cases } = JSON.parse(readFileSync(new URL("../../../test-vectors/identity-state-1/cases.json", import.meta.url), "utf8"));
+  const A = "did:key:z6MkA";
+  const fetchOf = (entities: Record<string, any>) => async (url: string) => {
+    const e = entities[decodeURIComponent(new URL(url).pathname.split("/v1/entities/")[1])];
+    if (e === undefined) throw new oe.OpenEntityError("entity_not_found", "registry 404", 404);
+    if (e === "404 page") throw new oe.OpenEntityError("registry_error", "registry 404", 404);
+    if (e === "down") throw new oe.OpenEntityError("registry_error", "registry 503", 503);
+    return e;
+  };
+  it.each(cases as any[])("$name", async (c) => {
+    const s = await oe.identityState(c.eid ?? A, { registry: "https://r.example", fetchJson: fetchOf(c.entities) });
+    expect(s).toMatchObject(c.state);
+    if (c.state.state !== "unknown") expect(s).toEqual(c.state);
+    else expect(s.error).toBeTruthy();
+    expect(oe.endedText(s) === null).toBe(["active", "unlisted"].includes(c.state.state)); // everything else must be refused
+  });
+  it("verifyPresentation: a good proof by a withdrawn or stolen key is refused when asked for the state, and says so when not", async () => {
+    const kp = await seeded(1), nonce = "n".repeat(32), p = await oe.buildPresentation(kp, { audience: "https://b.example", nonce }), ask = { audience: "https://b.example", nonce };
+    expect(await oe.verifyPresentation(p, ask)).toMatchObject({ ok: true, state: { state: "not_checked" } });
+    const checked = (state: oe.IdentityState) => oe.verifyPresentation(p, { ...ask, checkState: async () => state });
+    for (const state of ["active", "unlisted"] as const) expect((await checked({ state })).ok).toBe(true);
+    for (const state of ["withdrawn", "recovered", "unknown"] as const) expect(await checked({ state }), state).toMatchObject({ ok: false, state: { state }, errors: [expect.stringContaining(state)] });
+  });
+});
 
 describe("trust()", () => {
   it("builds the report from registry reads only", async () => {
@@ -88,8 +130,21 @@ describe("trust()", () => {
     expect([r.ok, r.trustTier]).toEqual([true, {}]);
     expect(reg.calls.some((u) => u.includes("evil.example"))).toBe(false);
   });
+  it("guard: a recovered identity, one whose newest key withdrew and one in an unknown state are not trusted", async () => {
+    const next = "did:key:z6MkNext", to = (basis: string) => ({ lineage: { successor: next, successor_link: { basis, link: { created: "2027-01-02T00:00:00Z" } } } });
+    const read = async (entity: object, after: object) => {
+      oe.clearTrustCache();
+      const reg = registry([], entity);
+      return oe.trust(SUBJECT, { fetchJson: async (u) => (u.endsWith(next) ? { eid: next, ...after } : reg.fetchJson(u)) });
+    };
+    const live = { withdrawn: false, lineage: { successor: null } };
+    expect(await read(to("recovery"), live)).toMatchObject({ ok: false, state: { state: "recovered", successor: next } });
+    expect(await read(to("rotation"), { withdrawn: true, withdrawn_at: "x" })).toMatchObject({ ok: false, withdrawn: true, state: { state: "withdrawn", successor: next } });
+    expect(await read(to("rotation"), live)).toMatchObject({ ok: true, state: { state: "active", successor: next } });
+    expect(await read({ lineage: undefined }, live)).toMatchObject({ ok: false, state: { state: "unknown" } });
+  });
   it("reports withdrawn", async () => {
-    expect((await oe.trust(SUBJECT, { fetchJson: registry([], { withdrawn: true }).fetchJson })).withdrawn).toBe(true);
+    expect((await oe.trust(SUBJECT, { fetchJson: registry([], { withdrawn: true }).fetchJson }))).toMatchObject({ withdrawn: true, ok: false });
   });
 });
 

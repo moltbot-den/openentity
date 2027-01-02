@@ -38,6 +38,9 @@ def test_self_then_record_stance_and_arc(registry):
 def test_verify_a_counterparty_and_fail_closed_on_tampering(registry):
     openentity.adopt("Other", registry=os.environ["OPENENTITY_REGISTRY"], seed=OTHER.seed)
     assert call(oe.verify, eid=OTHER.did)["ok"] is True
+    registry.entities[OTHER.did]["withdrawn"] = True  # its signatures stay valid
+    assert call(oe.verify, eid=OTHER.did)["ok"] is False
+    registry.entities[OTHER.did]["withdrawn"] = False
     registry.entities[OTHER.did]["document"]["name"] = "Forged"
     r = call(oe.verify, eid=OTHER.did)
     assert r["ok"] is False and r["checks"]["document_signature"] is False

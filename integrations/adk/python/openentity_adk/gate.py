@@ -34,10 +34,12 @@ def evaluate(eid: str, *, min_tier: int = 2, require_sma: bool = True, deny_on_v
 
     try:
         r = trust_fn(eid)
-        if not r.ok:
-            return deny("trust_unavailable", f"Trust could not be established ({r.error}); denied.")
         if r.withdrawn:
             return deny("withdrawn", "The entity withdrew its Declaration.")
+        if r.state["state"] == "recovered":
+            return deny("recovered", f"This identity was {r.error}.")
+        if not r.ok:
+            return deny("trust_unavailable", f"Trust could not be established ({r.error}); denied.")
         tier = r.trust_tier.get(tier_issuer, 0)
         if tier < min_tier:
             return deny("tier_too_low", f"trust_tier {tier} from {tier_issuer} is below {min_tier}.", {"trust_tier": tier})

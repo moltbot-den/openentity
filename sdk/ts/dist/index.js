@@ -36,10 +36,12 @@ import {
   didWebResolver,
   dispute,
   eip712Digest,
+  endedText,
   find,
   generateKeyPair,
   hashData,
   httpSigBase,
+  identityState,
   inclusionProof,
   keyPairFromJwk,
   keyPairFromSeed,
@@ -101,7 +103,7 @@ import {
   wagExchange,
   wagToken,
   withdraw
-} from "./chunk-266V6DNE.js";
+} from "./chunk-D2XYLSED.js";
 export {
   A2A_EXTENSION_URI,
   CLIENTS,
@@ -140,10 +142,12 @@ export {
   didWebResolver,
   dispute,
   eip712Digest,
+  endedText,
   find,
   generateKeyPair,
   hashData,
   httpSigBase,
+  identityState,
   inclusionProof,
   keyPairFromJwk,
   keyPairFromSeed,
