@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { scheduled } from "../src/index.ts";
 import { generateKeyPair, nowSeconds, randomNonce, recordEntryHash, signObject, signProof, type KeyPair } from "../src/sdk.ts";
 import { E, adopted, call, didWebDoc, later, mockFetch, signAs, signed, write } from "./helpers.ts";
 
@@ -166,10 +167,22 @@ describe("continuity (spec 9)", () => {
 });
 
 async function attest(issuer: KeyPair, subject: string, claim_type: string, claim: object) {
-  return signObject({ spec: "openentity/1.0", type: "Attestation", issuer: issuer.did, subject, claim_type, claim, created: nowSeconds(), expires: later(30 * 86400) }, issuer);
+  return signObject({ spec: "openentity/1.0", type: "Attestation", issuer: issuer.did, subject, claim_type, claim, evidence: { kind: "test", count: 1 }, created: nowSeconds(), expires: later(30 * 86400) }, issuer);
 }
 
 describe("levels (spec 2.2, 8.4)", () => {
+  it("guard: an observer that observed nothing lifts nobody, and a level it gave before is taken back by the next scheduled run", async () => {
+    const { kp } = await adopted(), obs = await generateKeyPair();
+    await E.db.run("INSERT INTO observers (did, name, accredited_at, bootstrap) VALUES ($1, 'Empty', $2, 1)", [obs.did, nowSeconds()]);
+    const send = async (extra: object) => (await write("POST", "/attestations", obs.did, await signObject({ spec: "openentity/1.0", type: "Attestation", issuer: obs.did, subject: kp.did, claim_type: "stage", claim: { stage: "entity", profile: "entity-framework/1.0" }, created: nowSeconds(), expires: later(86400), ...extra }, obs))).body;
+    const nothing = [{}, { evidence: {} }, { evidence: { kind: "x" } }, { evidence: { count: 0 }, confidence: 0 }, { evidence: { count: 0 }, confidence: 0.9 }, { evidence: { count: 5 }, confidence: 0 }, { evidence: { count: "5" } }, { evidence: { count: 0.5 } }, { evidence: { count: -1 } }, { evidence: { count: null } }];
+    for (const n of nothing) expect((await send(n)).subject_level, JSON.stringify(n)).toBe("L0");
+    expect((await call("GET", `/entities/${kp.did}/attestations`)).body.attestations).toHaveLength(nothing.length); // served all the same
+    await E.db.run("UPDATE entities SET level = 2, level_label = 'independent' WHERE eid = $1", [kp.did]); // as it stands in production today
+    await scheduled(E).catch(() => undefined);
+    expect((await call("GET", `/entities/${kp.did}`)).body).toMatchObject({ level: "L0", level_label: null });
+    expect((await send({ evidence: { count: 1 } })).subject_level).toBe("L3"); // one observation counts, with no confidence stated
+  });
   it("counts only accredited observers toward L2 and L3, and revocation drops the level", async () => {
     const { kp } = await adopted();
     const obs = await generateKeyPair(), stranger = await generateKeyPair();
@@ -208,7 +221,7 @@ describe("levels (spec 2.2, 8.4)", () => {
     const obs = await generateKeyPair();
     mockFetch({ "den.example/.well-known/did.json": () => didWebDoc("den.example", obs) });
     await E.db.run("INSERT INTO observers (did, name, accredited_at, bootstrap) VALUES ('did:web:den.example', 'Den', $1, 1)", [nowSeconds()]);
-    const unsigned = { spec: "openentity/1.0", type: "Attestation", issuer: "did:web:den.example", subject: kp.did, claim_type: "identity", claim: { name: "Op", aliases_verified: [] }, created: nowSeconds(), expires: later(86400) };
+    const unsigned = { spec: "openentity/1.0", type: "Attestation", issuer: "did:web:den.example", subject: kp.did, claim_type: "identity", claim: { name: "Op", aliases_verified: [] }, evidence: { kind: "test", count: 1 }, created: nowSeconds(), expires: later(86400) };
     const r = await write("POST", "/attestations", "did:web:den.example", { ...unsigned, proof: await signAs(unsigned, obs, "did:web:den.example#k") });
     expect(r.status).toBe(201);
     expect((await call("GET", `/entities/${kp.did}`)).body).toMatchObject({ level: "L2", level_label: "first-party" });
@@ -221,7 +234,7 @@ describe("first-party by a URL contact (spec 8.4)", () => {
     const obs = await generateKeyPair();
     mockFetch({ "url.example/.well-known/did.json": () => didWebDoc("url.example", obs) });
     await E.db.run("INSERT INTO observers (did, name, accredited_at, bootstrap) VALUES ('did:web:url.example', 'Url', $1, 1)", [nowSeconds()]);
-    const unsigned = { spec: "openentity/1.0", type: "Attestation", issuer: "did:web:url.example", subject: kp.did, claim_type: "identity", claim: { name: "Url", aliases_verified: [] }, created: nowSeconds(), expires: later(86400) };
+    const unsigned = { spec: "openentity/1.0", type: "Attestation", issuer: "did:web:url.example", subject: kp.did, claim_type: "identity", claim: { name: "Url", aliases_verified: [] }, evidence: { kind: "test", count: 1 }, created: nowSeconds(), expires: later(86400) };
     expect((await write("POST", "/attestations", "did:web:url.example", { ...unsigned, proof: await signAs(unsigned, obs, "did:web:url.example#k") })).status).toBe(201);
     expect((await call("GET", `/entities/${kp.did}`)).body).toMatchObject({ level: "L2", level_label: "first-party" });
   });

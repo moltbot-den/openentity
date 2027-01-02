@@ -181,6 +181,12 @@ async function listedAliases(db: Db, eid: string, types?: string[]): Promise<str
 /** Placeholders $from.. for an IN list (the Data API takes no array parameters). */
 const IN = (xs: string[], from = 1) => xs.map((_, i) => `$${from + i}`).join(",");
 
+/**
+ * Whether an attestation rests on an observation (spec 8.4): it states at least one piece of evidence, and no confidence of zero. Everything
+ * else an accredited observer signs (a name on its platform, a score of nothing) is served and lifts nobody.
+ */
+export const observed = (a: any): boolean => Number.isInteger(a?.evidence?.count) && a.evidence.count >= 1 && (a.confidence === undefined || a.confidence > 0);
+
 async function computeLevel(db: Db, eid: string): Promise<{ level: number | null; label: string | null; supporting: any[] }> {
   const e = await entity(db, eid);
   const chain = await lineage(db, eid);
@@ -188,7 +194,7 @@ async function computeLevel(db: Db, eid: string): Promise<{ level: number | null
   if (!e || e.withdrawn_at || !decl) return { level: null, label: null, supporting: [] };
   // Spec 3.4: only an alias the entity's own signed document lists counts toward L1.
   let level = (await listedAliases(db, eid)).length ? 1 : 0;
-  const atts = await db.all(`SELECT a.issuer, a.claim_type, a.json FROM attestations a JOIN observers o ON o.did = a.issuer WHERE a.subject IN (${IN(chain, 2)}) AND a.revoked_at IS NULL AND a.expires > $1`, [nowIso(), ...chain]);
+  const atts = (await db.all(`SELECT a.issuer, a.claim_type, a.json FROM attestations a JOIN observers o ON o.did = a.issuer WHERE a.subject IN (${IN(chain, 2)}) AND a.revoked_at IS NULL AND a.expires > $1`, [nowIso(), ...chain])).filter((a) => observed(JSON.parse(a.json)));
   if (!atts.length) return { level, label: null, supporting: [] };
   const stageEntity = atts.filter((a) => { const j = JSON.parse(a.json); return a.claim_type === "stage" && j.claim?.stage === "entity" && String(j.claim?.profile ?? "").startsWith("entity-framework/"); });
   const supporting = stageEntity.length ? stageEntity : atts;

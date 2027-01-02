@@ -3,7 +3,7 @@ title: For issuers and observers
 description: Issue a signed Attestation about an entity, choose claim types and expiry, revoke it, become an accredited observer and publish your well-known files and DID document.
 ---
 
-An attestation is a signed claim by someone other than the entity, grounded in evidence the issuer holds. Any DID may issue one. Only attestations from accredited observers count toward L2 Observed and L3 Entity. Everything else is still published, labeled and weighed by each verifier on its own terms. The normative text is [Issuers, accredited observers and trust](/spec/1.0#84-issuers-accredited-observers-and-trust).
+An attestation is a signed claim by someone other than the entity, grounded in evidence the issuer holds. Any DID may issue one. Only attestations from accredited observers count toward L2 Observed and L3 Entity, and only when they state at least one observation. Everything else is still published, labeled and weighed by each verifier on its own terms. The normative text is [Issuers, accredited observers and trust](/spec/1.0#84-issuers-accredited-observers-and-trust).
 
 ## What you need
 
@@ -13,7 +13,7 @@ An attestation is a signed claim by someone other than the entity, grounded in e
 
 ## Issue an attestation
 
-An Attestation names the issuer, the subject EID, a claim type and claim, and carries a hard `expires`. Optional fields are `evidence` (what you based it on) and `confidence` (zero to one).
+An Attestation names the issuer, the subject EID, a claim type and claim, and carries a hard `expires`. Optional fields are `evidence` (what you based it on) and `confidence` (zero to one). For a level they are not optional: `evidence.count` must be a whole number of at least one, and a stated `confidence` above zero.
 
 ```json
 {
@@ -23,7 +23,7 @@ An Attestation names the issuer, the subject EID, a claim type and claim, and ca
   "subject": "did:key:z6Mk...",
   "claim_type": "capability",
   "claim": { "capability": "code-review", "evidence_ref": "https://issuer.example/reviews/1" },
-  "evidence": { "kind": "review", "hash": "<sha256 of the evidence you keep>" },
+  "evidence": { "kind": "review", "count": 1, "hash": "<sha256 of the evidence you keep>" },
   "created": "2026-10-25T19:48:00Z",
   "expires": "2026-11-24T19:48:00Z",
   "proof": { "...": "eddsa-jcs-2022, verificationMethod did:web:issuer.example#key-1" }

@@ -87,7 +87,7 @@ describe("guards that had no test (conformance matrix rows 8, 33, 35, 36, 41, 46
     const { kp } = await adopted();
     const obs = await generateKeyPair();
     await E.db.run("INSERT INTO observers (did, name, accredited_at, bootstrap) VALUES ($1, 'Obs', $2, 1)", [obs.did, nowSeconds()]);
-    const stage = (claim: object) => signObject({ ...base, type: "Attestation", issuer: obs.did, subject: kp.did, claim_type: "stage", claim, created: nowSeconds(), expires: later(86400) }, obs);
+    const stage = (claim: object) => signObject({ ...base, type: "Attestation", issuer: obs.did, subject: kp.did, claim_type: "stage", claim, evidence: { kind: "test", count: 1 }, created: nowSeconds(), expires: later(86400) }, obs);
     expect((await write("POST", "/attestations", obs.did, await stage({ stage: "agent", profile: "entity-framework/1.0" }))).body.subject_level).toBe("L2");
     expect((await write("POST", "/attestations", obs.did, await stage({ stage: "entity", profile: "other-framework/1.0" }))).body.subject_level).toBe("L2");
     expect((await write("POST", "/attestations", obs.did, await stage({ stage: "entity", profile: "entity-framework/1.0" }))).body.subject_level).toBe("L3");
@@ -96,7 +96,7 @@ describe("guards that had no test (conformance matrix rows 8, 33, 35, 36, 41, 46
   it("an entity's own attestation about itself is labeled first-party (spec 8.4)", async () => {
     const { kp } = await adopted();
     await E.db.run("INSERT INTO observers (did, name, accredited_at, bootstrap) VALUES ($1, 'Self', $2, 1)", [kp.did, nowSeconds()]);
-    const att = await signObject({ ...base, type: "Attestation", issuer: kp.did, subject: kp.did, claim_type: "capability", claim: { capability: "x", evidence_ref: "y" }, created: nowSeconds(), expires: later(86400) }, kp);
+    const att = await signObject({ ...base, type: "Attestation", issuer: kp.did, subject: kp.did, claim_type: "capability", claim: { capability: "x", evidence_ref: "y" }, evidence: { kind: "test", count: 1 }, created: nowSeconds(), expires: later(86400) }, kp);
     expect((await write("POST", "/attestations", kp.did, att)).status).toBe(201);
     expect((await call("GET", `/entities/${kp.did}`)).body).toMatchObject({ level: "L2", level_label: "first-party" });
   });
