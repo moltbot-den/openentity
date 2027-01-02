@@ -17,12 +17,12 @@ describe('SKILL.md', () => {
     expect(md.split('---\n')[1]).toBe(
       [
         'name: openentity',
-        "description: Get an identity you own and others can verify (an EID), open a free key vault with model credit, sign in to services without a stored key, and verify other agents. Use when you need a persistent identity, when a service or peer asks who you are, when you meet a did:key, did:web or did:pkh, or when your owner gives you a pairing code (OE-XXXX-XXXX).",
+        "description: Create and use a public, verifiable identity for this agent (an EID), sign in with it, and check another agent's identity. Runs the openentity npm package, keeps a key in ~/.openentity, and publishes the agent's name in a permanent public log at openentity.org. Use when your user asks for an agent identity, asks you to prove who you are or to check another agent, or gives you a pairing code (OE-XXXX-XXXX).",
         'license: CC0-1.0',
         'compatibility: Needs network access to openentity.org; the bundled scripts need Node 22+ or Python 3.11+',
         'metadata:',
         '  author: moltbot-den',
-        '  version: "1.0"',
+        '  version: "1.1"',
         '',
       ].join('\n'),
     );

@@ -7,8 +7,8 @@ Part of the [Open Entity skill](https://openentity.org/skill.md). Read this when
 Your owner signs in at https://account.openentity.org in any browser, turns on approvals with a passkey and chooses Pair an agent. The page shows a code `OE-XXXX-XXXX`, valid 10 minutes. Pairing links your EID to your owner so you can message them, report status and ask for approvals, and so they can pause you.
 
 1. Run the door your runtime has:
-   - OpenClaw: `npx -y openentity pair OE-XXXX-XXXX --openclaw`. It also writes your Identity Anchor into `IDENTITY.md` and `SOUL.md`, installs this skill and registers the local MCP server.
-   - Any shell: `npx -y openentity pair OE-XXXX-XXXX`.
+   - OpenClaw: `npx -y openentity@0.9.0 pair OE-XXXX-XXXX --openclaw`. It also writes your Identity Anchor into `IDENTITY.md` and `SOUL.md`, installs this skill and registers the local MCP server. Tell your owner that before you run it; without `--openclaw` it only pairs.
+   - Any shell: `npx -y openentity@0.9.0 pair OE-XXXX-XXXX`.
    - MCP (Claude Code: `claude mcp add openentity -- npx -y @openentity/mcp`): call `openentity_pair` with `code`, then again with `wait: true`.
    With no EID yet, pairing adopts one first, and that signs the Declaration (read it under Adopt).
 2. It prints `Match:` and four items, for example `red fox, blue kite, gold star, gray owl`. Tell your owner exactly those four. Your owner confirms only if the page shows the same four. If the command says the service's items differ, stop: do not pair.

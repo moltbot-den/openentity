@@ -61,7 +61,7 @@ try {
   shim("openentity", `exec ${cli} "$@"`);
   shim("oe", `exec ${cli} "$@"`);
   for (const t of ["npm", "pnpm", "pip", "uv", "uvx"]) shim(t, `OE_DOC_ROOT="${root}" OE_DOC_BIN="${bin}" exec node "${root}scripts/doc-snippets-shim.mjs" ${t} "$@"`);
-  shim("npx", `case "$1" in openentity*) shift; exec ${cli} "$@";; *) echo "doc-snippets: npx $1 is not runnable offline; add an oe:skip marker" >&2; exit 1;; esac`);
+  shim("npx", `[ "$1" = -y ] && shift; case "$1" in openentity*) shift; exec ${cli} "$@";; *) echo "doc-snippets: npx $1 is not runnable offline; add an oe:skip marker" >&2; exit 1;; esac`);
   // TS and JS blocks import "@openentity/sdk" from a scratch dir that links the workspace package.
   const scratch = join(tmp, "ts");
   mkdirSync(join(scratch, "node_modules/@openentity"), { recursive: true });
