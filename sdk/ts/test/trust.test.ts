@@ -53,7 +53,7 @@ describe("identityState(): whether an identity is still in use", () => {
     if (e === "down") throw new oe.OpenEntityError("registry_error", "registry 503", 503);
     return e;
   };
-  it.each(cases.map((c: any) => [c.name, c]))("%s", async (_n, c: any) => {
+  it.each(cases as any[])("$name", async (c) => {
     const s = await oe.identityState(A, { registry: "https://r.example", fetchJson: fetchOf(c.entities) });
     expect(s).toMatchObject(c.state);
     if (c.state.state !== "unknown") expect(s).toEqual(c.state);
