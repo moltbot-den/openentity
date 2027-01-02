@@ -132,11 +132,15 @@ describe("verify <eid> just after a write", () => {
     expect(r.out).toMatch(/NOT YET IN THE LOG/);
     expect(r.out).not.toMatch(/VERIFICATION FAILED/);
     expect(r.code).toBe(6);
-    // The next checkpoint comes while it waits.
-    setTimeout(() => { real.tamper.response = undefined; }, 300);
-    const waited = await cli("verify", a.eid, "--registry", real.url, "--max-wait", "1", "--json");
+    // The next checkpoint comes while it waits: only the first look finds an empty tree.
+    const empty = withTree();
+    real.tamper.response = async (req, res) => {
+      if (new URL(req.url).pathname.endsWith("/log/sth")) real.tamper.response = undefined;
+      return empty(req, res);
+    };
+    const waited = await cli("verify", a.eid, "--registry", real.url, "--max-wait", "3", "--json");
     expect(waited.code).toBe(0);
-    expect(waited.err).toMatch(/Waiting up to 1 seconds/);
+    expect(waited.err).toMatch(/Waiting up to 3 seconds/);
     expect(JSON.parse(waited.out).pending).toBeUndefined(); // --json stays clean on stdout
     expect((await cli("verify", a.eid, "--max-wait", "soon")).code).toBe(1);
     real.tamper.response = withTree("2026-10-24T00:00:00Z");
