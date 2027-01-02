@@ -48,6 +48,10 @@ Three directories hold the vectors for the OpenEntity app protocols, each with i
 
 The TS, Python, Swift (`sdk/swift`) and Kotlin (`sdk/kotlin`) SDKs all run them.
 
+## Signed by somebody else
+
+`forged-1/cases.json` holds objects whose signatures are all valid, some of them by a key that is not the identity the object names. `verifyObject` must accept exactly the ones marked `ok`. Written by `sdk/ts/scripts/gen-forged-vectors.ts`; both SDKs, both command lines and the registry run it.
+
 ## Whether an identity is still in use
 
 `identity-state-1/cases.json` holds what a registry may answer and the state a verifier must read from it (spec 9.4): in use, rotated, withdrawn, recovered, each of them behind rotations, not listed, and every answer that must read as unknown. Written by hand; the TS and Python SDKs run it.

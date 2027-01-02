@@ -26,7 +26,7 @@ async function run(): Promise<string[]> {
   await loadRecord();
   const lines: string[] = [];
   // First of all: signatures stay valid after an identity is withdrawn or its key is stolen.
-  const state = await identityState(data.eid, { registry: location.origin }), ended = endedText(state);
+  const state = await identityState(data.eid, { registry: '', fetchJson: get }), ended = endedText(state);
   lines.push(ended ? `DO NOT ACCEPT THIS IDENTITY: ${ended}` : `In use: yes${state.successor ? `, rotated to ${state.successor}` : ''}`);
   const check = async (label: string, obj: any) => {
     if (!obj) return lines.push(`${label}: not present`);

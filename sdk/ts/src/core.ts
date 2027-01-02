@@ -300,9 +300,36 @@ export async function verifyProof(obj: object, proof: Proof, resolver: Resolver 
     return { ok: false, error: (e as Error).message };
   }
 }
+/** The DID an Open Entity object says it is by: `issuer` for what one identity says about another, else `eid`. Never "whichever is there". */
+function namedBy(o: { type?: unknown; issuer?: unknown; eid?: unknown; layers?: unknown; keys?: unknown }): { did: unknown } | null {
+  if (o.type === "Attestation" || o.type === "Revocation" || o.type === "Dispute") return { did: o.issuer };
+  if (["EntityDocument", "Declaration", "RecordEntry", "Withdrawal", "Presentation", "Redaction"].includes(String(o.type)) || (o.type === undefined && "layers" in o && "keys" in o)) return { did: o.eid };
+  return null;
+}
+const isBy = (signer: string | undefined, did: unknown) => typeof did === "string" && !!signer && sameEid(normalizeEid(signer), normalizeEid(did));
+
+/**
+ * Checks an object's own proof, and for an Open Entity object that the signer is the identity it names (`issuer` or `eid`): a good signature
+ * by somebody else's key proves nothing about that identity. A Continuity Link needs a valid proof by the successor, and by the previous key
+ * too unless it is a recovery. `signer` is the DID whose key signed. An issuer whose keys cannot be resolved is never ok.
+ */
 export async function verifyObject(obj: { proof?: Proof }, resolver?: Resolver): Promise<VerifyResult> {
+  const o = obj as Record<string, any> | undefined;
+  if (o?.type === "ContinuityLink") {
+    const { proofs, ...bare } = o, by: string[] = [];
+    if (!Array.isArray(proofs)) return { ok: false, error: "missing proof" };
+    for (const p of proofs) {
+      const r = await verifyProof(bare, p, resolver);
+      if (!r.ok) return r;
+      by.push(r.signer!);
+    }
+    for (const k of o.basis === "recovery" ? ["successor"] : ["successor", "previous"]) if (!by.some((s) => isBy(s, o[k]))) return { ok: false, error: `no proof by the ${k} ${o[k]}` };
+    return { ok: true, signer: normalizeEid(String(o.successor)) };
+  }
   if (!obj?.proof) return { ok: false, error: "missing proof" };
-  return verifyProof(obj, obj.proof, resolver);
+  const r = await verifyProof(obj, obj.proof, resolver), named = namedBy(o!);
+  if (r.ok && named && !isBy(r.signer, named.did)) return { ok: false, signer: r.signer, error: `signed by ${r.signer}, not ${named.did}` };
+  return r;
 }
 
 /** The EIP-712 `objectType` of an object: its `type`, `receipt/1` for a receipt (it has no `type`), else `EntityDocument`. @internal */

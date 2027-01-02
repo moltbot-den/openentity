@@ -170,6 +170,30 @@ async function attest(issuer: KeyPair, subject: string, claim_type: string, clai
   return signObject({ spec: "openentity/1.0", type: "Attestation", issuer: issuer.did, subject, claim_type, claim, evidence: { kind: "test", count: 1 }, created: nowSeconds(), expires: later(30 * 86400) }, issuer);
 }
 
+describe("whoever signs must be whoever it names", () => {
+  it("guard: an attestation, a revocation or a dispute in another's name is refused and not stored", async () => {
+    const { kp } = await adopted(), obs = await generateKeyPair(), stranger = await generateKeyPair();
+    await E.db.run("INSERT INTO observers (did, name, accredited_at, bootstrap) VALUES ($1, 'Real', $2, 1)", [obs.did, nowSeconds()]);
+    const claim = { issuer: obs.did, subject: kp.did, claim_type: "stage", claim: { stage: "entity", profile: "entity-framework/1.0" }, evidence: { count: 9 }, expires: later(86400) };
+    const as = (by: KeyPair, type: string, o: object) => signObject({ spec: "openentity/1.0", type, created: nowSeconds(), ...o }, by);
+    const real = await write("POST", "/attestations", obs.did, await as(obs, "Attestation", claim));
+    expect(real.status).toBe(201);
+    const forged: [string, object][] = [
+      ["/attestations", await as(stranger, "Attestation", { ...claim, claim_type: "layer_scores", claim: { cognition: 1, presence: 1, identity_core: 1, mission: 1, profile: "entity-framework/1.0" } })],
+      ["/attestations", await as(stranger, "Attestation", { ...claim, eid: stranger.did })], // an extra field does not help
+      ["/attestations", await as(stranger, "Revocation", { issuer: obs.did, attestation_sha256: real.body.sha256 })],
+      ["/disputes", await as(stranger, "Dispute", { issuer: obs.did, subject: kp.did, reason: "inaccurate", statement: "x", nonce: randomNonce() })],
+    ];
+    for (const [path, o] of forged) {
+      const r = await write("POST", path, obs.did, o);
+      expect([r.status, r.body.error], JSON.stringify(o).slice(0, 80)).toEqual([422, "signature_invalid"]);
+      expect((await write("POST", path, stranger.did, o)).body.error).toBe("stamp_invalid"); // nor with the stranger's own stamp
+    }
+    expect((await call("GET", `/entities/${kp.did}/attestations`)).body.attestations).toHaveLength(1);
+    expect((await call("GET", `/entities/${kp.did}`)).body.level).toBe("L3"); // the real one still stands
+  });
+});
+
 describe("levels (spec 2.2, 8.4)", () => {
   it("guard: an observer that observed nothing lifts nobody, and a level it gave before is taken back by the next scheduled run", async () => {
     const { kp } = await adopted(), obs = await generateKeyPair();

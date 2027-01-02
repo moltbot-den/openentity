@@ -257,9 +257,29 @@ async function verifyProof(obj, proof, resolver = defaultResolver) {
     return { ok: false, error: e.message };
   }
 }
+function namedBy(o) {
+  if (o.type === "Attestation" || o.type === "Revocation" || o.type === "Dispute") return { did: o.issuer };
+  if (["EntityDocument", "Declaration", "RecordEntry", "Withdrawal", "Presentation", "Redaction"].includes(String(o.type)) || o.type === void 0 && "layers" in o && "keys" in o) return { did: o.eid };
+  return null;
+}
+var isBy = (signer, did) => typeof did === "string" && !!signer && sameEid(normalizeEid(signer), normalizeEid(did));
 async function verifyObject(obj, resolver) {
+  const o = obj;
+  if (o?.type === "ContinuityLink") {
+    const { proofs, ...bare } = o, by = [];
+    if (!Array.isArray(proofs)) return { ok: false, error: "missing proof" };
+    for (const p of proofs) {
+      const r2 = await verifyProof(bare, p, resolver);
+      if (!r2.ok) return r2;
+      by.push(r2.signer);
+    }
+    for (const k of o.basis === "recovery" ? ["successor"] : ["successor", "previous"]) if (!by.some((s) => isBy(s, o[k]))) return { ok: false, error: `no proof by the ${k} ${o[k]}` };
+    return { ok: true, signer: normalizeEid(String(o.successor)) };
+  }
   if (!obj?.proof) return { ok: false, error: "missing proof" };
-  return verifyProof(obj, obj.proof, resolver);
+  const r = await verifyProof(obj, obj.proof, resolver), named = namedBy(o);
+  if (r.ok && named && !isBy(r.signer, named.did)) return { ok: false, signer: r.signer, error: `signed by ${r.signer}, not ${named.did}` };
+  return r;
 }
 var eip712ObjectType = (obj) => {
   const { type, version } = obj;

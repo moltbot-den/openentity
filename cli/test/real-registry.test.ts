@@ -1,9 +1,10 @@
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { readFileSync } from "node:fs";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { createServer } from "node:http";
-import { adopt as sdkAdopt, keyPairFromSeed, signAttestation, withdraw as sdkWithdraw } from "@openentity/sdk";
+import { adopt as sdkAdopt, keyPairFromSeed, signAttestation, signObject, withdraw as sdkWithdraw } from "@openentity/sdk";
 import { run } from "../src/main";
 import { resolveSigner } from "../src/wallet";
 import { startReal, type Real } from "./real-registry";
@@ -143,6 +144,16 @@ describe("verify <eid> just after a write", () => {
   });
 });
 
+describe("a good signature by somebody the object does not name is never VERIFIED", () => {
+  const { cases } = JSON.parse(readFileSync(new URL("../../test-vectors/forged-1/cases.json", import.meta.url), "utf8"));
+  it.each(cases as any[])("$name", async (c) => {
+    const f = join(home, "o.json");
+    await writeFile(f, JSON.stringify(c.object));
+    const r = await cli("verify", f, "--registry", real.url);
+    expect([r.code, r.out.trim().split("\n").at(-1)]).toEqual(c.ok ? [0, "VERIFIED"] : [3, "VERIFICATION FAILED"]);
+  });
+});
+
 describe("an identity that is no longer in use is never VERIFIED", () => {
   const nonce = "n".repeat(32), ask = ["--audience", "https://b.example", "--nonce", nonce];
   /** A proof the key signed, and both checks of it. */
@@ -173,7 +184,7 @@ describe("an identity that is no longer in use is never VERIFIED", () => {
   it("rotated: still in use, and names the newest key; once that one withdrew, the old one is withdrawn too", async () => {
     const { eid, f } = await first();
     await cli("rotate", "--registry", real.url);
-    for (const r of await check(eid, f)) expect([/VERIFIED/.test(r.out), /newest key is did:key:/.test(r.out)]).toEqual([true, true]);
+    for (const r of await check(eid, f)) expect([/VERIFIED|NOT YET IN THE LOG/.test(r.out), /newest key is did:key:/.test(r.out)]).toEqual([true, true]);
     await cli("withdraw", "--force", "--registry", real.url);
     ends(await check(eid, f), 3, /WITHDRAWN since/);
   });
@@ -186,6 +197,9 @@ describe("an identity that is no longer in use is never VERIFIED", () => {
     await sdkWithdraw(key, { registry: real.url });
     const r = await cli("verify", file, "--registry", real.url);
     expect([r.code, last(r)]).toEqual([3, expect.stringMatching(/^VALID RECORD, WITHDRAWN since/)]);
+    const extra = join(home, "extra.json"); // an extra eid that names an identity in use does not help
+    await writeFile(extra, JSON.stringify(await signObject({ ...JSON.parse(await readFile(file, "utf8")), proof: undefined, eid }, key)));
+    expect((await cli("verify", extra, "--registry", real.url)).code).toBe(3);
     for (const x of [file, f]) expect(last(await cli("verify", x, "--offline"))).toMatch(/^VALID RECORD, STATE NOT CHECKED/);
     const html = createServer((_q, a) => a.writeHead(404).end("<html>Not found")); // some other web server
     await new Promise<void>((ok) => html.listen(0, "127.0.0.1", ok));

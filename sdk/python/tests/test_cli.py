@@ -295,7 +295,7 @@ def test_recover_two_steps(url, home, capsys):
     assert code == 0 and out["link"]["basis"] == "recovery" and re.fullmatch(r"0x[0-9a-f]{64}", out["eip712_digest"]) and not posts("/v1/continuity")
     assert (home / new / "pending-recovery.json").exists() and (home / "current").read_text().strip() == KP.did
     pending = json.loads((home / new / "pending-recovery.json").read_text())
-    assert core.verify_object({**pending["link"], "proof": pending["successorProof"]}) == (True, new)
+    assert core.verify_proof(pending["link"], pending["successorProof"]) == (True, new)
     assert run(capsys, "recover", "--proof", "p.json", "--eid", KP.did, *reg)[0] == 5  # nothing pending for KP
     proof = home / "proof.json"
     proof.write_text(json.dumps(core.sign_proof(pending["link"], KP)))
@@ -329,10 +329,10 @@ def test_verify_checks_continuity_link_proofs(capsys, tmp_path):
     body = core.build_rotation(KP, nxt, core.successor_document({"eid": KP.did}, nxt))
     f = tmp_path / "l.json"
     f.write_text(json.dumps(body["link"]))
-    code, out = j(capsys, "verify", str(f))
-    assert code == 0 and len(out["checks"]) == 3  # schema + the two link proofs
+    code, out = j(capsys, "verify", str(f), "--offline")
+    assert code == 0 and len(out["checks"]) == 4  # schema, the two link proofs, and that both keys signed
     f.write_text(json.dumps({**body["link"], "basis": "migration"}))
-    assert run(capsys, "verify", str(f))[0] == 3
+    assert run(capsys, "verify", str(f), "--offline")[0] == 3
 
 
 @pytest.fixture

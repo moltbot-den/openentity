@@ -6,7 +6,7 @@ from urllib.parse import unquote
 
 import pytest
 
-from openentity import core, issuer, report
+from openentity import cli, core, issuer, report
 from openentity.errors import RegistryError
 from openentity.report import CLAWGRC, MOLTBOTDEN, POSTURE, SMA, TIER, VIOLATION, trust
 
@@ -109,6 +109,23 @@ def test_expired_and_unlisted_issuers_are_ignored_and_not_fetched():
 def test_withdrawn_is_reported():
     r = trust(SUBJECT, fetch=Registry([], withdrawn=True))
     assert r.withdrawn and not r.ok
+
+
+_FORGED = json.loads((Path(__file__).resolve().parents[3] / "test-vectors" / "forged-1" / "cases.json").read_text())["cases"]
+
+
+@pytest.mark.parametrize("case", _FORGED, ids=[c["name"] for c in _FORGED])
+def test_the_signer_is_the_identity_the_object_names(case, tmp_path, capsys):
+    """Every signature here is valid. The same cases as the TypeScript SDK, and the command line offline."""
+    ok, who = core.verify_object(case["object"])
+    assert ok is case["ok"], who
+    if "signer" in case:
+        assert who == case["signer"]
+    f = tmp_path / "o.json"
+    f.write_text(json.dumps(case["object"]))
+    code = cli.main(["verify", str(f), "--offline"])
+    last = capsys.readouterr().out.strip().splitlines()[-1]
+    assert (code, last.split(":")[0]) == ((0, "VALID RECORD, STATE NOT CHECKED") if case["ok"] else (3, "VERIFICATION FAILED"))
 
 
 _CASES = json.loads((Path(__file__).resolve().parents[3] / "test-vectors" / "identity-state-1" / "cases.json").read_text())["cases"]

@@ -333,11 +333,43 @@ def default_resolver(did: str) -> dict:
     raise InvalidInputError(f"cannot resolve {':'.join(did.split(':')[:2])} offline; pass a resolver")
 
 
+def _named_by(o: dict) -> tuple | None:
+    """The DID an Open Entity object says it is by: `issuer` for what one identity says about another, else `eid`. Never "whichever is there"."""
+    t = o.get("type")
+    if t in ("Attestation", "Revocation", "Dispute"):
+        return (o.get("issuer"),)
+    if t in ("EntityDocument", "Declaration", "RecordEntry", "Withdrawal", "Presentation", "Redaction") or (t is None and "layers" in o and "keys" in o):
+        return (o.get("eid"),)
+    return None
+
+
+def _is_by(signer: str, did) -> bool:
+    return isinstance(did, str) and same_eid(normalize_eid(signer), normalize_eid(did))
+
+
 def verify_object(obj: dict, resolver=default_resolver) -> tuple[bool, str]:
-    """Returns (ok, signer did or error) for the object's own `proof`. eddsa-jcs-2022 (Ed25519) or EIP-712 (did:pkh), spec 4.5."""
+    """Returns (ok, signer did or error) for the object's own `proof`. eddsa-jcs-2022 (Ed25519) or EIP-712 (did:pkh), spec 4.5.
+
+    For an Open Entity object the signer must be the identity it names (`issuer` or `eid`): a good signature by somebody else's key proves
+    nothing about that identity. A Continuity Link needs a valid proof by the successor, and by the previous key too unless it is a recovery.
+    An issuer whose keys cannot be resolved is never ok."""
     try:
-        return verify_proof(obj, obj["proof"], resolver)
-    except (KeyError, TypeError) as e:
+        if obj.get("type") == "ContinuityLink":
+            bare, by = {k: v for k, v in obj.items() if k != "proofs"}, []
+            for p in obj["proofs"]:
+                ok, who = verify_proof(bare, p, resolver)
+                if not ok:
+                    return ok, who
+                by.append(who)
+            for k in ("successor",) if obj.get("basis") == "recovery" else ("successor", "previous"):
+                if not any(_is_by(s, obj.get(k)) for s in by):
+                    return False, f"no proof by the {k} {obj.get(k)}"
+            return True, normalize_eid(obj["successor"])
+        ok, who = verify_proof(obj, obj["proof"], resolver)
+        if ok and (named := _named_by(obj)) and not _is_by(who, named[0]):
+            return False, f"signed by {who}, not {named[0]}"
+        return ok, who
+    except (KeyError, TypeError, AttributeError) as e:
         return False, f"{type(e).__name__}: {e}"
 
 

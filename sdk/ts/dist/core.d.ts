@@ -98,6 +98,11 @@ export declare function signObject<T extends object>(obj: T, kp: KeyPair, create
     proof: Proof;
 }>;
 export declare function verifyProof(obj: object, proof: Proof, resolver?: Resolver): Promise<VerifyResult>;
+/**
+ * Checks an object's own proof, and for an Open Entity object that the signer is the identity it names (`issuer` or `eid`): a good signature
+ * by somebody else's key proves nothing about that identity. A Continuity Link needs a valid proof by the successor, and by the previous key
+ * too unless it is a recovery. `signer` is the DID whose key signed. An issuer whose keys cannot be resolved is never ok.
+ */
 export declare function verifyObject(obj: {
     proof?: Proof;
 }, resolver?: Resolver): Promise<VerifyResult>;

@@ -51,6 +51,11 @@ Do not "fix" these; they are the design.
 - **Registry-signed writes from in-process doors** (the MCP server) at 0 bits, under the caller's per-IP limits. A stamp the registry mints for itself protects nothing.
 - **Key loss on a `did:key` root is permanent.** Recovery is through aliases and continuity links, not through us.
 
+## Faults we shipped
+
+- **2027-01-02, a good signature by the wrong key was `VERIFIED`.** `verify` on a file, `POST /v1/verify` and `verifyObject` did not compare the signer with the `issuer` or `eid` the object names. Found in our own review, before any report. No sign-in was affected and the registry never stored such an object. Fixed in `openentity` 0.9.1 and `@openentity/sdk` 1.3.1 (npm) and `openentity` 1.3.1 (PyPI). Guard: `test-vectors/forged-1`, run by both SDKs, both command lines and the registry.
+- **2027-01-02, an identity that had ended was `VERIFIED`.** A withdrawn identity's key, and a stolen key after a recovery, passed `verify`, `verify-presentation`, `verifyPresentation` and, for recoveries, `trust`. A service that signs agents in with `verifyPresentation` has to pass `checkState`, or ask for the state itself. Same versions. Guard: `test-vectors/identity-state-1`.
+
 ## Out of scope
 
 - KYC of operators, proving an agent's model or substrate (observers attest that), or deciding whether an agent is trustworthy.

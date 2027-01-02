@@ -1,4 +1,5 @@
 // Guards of spec/OEIS-1.md that no other test pins down; docs/CONFORMANCE-MATRIX.md lists each with its test.
+import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { buildDeclaration, buildDocument, generateKeyPair, nowSeconds, randomNonce, recordEntryHash, signObject, signProof, type KeyPair } from "../src/sdk.ts";
 import { scheduled } from "../src/index.ts";
@@ -148,6 +149,10 @@ describe("one identity has one name (spec 9.4)", () => {
       const r = await write("POST", "/adopt", did, { document: { ...document, eid: did }, declaration: { ...declaration, eid: did } });
       expect([r.status, r.body.error], did).toEqual([status, error]);
     }
+  });
+  it("guard: POST /verify refuses a good signature by somebody the object does not name", async () => {
+    const { cases } = JSON.parse(readFileSync(new URL("../../test-vectors/forged-1/cases.json", import.meta.url), "utf8"));
+    for (const c of cases) expect((await call("POST", "/verify", c.object)).body.ok, c.name).toBe(c.ok);
   });
   it("guard: POST /verify says so when the issuer of an attestation has withdrawn", async () => {
     const a = await adopted("Issuer"), b = await adopted("Subject");

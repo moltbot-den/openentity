@@ -47,7 +47,7 @@ async function logFixture(e: Awaited<ReturnType<typeof entity>>, tamper?: (r: Re
 }
 
 /** Render the page, then run the shipped script against it the way a browser would: find elements, wait for a click. */
-async function clickVerify(e: Awaited<ReturnType<typeof entity>>, log?: Awaited<ReturnType<typeof logFixture>>, failRecord = false) {
+async function clickVerify(e: Awaited<ReturnType<typeof entity>>, log?: Awaited<ReturnType<typeof logFixture>>, failRecord = false, state: object = { withdrawn: false, lineage: { successor: null } }) {
   const page = renderEntity(e.eid, { document: e.document, declaration: e.declaration, ...(log && { declaration_log_index: 0 }) }, { entries: e.record, ...(log && { log_indexes: [2] }) }, { attestations: log ? [{ attestation: log.att, log_index: 1 }] : [] });
   expect(page.html).toContain('class="oe-verify" hidden');
   expect(page.html).toContain('<script type="module" src="/verify.js"></script>');
@@ -62,6 +62,7 @@ async function clickVerify(e: Awaited<ReturnType<typeof entity>>, log?: Awaited<
   // The page no longer embeds the record; the script pages it from the registry, 2 entries per page here.
   const recordFetch = async (u: string) => {
     const m = /^\/v1\/entities\/[^/]+\/record(?:\?after=(\d+))?$/.exec(u);
+    if (u === `/v1/entities/${e.eid}`) return { ok: true, status: 200, json: async () => ({ eid: e.eid, ...state }) };
     if (!m) return log ? log.fetch(u) : { ok: false, status: 404, json: async () => ({}) };
     const from = Number(m[1] ?? 0);
     const entries = e.record.filter((x: any) => x.seq > from).slice(0, 2);
@@ -84,10 +85,16 @@ async function clickVerify(e: Awaited<ReturnType<typeof entity>>, log?: Awaited<
 describe('in-browser verify button', () => {
   it('reports every signature valid and the chain intact for a real signed entity', async () => {
     const text = await clickVerify(await entity());
+    expect(text).toMatch(/^In use: yes/m);
     expect(text).toContain('Entity Document: signature valid, signed by this EID');
     expect(text).toContain('Declaration: signature valid, signed by this EID');
     expect(text).toContain('Record 1: signature valid, signed by this EID');
     expect(text).not.toMatch(/FAILED|BROKEN|Verification error/);
+  });
+
+  it('says first that a withdrawn identity must not be accepted, and never calls an unreadable state fine', async () => {
+    expect(await clickVerify(await entity(), undefined, false, { withdrawn: true, withdrawn_at: '2027-01-02T03:00:46Z' })).toMatch(/^DO NOT ACCEPT THIS IDENTITY: withdrawn since 2027-01-02/m);
+    expect(await clickVerify(await entity(), undefined, false, {})).toMatch(/^DO NOT ACCEPT THIS IDENTITY: state unknown/m);
   });
 
   it('fails loudly when an object was altered after signing', async () => {

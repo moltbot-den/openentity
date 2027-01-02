@@ -132,7 +132,7 @@ class Stub(BaseHTTPRequestHandler):
             return self._send(200, {"accepted": len(body["entries"])})
         if self.path == "/v1/continuity":
             link = body["link"]
-            ok = not Stub.refuse and sorted(core.verify_object({**link, "proof": p}) for p in link["proofs"]) == sorted([(True, link["previous"]), (True, link["successor"])])
+            ok = not Stub.refuse and sorted(core.verify_proof(link, p) for p in link["proofs"]) == sorted([(True, link["previous"]), (True, link["successor"])])
             if not ok or core.verify_object(body["document"])[1] != link["successor"]:
                 return self._send(422, {"error": "continuity_proof_missing", "message": "no"})
             return self._send(201, {"previous": link["previous"], "successor": link["successor"], "basis": link["basis"]})

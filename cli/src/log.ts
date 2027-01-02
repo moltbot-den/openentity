@@ -139,7 +139,8 @@ interface Check {
 const typeOf = (o: Obj): string | undefined => o.type ?? (o.layers && o.keys ? "EntityDocument" : undefined);
 const signerOk = (signer: string | undefined, eid: string) => !!signer && signer.split("#")[0] === eid;
 
-async function verifyOne(o: Obj): Promise<Check[]> {
+/** `by`, when given, receives the DID that signed, once it is proven to be the one the object names. */
+async function verifyOne(o: Obj, by?: (did: string) => void): Promise<Check[]> {
   const type = typeOf(o);
   if (!type) return [{ name: "type", ok: false, detail: "cannot tell what kind of object this is" }];
   const checks: Check[] = [];
@@ -152,12 +153,16 @@ async function verifyOne(o: Obj): Promise<Check[]> {
       checks.push({ name: `link proof ${i} (${p.verificationMethod})`, ok: r.ok, detail: r.error });
     }
     if (!proofs?.length) checks.push({ name: "link proofs", ok: false, detail: "none" });
+    const all = await verifyObject(o as any, resolver);
+    checks.push({ name: o.basis === "recovery" ? "signed by the successor" : "signed by the previous key and the successor", ok: all.ok, detail: all.error });
+    if (all.ok) by?.(all.signer!);
     return checks;
   }
   const r = await verifyObject(o as any, resolver);
   checks.push({ name: "signature", ok: r.ok, detail: r.error });
-  if (r.ok && o.eid && ["EntityDocument", "Declaration", "RecordEntry", "Withdrawal"].includes(type)) {
-    checks.push({ name: "signed by the EID", ok: signerOk(r.signer, o.eid), detail: r.signer });
+  if (r.ok) {
+    checks.push({ name: ["Attestation", "Revocation", "Dispute"].includes(type) ? "signed by the issuer" : "signed by the EID", ok: true, detail: r.signer }); // verifyObject refuses any other signer
+    by?.(r.signer!);
   }
   if (type === "Declaration" && o.declaration_version === "1.0") {
     checks.push({ name: "declaration text hash", ok: o.text_sha256 === DECLARATION_SHA256, detail: o.text_sha256 });
@@ -251,10 +256,10 @@ async function verifyOnce({ args, v }: Ctx): Promise<Result> {
         throw new CliError(EXIT.USAGE, `cannot read ${target}: ${e.message}`);
       }
     }
-    checks = await verifyOne(obj);
+    let signer: string | undefined;
+    checks = await verifyOne(obj, (did) => void (signer = did));
     // A key keeps signing after its identity has ended, so ask about whoever signed it. --offline does not, and the last line says so.
-    const signer = obj.eid ?? obj.issuer;
-    if (!v.offline && typeof signer === "string" && checks.every((c) => c.ok)) state = await askState(signer, regUrl(v));
+    if (!v.offline && signer && checks.every((c) => c.ok)) state = await askState(signer, regUrl(v));
   }
   const ended = state ? endedText(state) : null;
   if (state) checks.push({ name: "in use", ok: !ended, detail: ended ?? (state.state === "unlisted" ? "this registry does not list the signer, so it was never withdrawn there" : state.successor ? `rotated; its newest key is ${state.successor}` : undefined) });

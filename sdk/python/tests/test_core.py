@@ -273,7 +273,7 @@ def test_rotation_vector_is_reproduced_byte_for_byte():
     got = core.build_rotation(a, b, core.successor_document(prev_doc, b, created), created=created, nonce_=want["link"]["nonce"])
     assert core.canonicalize(got) == core.canonicalize(want)
     link = want["link"]
-    assert [core.verify_object({**link, "proof": p})[1] for p in link["proofs"]] == [a.did, b.did]
+    assert [core.verify_proof(link, p)[1] for p in link["proofs"]] == [a.did, b.did]
     assert core.verify_object(want["document"]) == (True, b.did)
 
 

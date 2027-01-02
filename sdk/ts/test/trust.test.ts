@@ -44,6 +44,22 @@ async function full() {
   return { rows, struck };
 }
 
+describe("verifyObject(): the signer is the identity the object names", () => {
+  const { cases } = JSON.parse(readFileSync(new URL("../../../test-vectors/forged-1/cases.json", import.meta.url), "utf8"));
+  it.each(cases as any[])("$name", async (c) => {
+    const r = await oe.verifyObject(c.object);
+    expect(r.ok, r.error).toBe(c.ok);
+    if (c.signer) expect(r.signer).toBe(c.signer);
+    if (!c.ok) expect(r.error).toMatch(/^(signed by did:key:\S+, not did:|no proof by the )/);
+  });
+  it("a wallet in another case is the same signer; an issuer that cannot be resolved is never ok", async () => {
+    const a = cases[0].object, kp = await seeded(1), by = await oe.signObject({ ...a, issuer: "did:web:unknown.example" }, { ...kp, did: kp.did });
+    expect((await oe.verifyObject(by)).ok).toBe(false);
+    const web = { ...by, proof: { ...by.proof, verificationMethod: "did:web:unknown.example#k" } };
+    expect((await oe.verifyObject(web, async () => { throw new Error("no such host"); })).ok).toBe(false);
+  });
+});
+
 describe("identityState(): whether an identity is still in use", () => {
   const { cases } = JSON.parse(readFileSync(new URL("../../../test-vectors/identity-state-1/cases.json", import.meta.url), "utf8"));
   const A = "did:key:z6MkA";

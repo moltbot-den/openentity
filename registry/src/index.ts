@@ -871,20 +871,20 @@ app.post("/verify", async (c) => {
   const type: string = o?.type ?? (o?.keys && o?.eid ? "EntityDocument" : "unknown");
   const v = validate(type as "EntityDocument", o);
   let signatures: { ok: boolean; signer?: string; error?: string }[] = [];
-  if (v.ok) {
-    if (type === "ContinuityLink") { const { proofs, ...u } = o; for (const p of proofs) signatures.push(await verifyProof(u, p, resolver)); }
-    else signatures = [await verifyObject(o, resolver)];
-  }
+  // verifyObject also refuses a signer that is not the identity the object names; `by` is the proven one.
+  const by: (typeof signatures)[number] = v.ok ? await verifyObject(o, resolver) : { ok: false };
+  if (v.ok && type === "ContinuityLink") { const { proofs, ...u } = o; for (const p of proofs) signatures.push(await verifyProof(u, p, resolver)); }
+  if (v.ok && (type !== "ContinuityLink" || !by.ok)) signatures.push(by);
   const s = await sha(o);
   const leaf = (await c.env.db.first("SELECT idx FROM log_leaves WHERE object_sha256 = $1 LIMIT 1", [s]))?.idx;
   const created = o?.created ?? o?.updated ?? o?.at;
-  const signer = o?.eid ?? o?.issuer, state = typeof signer === "string" ? await stateOf(c.env.db, signer) : null;
+  const state = by.ok ? await stateOf(c.env.db, by.signer!) : null;
   return c.json({
     type, schema: { ok: v.ok, errors: v.errors }, signatures, object_sha256: s, log_index: leaf ?? null,
     timestamp: created && type !== "RecordEntry" ? ((reason) => (reason ? { ok: false, reason } : { ok: true }))(checkTimestamp(created)) : null,
     // A key keeps signing after its identity has ended, so a good signature alone is not ok.
     ...(state ? { state } : {}),
-    ok: v.ok && signatures.length > 0 && signatures.every((x) => x.ok) && !(state && endedText(state)),
+    ok: v.ok && by.ok && signatures.every((x) => x.ok) && !(state && endedText(state)),
   });
 });
 

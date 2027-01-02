@@ -1075,13 +1075,15 @@ def _checks_of(o: dict) -> list[dict]:
     head = [{"name": f"{t} schema", "ok": not errs, "detail": "; ".join(errs)}]
     if t == "ContinuityLink":
         bare = {k: v for k, v in o.items() if k != "proofs"}
-        cs = head + [{"name": f"link proof {i} ({p.get('verificationMethod')})", "ok": (r := core.verify_object({**bare, "proof": p}, _resolver))[0], "detail": None if r[0] else r[1]}
+        cs = head + [{"name": f"link proof {i} ({p.get('verificationMethod')})", "ok": (r := core.verify_proof(bare, p, _resolver))[0], "detail": None if r[0] else r[1]}
               for i, p in enumerate(o.get("proofs") or [])]
-        return cs if len(cs) > 1 else cs + [{"name": "link proofs", "ok": False, "detail": "none"}]
+        ok, who = core.verify_object(o, _resolver)
+        names = "signed by the successor" if o.get("basis") == "recovery" else "signed by the previous key and the successor"
+        return cs + [{"name": names, "ok": ok and len(cs) > 1, "detail": None if ok else who}]
     ok, who = core.verify_object(o, _resolver)
     checks = head + [{"name": "signature", "ok": ok, "detail": None if ok else who}]
-    if ok and o.get("eid") and t in ("EntityDocument", "Declaration", "RecordEntry", "Withdrawal"):
-        checks.append({"name": "signed by the EID", "ok": who == o["eid"], "detail": who})
+    if ok:  # verify_object refuses any other signer
+        checks.append({"name": "signed by the issuer" if t in ("Attestation", "Revocation", "Dispute") else "signed by the EID", "ok": True, "detail": who})
     if t == "Declaration" and o.get("declaration_version") == "1.0":
         checks.append({"name": "declaration text hash", "ok": o.get("text_sha256") == core.DECLARATION_SHA256, "detail": o.get("text_sha256")})
     return checks
@@ -1249,8 +1251,7 @@ def _verify_once(args):
     if not all(c["ok"] for c in checks):
         return _report(t, checks)
     # A key keeps signing after its identity has ended, so ask about whoever signed it. --offline does not, and the last line says so.
-    signer = o.get("eid") or o.get("issuer")
-    state = report.identity_state(signer, reg.base, fetch=client._request) if isinstance(signer, str) and not args.offline else None
+    state = None if args.offline else report.identity_state(core.verify_object(o, _resolver)[1], reg.base, fetch=client._request)
     return _report(t, checks, state)
 
 
