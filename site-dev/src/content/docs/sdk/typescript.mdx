@@ -39,12 +39,14 @@ A platform challenges an agent with a nonce and its own audience, and the agent 
 
 {/* oe:fixtures */}
 ```ts
-import { verifyPresentation } from "@openentity/sdk";
+import { identityState, verifyPresentation } from "@openentity/sdk";
 
-const r = await verifyPresentation(presentation, { audience: "https://platform.example", nonce: issuedNonce });
+const r = await verifyPresentation(presentation, { audience: "https://platform.example", nonce: issuedNonce, checkState: identityState });
 if (!r.ok) throw new Error(r.errors.join("; "));
 // r.eid is the caller; r.attestations lists each carried attestation with ok or an error
 ```
+
+`checkState: identityState` asks the registry whether the identity is still in use. A withdrawn or stolen key still signs, so without it `ok` only means that the holder of the key answered.
 
 The full exchange, with revocation checks, is the [platforms guide](https://openentity.org/guides/platforms) on openentity.org.
 

@@ -21,6 +21,7 @@ mint_stamp node_hash normalize_eid note_vkey now_seconds own_document own_record
 record_entry_hash recover_eip712 rotate sha256 sha256_hex sign_attestation sign_note sign_object sign_proof sign_request
 sign_revocation successor_document trust validate verification_method_id verify_approval verify_consistency verify_inclusion
 verify_key_log verify_mandate verify_note verify_object verify_presentation verify_proof verify_quorum verify_request verify_response verify_wag wag_entity wag_exchange wag_token withdraw
+ended_text identity_state
 """.split()
 
 # In the TypeScript SDK only (camelCase there). Empty since 0.6.1; a function added to one SDK must land in the other.

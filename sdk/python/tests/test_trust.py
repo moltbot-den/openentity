@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 
 from openentity import core, issuer, report
+from openentity.errors import RegistryError
 from openentity.report import CLAWGRC, MOLTBOTDEN, POSTURE, SMA, TIER, VIOLATION, trust
 
 SUBJECT = core.KeyPair(b"\1" * 32).did
@@ -24,7 +25,7 @@ def row(a, rev=None, **kw):
 class Registry:
     """A fake registry plus the issuers' did.json files."""
     def __init__(self, rows, **entity):
-        self.rows, self.entity, self.calls = rows, {"eid": SUBJECT, "level": "L2", "withdrawn": False, **entity}, []
+        self.rows, self.entity, self.calls = rows, {"eid": SUBJECT, "level": "L2", "withdrawn": False, "lineage": {"successor": None}, **entity}, []
 
     def __call__(self, url, body=None, headers=None):
         self.calls.append(url)
@@ -105,7 +106,55 @@ def test_expired_and_unlisted_issuers_are_ignored_and_not_fetched():
 
 
 def test_withdrawn_is_reported():
-    assert trust(SUBJECT, fetch=Registry([], withdrawn=True)).withdrawn
+    r = trust(SUBJECT, fetch=Registry([], withdrawn=True))
+    assert r.withdrawn and not r.ok
+
+
+_CASES = json.loads((Path(__file__).resolve().parents[3] / "test-vectors" / "identity-state-1" / "cases.json").read_text())["cases"]
+
+
+@pytest.mark.parametrize("case", _CASES, ids=[c["name"] for c in _CASES])
+def test_identity_state(case):
+    """Whether an identity is still in use: the same cases as the TypeScript SDK."""
+    def fetch(url):
+        eid = url.split("/v1/entities/")[1]
+        if eid not in case["entities"] or case["entities"][eid] == "down":
+            raise RegistryError(503 if eid in case["entities"] else 404, {})
+        return case["entities"][eid]
+    s = report.identity_state("did:key:z6MkA", "https://r.example", fetch=fetch)
+    if case["state"]["state"] == "unknown":
+        assert s["state"] == "unknown" and s["error"]
+    else:
+        assert s == case["state"]
+    assert (core.ended_text(s) is None) == (s["state"] in ("active", "unlisted"))  # everything else must be refused
+
+
+def test_recovered_and_unknown_are_not_trusted():
+    nxt = "did:key:z6MkNext"
+    to = lambda basis: {"lineage": {"successor": nxt, "successor_link": {"basis": basis, "link": {"created": "2027-01-02T00:00:00Z"}}}}
+
+    def read(entity, **after):
+        report._cache.clear()
+        reg = Registry([], **entity)
+        return trust(SUBJECT, fetch=lambda u: {"eid": nxt, "withdrawn": False, "lineage": {"successor": None}, **after} if u.endswith(nxt) else reg(u))
+    r = read(to("recovery"))
+    assert not r.ok and r.state["state"] == "recovered" and r.state["successor"] == nxt
+    r = read(to("rotation"), withdrawn=True)
+    assert not r.ok and r.withdrawn and r.state["successor"] == nxt
+    assert read(to("rotation")).ok
+    assert not read({"lineage": None}).ok
+
+
+def test_a_presentation_by_an_ended_identity():
+    kp, nonce = core.KeyPair(b"\1" * 32), "n" * 32
+    p = core.build_presentation(kp, "https://b.example", nonce)
+    r = core.verify_presentation(p, "https://b.example", nonce)
+    assert r["ok"] and r["state"] == {"state": "not_checked"}
+    checked = lambda state: core.verify_presentation(p, "https://b.example", nonce, check_state=lambda eid: {"state": state})
+    assert all(checked(s)["ok"] for s in ("active", "unlisted"))
+    for s in ("withdrawn", "recovered", "unknown"):
+        r = checked(s)
+        assert not r["ok"] and r["state"]["state"] == s and s in r["errors"][0]
 
 
 DID_WEB = json.loads((Path(__file__).resolve().parents[3] / "test-vectors/did-web-1/vectors.json").read_text())

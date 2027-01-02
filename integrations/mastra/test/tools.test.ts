@@ -38,7 +38,7 @@ function fakeRegistry() {
       }
       return ok({ accepted: body.entries.length }, 201);
     }
-    return ok({ eid: decodeURIComponent(m![1]), name: e.name, level: "L1", record_head: e.head });
+    return ok({ eid: decodeURIComponent(m![1]), name: e.name, level: "L1", withdrawn: false, lineage: { successor: null }, record_head: e.head });
   }) as typeof fetch;
   return { entities, adopts, fetch: fetchFn, get failRecords() { return state.failRecords; }, set failRecords(v: boolean) { state.failRecords = v; } };
 }

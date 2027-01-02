@@ -85,6 +85,20 @@ export declare function buildPresentation(kp: KeyPair, opts: {
     nonce: string;
     attestations?: object[];
 }): Promise<object>;
+/**
+ * Whether an identity is still in use. A signature stays valid for ever, so a good signature says nothing about this.
+ * `active`: in use; `successor` is its newest EID when it was rotated. `unlisted`: this registry has no such entity, so no withdrawal can
+ * exist for it. `withdrawn` and `recovered` are final: do not accept the key. Recovered means the key was lost or stolen; `successor` is the
+ * new one. `unknown`: it could not be read, which is not a yes.
+ */
+export type IdentityState = {
+    state: "active" | "unlisted" | "withdrawn" | "recovered" | "unknown";
+    since?: string;
+    successor?: string;
+    error?: string;
+};
+/** One sentence for a state that must not be accepted, or null for `active` and `unlisted`. */
+export declare const endedText: (s: IdentityState) => string | null;
 /** @internal */
 export type AttestationCheck = {
     claim_type?: string;
@@ -96,6 +110,9 @@ export type AttestationCheck = {
  * Check a presentation the verifier asked for: schema, signature by the EID itself, audience, nonce, freshness (5 minutes).
  * Each carried attestation is checked for subject, expiry and its issuer's signature; revocation needs the issuer or a
  * registry and is the caller's to check when online. `ok` covers the presentation; attestations are reported one by one.
+ *
+ * A withdrawn or stolen key still signs. Pass `checkState: identityState` and `ok` is true only when the identity is in use; without it
+ * `state` is "not_checked" and `ok` says that the key holder answered, not that the identity is still good.
  */
 export declare function verifyPresentation(p: any, opts: {
     audience: string;
@@ -103,9 +120,13 @@ export declare function verifyPresentation(p: any, opts: {
     now?: Date;
     maxAgeSeconds?: number;
     resolver?: Resolver;
+    checkState?: (eid: string) => Promise<IdentityState>;
 }): Promise<{
     ok: boolean;
     eid?: string;
+    state: IdentityState | {
+        state: "not_checked";
+    };
     errors: string[];
     attestations: AttestationCheck[];
 }>;

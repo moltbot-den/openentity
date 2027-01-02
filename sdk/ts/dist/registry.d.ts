@@ -1,4 +1,5 @@
 import { type KeyPair, type Resolver } from "./core.ts";
+import { type IdentityState } from "./objects.ts";
 /**
  * Rotate `previous` to a new key in one call: fetch the current document, build and sign the link, mint the stamp for the
  * successor and submit. Nothing is persisted: on success the caller saves `successor` (its `privateJwk`) and only then retires
@@ -64,11 +65,13 @@ export declare const ACCEPT: Record<string, string[]>;
 export declare const TRUST_CACHE_MS = 300000;
 export interface TrustReport {
     eid: string;
-    /** false: a read failed or a signature did not verify. Treat the entity as untrusted. */
+    /** false: a read failed, a signature did not verify, or the identity is withdrawn, recovered or in an unknown state. Treat the entity as untrusted. */
     ok: boolean;
     error?: string;
     level?: string;
     withdrawn: boolean;
+    /** Whether the identity is still in use (identityState). */
+    state: IdentityState;
     /** issuer DID to its newest live tier (0 to 4) */
     trustTier: Record<string, number>;
     /** claim of the newest live custom:securemyagent:security_posture */
@@ -92,6 +95,11 @@ export interface TrustReport {
 }
 /** @internal */
 export type FetchJson = (url: string) => Promise<any>;
+/** Asks a registry for the state of `eid` and follows its rotations: withdrawing or recovering the newest key ends the old ones too. Never throws. */
+export declare function identityState(eid: string, o?: {
+    registry?: string;
+    fetchJson?: FetchJson;
+}): Promise<IdentityState>;
 /** @internal */
 export declare const trustCache: Map<string, {
     at: number;

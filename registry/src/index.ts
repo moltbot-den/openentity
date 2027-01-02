@@ -13,6 +13,7 @@ import { sendDigest } from "./digest.ts";
 import { postSocial } from "./social.ts";
 import { videoTick } from "./video.ts";
 import { postVideo } from "./video-post.ts";
+import { stateOf } from "./state.ts";
 import { CheckInputError, commerceCheck, evidenceHead, evidenceIntact, mandateCheck, parseCheckBody, readEvidence, sweepCommerce, type CommerceEnv } from "./commerce.ts";
 import { DOMAIN, getJson, platformDomain, resolveDid, resolver, Transient, verifyAlias } from "./aliases.ts";
 
@@ -867,10 +868,13 @@ app.post("/verify", async (c) => {
   const s = await sha(o);
   const leaf = (await c.env.db.first("SELECT idx FROM log_leaves WHERE object_sha256 = $1 LIMIT 1", [s]))?.idx;
   const created = o?.created ?? o?.updated ?? o?.at;
+  const state = ["EntityDocument", "Declaration", "Presentation"].includes(type) && typeof o?.eid === "string" ? await stateOf(c.env.db, normalizeEid(o.eid)) : null;
   return c.json({
     type, schema: { ok: v.ok, errors: v.errors }, signatures, object_sha256: s, log_index: leaf ?? null,
     timestamp: created && type !== "RecordEntry" ? ((reason) => (reason ? { ok: false, reason } : { ok: true }))(checkTimestamp(created)) : null,
-    ok: v.ok && signatures.length > 0 && signatures.every((x) => x.ok),
+    // What says "this is me" (a document, a Declaration, a Presentation) is good only while the identity is in use.
+    ...(state ? { state } : {}),
+    ok: v.ok && signatures.length > 0 && signatures.every((x) => x.ok) && !(state && state.state !== "active"),
   });
 });
 

@@ -17,7 +17,7 @@ import pkg from "../package.json";
 const str = { type: "string" } as const;
 const bool = { type: "boolean" } as const;
 const OPTIONS = {
-  json: bool, help: bool, version: bool, "dry-run": bool, "extension-only": bool, agree: bool, new: bool, write: bool, conflict: bool, "no-push": bool, "with-key": bool, force: bool, "no-attestations": bool, writes: bool, "i-understand-this-creates-entities": bool, openclaw: bool, wait: bool,
+  json: bool, help: bool, version: bool, "dry-run": bool, "extension-only": bool, agree: bool, new: bool, write: bool, conflict: bool, "no-push": bool, "with-key": bool, force: bool, "no-attestations": bool, offline: bool, writes: bool, "i-understand-this-creates-entities": bool, openclaw: bool, wait: bool,
   registry: str, url: str, eid: str, name: str, description: str, operator: str, "operator-kind": str, "can-change": str, contact: str, custody: str, model: str, provider: str, runtime: str,
   erc8004: str, wallet: str, chain: str, signature: str, entries: str, format: str, dir: str,
   type: str, reason: str, cost: str, context: str, "will-not-ref": str, topic: str, from: str, to: str, evidence: str, id: str, title: str, outcome: str,
@@ -49,10 +49,11 @@ Usage: openentity <command> [options]   (also: oe)
   record stance|update|arc open|arc close|collab|continuity|push | record redact <seq>
   alias add domain|wallet|erc8004|platform <value>
   verify <file|url|eid> [--max-wait <seconds>] | resolve <did>
-                            (a new entry is in the log within about a minute: verify waits up to 90 seconds for it, then exits 6)
+                            (a new entry is in the log within about a minute: verify waits up to 90 seconds for it, then exits 6; a withdrawn or recovered identity exits 3)
   present --audience <verifier> --nonce <nonce> [--no-attestations]
                             (audience is the service you meant to reach: type it yourself, never copy it from the reply)
-  verify-presentation <file> --audience <a> --nonce <n>      (offline; exit 3 on failure)
+  verify-presentation <file> --audience <a> --nonce <n> [--offline]
+                            (exit 3 on failure, also for a withdrawn or recovered identity; --offline does not ask whether it is still in use, and says so)
   dispute --subject <eid> [--object <sha256>] --reason impersonation|illegal_content|inaccurate|other --statement <text>
   find --capability <c> [--q <text> --alias-type <type> --level L1]
   conformance <registry-url> [--writes]                      (checks any registry must pass; --writes adopts and withdraws throwaway entities; exit 3 on failure)

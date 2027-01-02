@@ -43,7 +43,7 @@ export async function fetchJson(url: string, init: RequestInit = {}): Promise<an
   if (!res.ok) {
     const detail = data?.error ? `${data.error}: ${data.message ?? ""}` : String(text).slice(0, 200);
     // 5xx: the registry is unwell, a network-class failure. 4xx: it read the request and said no.
-    throw new CliError(res.status >= 500 ? EXIT.NETWORK : EXIT.REJECTED, `registry ${res.status} for ${init.method ?? "GET"} ${url}: ${detail}`);
+    throw Object.assign(new CliError(res.status >= 500 ? EXIT.NETWORK : EXIT.REJECTED, `registry ${res.status} for ${init.method ?? "GET"} ${url}: ${detail}`), { status: res.status });
   }
   return data;
 }

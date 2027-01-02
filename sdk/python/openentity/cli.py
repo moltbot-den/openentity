@@ -19,7 +19,7 @@ import urllib.parse
 import urllib.request
 from datetime import datetime
 
-from . import __version__, agent, client, core, issuer, schema, wag
+from . import __version__, agent, client, core, issuer, report, schema, wag
 from .errors import InvalidInputError, OpenEntityError, VerificationError
 
 EXIT_OK, EXIT_USAGE, EXIT_NETWORK, EXIT_VERIFY, EXIT_REJECTED, EXIT_STATE, EXIT_PENDING = range(7)  # same codes as the npm CLI
@@ -319,10 +319,10 @@ def _parser() -> argparse.ArgumentParser:
             bools=("conflict", "no-push"))
     r.set_defaults(conflict=False)
     add("alias", "add domain|wallet|erc8004|platform <value>", "sub", "type?", "value?", flags=("wallet", "chain", "signature"))
-    add("verify", "verify an EID, URL or file; waits up to 90 seconds (--max-wait) for a new entry to reach the log, then exits 6", "target", flags=("max-wait",))
+    add("verify", "verify an EID, URL or file; waits up to 90 seconds (--max-wait) for a new entry to reach the log, then exits 6; a withdrawn or recovered identity exits 3", "target", flags=("max-wait",), bools=("offline",))
     add("resolve", "resolve a did:key, did:web, did:webvh, did:pkh or did:plc", "did")
     add("present", "answer a verifier's challenge", flags=("audience", "nonce"), bools=("no-attestations",))
-    add("verify-presentation", "verify a Presentation file offline", "file", flags=("audience", "nonce"))
+    add("verify-presentation", "verify a Presentation file, and that the identity is still in use (--offline does not ask, and says so)", "file", flags=("audience", "nonce"), bools=("offline",))
     add("dispute", "file a signed Dispute", flags=("subject", "object", "reason", "statement"))
     add("find", "search the directory", flags=("capability", "q", "alias-type", "level"))
     add("log", "checkpoint | proof <index> | audit <n>", "sub", "arg?")
@@ -1180,15 +1180,35 @@ def _record_inclusion(reg: Reg, entries: list, indexes: list) -> list[dict]:
         return [{"name": "record inclusion", "ok": False, "detail": f"{type(e).__name__}: {e}"}]
 
 
-def _report(target: str, checks: list[dict]):
-    ok = all(c["ok"] for c in checks)
+def _verdict(state: dict, what: str) -> str:
+    """The last line for an identity that must not be accepted: what it signed is valid, and it is not in use."""
+    since = f" since {state['since']}" if state.get("since") else ""
+    if state["state"] == "withdrawn":
+        return f"VALID {what}, WITHDRAWN{since}: do not accept this identity"
+    if state["state"] == "recovered":
+        return f"VALID {what}, RECOVERED to {state['successor']}{since}: do not accept the old key"
+    return f"VALID {what}, STATE UNKNOWN: {state.get('error')}. Do not accept this identity yet; try again"
+
+
+def _state_code(state: dict) -> int:
+    """3 for an identity that is withdrawn or recovered, 2 when its state could not be read, else 0."""
+    return {"withdrawn": EXIT_VERIFY, "recovered": EXIT_VERIFY, "unknown": EXIT_NETWORK}.get(state["state"], EXIT_OK)
+
+
+def _report(target: str, checks: list[dict], state: dict | None = None):
+    ended = core.ended_text(state) if state else None
+    signed = all(c["ok"] for c in checks)
+    if state:
+        checks = [*checks, {"name": "in use", "ok": not ended, "detail": ended or (f"rotated; its newest key is {state['successor']}" if state.get("successor") else "")}]
+    ok = signed and not ended
     for c in checks:
         if c["ok"] and _NOT_YET in (c.get("detail") or ""):
             c["pending"] = True
     pending = ok and any(c.get("pending") for c in checks)
-    verdict = "NOT YET IN THE LOG. Everything else is verified. Run verify again in 60 seconds" if pending else "VERIFIED" if ok else "VERIFICATION FAILED"
+    verdict = "NOT YET IN THE LOG. Everything else is verified. Run verify again in 60 seconds" if pending else "VERIFIED" if ok else _verdict(state, "RECORD") if signed else "VERIFICATION FAILED"
     text = "\n".join(f"{'wait' if c.get('pending') else 'ok  ' if c['ok'] else 'FAIL'} {c['name']}" + (f": {c['detail']}" if c.get("detail") else "") for c in checks)
-    return {"target": target, "ok": ok, **({"pending": True, "retry_after_seconds": 60} if pending else {}), "checks": checks}, f"{text}\n{verdict}", EXIT_PENDING if pending else EXIT_OK if ok else EXIT_VERIFY
+    code = EXIT_PENDING if pending else EXIT_OK if ok else _state_code(state) if signed else EXIT_VERIFY
+    return {"target": target, "ok": ok, **({"state": state} if state else {}), **({"pending": True, "retry_after_seconds": 60} if pending else {}), "checks": checks}, f"{text}\n{verdict}", code
 
 
 def _verify(args):
@@ -1217,14 +1237,21 @@ def _verify_once(args):
         checks += _chain_checks(entries, eid)
         checks += _log_checks(reg, ent.get("log_index", ent.get("declaration_log_index")))
         checks += _record_inclusion(reg, entries, indexes)
-    elif t.startswith(("http://", "https://")):
-        checks = _checks_of(client._request(t))
+        return _report(t, checks, report.identity_state(t, reg.base, fetch=client._request))
+    if t.startswith(("http://", "https://")):
+        o = client._request(t)
     else:
         try:
-            checks = _checks_of(core.parse_json(pathlib.Path(t).read_text()))
+            o = core.parse_json(pathlib.Path(t).read_text())
         except (OSError, ValueError) as e:
             raise _usage(f"cannot read {t}: {e}")
-    return _report(t, checks)
+    checks = _checks_of(o)
+    if not all(c["ok"] for c in checks):
+        return _report(t, checks)
+    # A document, Declaration or Presentation says "this is me", so its signature alone is not the answer either. --offline leaves it at that.
+    if not args.offline and isinstance(o.get("eid"), str) and (o.get("type") in ("Declaration", "Presentation") or ("layers" in o and "keys" in o)):
+        return _report(t, checks, report.identity_state(o["eid"], reg.base, fetch=client._request))
+    return _report(t, [*checks, {"name": "signature only", "ok": True, "detail": "whether its signer is still in use was not checked"}])
 
 
 def _verify_presentation(args):
@@ -1235,10 +1262,16 @@ def _verify_presentation(args):
     except (OSError, ValueError) as e:
         raise _usage(f"cannot read {args.file}: {e}")
     r = core.verify_presentation(p, args.audience, args.nonce, resolver=_resolver)
-    lines = [*(f"FAIL {m}" for m in r["errors"]),
-             *(f"{'ok  ' if a['ok'] else 'FAIL'} attestation {a['claim_type']} by {a['issuer']}" + (f": {a['error']}" if a.get("error") else "") for a in r["attestations"]),
-             f"VERIFIED {r.get('eid')}" if r["ok"] else "VERIFICATION FAILED"]
-    return r, "\n".join(lines), EXIT_OK if r["ok"] else EXIT_VERIFY
+    # A withdrawn or stolen key still signs, so a good proof is not the whole answer. --offline leaves the question open and says so.
+    state = report.identity_state(r["eid"], _registry_url(args), fetch=client._request) if r["ok"] and not args.offline else None
+    ended = core.ended_text(state) if state else None
+    lines = [f"FAIL {m}" for m in r["errors"]]
+    if state and not ended:
+        lines.append("ok   in use" + (": this registry does not list it, so it was never withdrawn there" if state["state"] == "unlisted" else f", and rotated: its newest key is {state['successor']}" if state.get("successor") else ""))
+    lines += [f"{'ok  ' if a['ok'] else 'FAIL'} attestation {a['claim_type']} by {a['issuer']}" + (f": {a['error']}" if a.get("error") else "") for a in r["attestations"]]
+    lines.append("VERIFICATION FAILED" if not r["ok"] else f"VALID PROOF by {r['eid']}, STATE NOT CHECKED (--offline): it may be withdrawn" if not state
+                 else _verdict(state, "PROOF") if ended else f"VERIFIED {r['eid']}")
+    return {**r, "ok": r["ok"] and not ended, "state": state or {"state": "not_checked"}}, "\n".join(lines), EXIT_VERIFY if not r["ok"] else _state_code(state) if state else EXIT_OK
 
 
 def _log(args):

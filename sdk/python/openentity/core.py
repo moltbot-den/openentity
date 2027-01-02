@@ -21,7 +21,7 @@ __all__ = [
     "did_key_from_public_key", "public_key_from_did_key", "verification_method_id", "normalize_eid",
     "generate_key_pair", "key_pair_from_seed", "now_seconds", "random_nonce", "check_timestamp",
     "sign_proof", "sign_object", "verify_object", "default_resolver", "successor_document", "build_rotation",
-    "eip712_digest", "recover_eip712", "build_presentation", "own_document", "own_record_head", "verify_presentation",
+    "eip712_digest", "recover_eip712", "build_presentation", "ended_text", "own_document", "own_record_head", "verify_presentation",
     "mint_stamp", "check_stamp", "leaf_hash", "node_hash", "merkle_root", "inclusion_proof", "verify_inclusion",
     "verify_note", "log_leaf",
     "build_document", "build_declaration", "hash_data", "verify_proof", "key_pair_from_jwk", "consistency_proof", "verify_consistency",
@@ -432,14 +432,27 @@ def build_presentation(kp: KeyPair, audience: str, nonce_: str, attestations: li
     return sign_object({**obj, "attestations": attestations} if attestations else obj, kp, created)
 
 
+def ended_text(state: dict) -> str | None:
+    """One sentence for an identity_state that must not be accepted, or None for `active` and `unlisted`."""
+    kind, when, nxt = state.get("state"), f" since {state['since']}" if state.get("since") else "", state.get("successor")
+    if kind == "withdrawn":
+        return f"withdrawn{when}" + (f", by its newest key {nxt}" if nxt else "")
+    if kind == "recovered":
+        return f"recovered{when}: its key was lost or stolen, and the new one is {nxt}"
+    return None if kind in ("active", "unlisted") else f"state unknown: {state.get('error')}"
+
+
 def verify_presentation(p: dict, audience: str, nonce_: str, now: datetime | None = None, max_age: int = 300,
-                        resolver=default_resolver) -> dict:
+                        resolver=default_resolver, check_state=None) -> dict:
     """Check a Presentation this verifier asked for. ok covers the presentation; attestations are reported one by one.
-    Offline it resolves did:key and did:pkh; pass a resolver for did:web. Revocation needs the issuer or a registry and is the caller's to check."""
+    Offline it resolves did:key and did:pkh; pass a resolver for did:web. Revocation needs the issuer or a registry and is the caller's to check.
+
+    A withdrawn or stolen key still signs. Pass `check_state=identity_state` and ok is True only when the identity is in use; without it
+    `state` is "not_checked" and ok says that the key holder answered, not that the identity is still good."""
     t = now or datetime.now(timezone.utc)
     errors: list[str] = []
     if p.get("type") != "Presentation" or p.get("spec") != SPEC:
-        return {"ok": False, "errors": ["not a Presentation"], "attestations": []}
+        return {"ok": False, "state": {"state": "not_checked"}, "errors": ["not a Presentation"], "attestations": []}
     eid = p.get("eid")
     ok, signer = verify_object(p, resolver)
     if not ok or signer != eid:
@@ -468,7 +481,10 @@ def verify_presentation(p: dict, audience: str, nonce_: str, now: datetime | Non
             else:
                 c["error"] = f"issuer signature: {a_signer}"
         checks.append(c)
-    return {"ok": not errors, "eid": eid, "errors": errors, "attestations": checks}
+    state = check_state(eid) if check_state and not errors else {"state": "not_checked"}  # only a presentation that is good otherwise is worth a read
+    if state["state"] != "not_checked" and (ended := ended_text(state)):
+        errors.append(ended)
+    return {"ok": not errors, "eid": eid, "state": state, "errors": errors, "attestations": checks}
 
 
 # ---- proof-of-work stamp (spec 10.4) ----

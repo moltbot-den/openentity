@@ -1,7 +1,7 @@
 import { OpenEntityError, registryError } from "./errors.ts";
-import { SPEC, DECLARATION_VERSION, DECLARATION_SHA256, canonicalize, sha256Hex, nowSeconds, type KeyPair, generateKeyPair, type Resolver, defaultResolver, signObject, verifyObject, didWebUrl } from "./core.ts";
+import { SPEC, DECLARATION_VERSION, DECLARATION_SHA256, canonicalize, sha256Hex, nowSeconds, type KeyPair, generateKeyPair, type Resolver, defaultResolver, normalizeEid, signObject, verifyObject, didWebUrl } from "./core.ts";
 import { ed25519Methods } from "./httpsig.ts";
-import { buildDocument, buildDeclaration, successorDocument, buildRotation, mintStamp, ownDocument } from "./objects.ts";
+import { buildDocument, buildDeclaration, successorDocument, buildRotation, mintStamp, ownDocument, endedText, type IdentityState } from "./objects.ts";
 /**
  * Rotate `previous` to a new key in one call: fetch the current document, build and sign the link, mint the stamp for the
  * successor and submit. Nothing is persisted: on success the caller saves `successor` (its `privateJwk`) and only then retires
@@ -77,11 +77,13 @@ export const TRUST_CACHE_MS = 300_000;
 
 export interface TrustReport {
   eid: string;
-  /** false: a read failed or a signature did not verify. Treat the entity as untrusted. */
+  /** false: a read failed, a signature did not verify, or the identity is withdrawn, recovered or in an unknown state. Treat the entity as untrusted. */
   ok: boolean;
   error?: string;
   level?: string;
   withdrawn: boolean;
+  /** Whether the identity is still in use (identityState). */
+  state: IdentityState;
   /** issuer DID to its newest live tier (0 to 4) */
   trustTier: Record<string, number>;
   /** claim of the newest live custom:securemyagent:security_posture */
@@ -93,6 +95,33 @@ export interface TrustReport {
 }
 /** @internal */
 export type FetchJson = (url: string) => Promise<any>;
+
+const MAX_HOPS = 16;
+
+/** Asks a registry for the state of `eid` and follows its rotations: withdrawing or recovering the newest key ends the old ones too. Never throws. */
+export async function identityState(eid: string, o: { registry?: string; fetchJson?: FetchJson } = {}): Promise<IdentityState> {
+  const base = (o.registry ?? "https://openentity.org").replace(/\/+$/, ""), get = o.fetchJson ?? registryJson;
+  const unknown = (error: string): IdentityState => ({ state: "unknown", error });
+  let at = normalizeEid(eid);
+  for (let hop = 0; hop < MAX_HOPS; hop++) {
+    let e: any;
+    try { e = await get(`${base}/v1/entities/${at}`); } catch (x) {
+      if (hop === 0 && (x as { status?: number })?.status === 404) return { state: "unlisted" };
+      return unknown((x as Error)?.message ?? "the registry could not be read");
+    }
+    const moved = at === normalizeEid(eid) ? {} : { successor: at };
+    if (typeof e?.eid === "string" && normalizeEid(e.eid) !== at) return unknown(`the registry answered for ${e.eid}`);
+    if (e?.withdrawn === true) return { state: "withdrawn", ...(typeof e.withdrawn_at === "string" ? { since: e.withdrawn_at } : {}), ...moved };
+    const next = e?.lineage?.successor;
+    if (e?.withdrawn !== false || next === undefined) return unknown("the registry does not say whether this identity is in use");
+    if (next === null) return { state: "active", ...moved };
+    const link = e.lineage.successor_link, since = link?.link?.created;
+    if (typeof next !== "string" || typeof link?.basis !== "string") return unknown("the registry does not say how this identity was replaced");
+    if (link.basis === "recovery") return { state: "recovered", ...(typeof since === "string" ? { since } : {}), successor: next };
+    at = normalizeEid(next);
+  }
+  return unknown(`more than ${MAX_HOPS} rotations`);
+}
 /** @internal */
 export const trustCache = new Map<string, { at: number; report: TrustReport }>();
 export const clearTrustCache = () => trustCache.clear();
@@ -112,10 +141,10 @@ export async function trust(eid: string, o: { registry?: string; now?: Date; fet
   if (hit && Date.now() - hit.at < TRUST_CACHE_MS) return hit.report;
   try {
     const report = await readTrust(eid, registry, (o.now ?? new Date()).getTime(), o.fetchJson ?? registryJson, o.resolver ?? didWebResolver(o.fetchJson));
-    trustCache.set(key, { at: Date.now(), report });
+    if (report.state.state !== "unknown") trustCache.set(key, { at: Date.now(), report }); // the next call asks again
     return report;
   } catch (e) { // fail closed on anything: network, registry, schema, signature
-    return { eid, ok: false, error: (e as Error).message, withdrawn: false, trustTier: {}, securityPosture: null, violations: [], revocations: [] };
+    return { eid, ok: false, error: (e as Error).message, withdrawn: false, state: { state: "unknown", error: (e as Error).message }, trustTier: {}, securityPosture: null, violations: [], revocations: [] };
   }
 }
 
@@ -125,7 +154,9 @@ export async function readTrust(eid: string, base: string, now: number, get: Fet
   const ent = await get(`${base}/v1/entities/${eid}`);
   if (ent.eid !== eid) throw new OpenEntityError("verification_failed", `registry answered for ${ent.eid}`);
   const rows: any[] = (await get(`${base}/v1/entities/${eid}/attestations`)).attestations;
-  const report: TrustReport = { eid, ok: true, level: ent.level, withdrawn: !!ent.withdrawn, trustTier: {}, securityPosture: null, violations: [], revocations: [] };
+  // The entity just read is the first hop; only a replaced identity costs more reads.
+  const state = await identityState(eid, { registry: base, fetchJson: async (u) => (u === `${base}/v1/entities/${normalizeEid(eid)}` ? ent : get(u)) }), ended = endedText(state);
+  const report: TrustReport = { eid, ok: !ended, ...(ended ? { error: ended } : {}), level: ent.level, withdrawn: state.state === "withdrawn", state, trustTier: {}, securityPosture: null, violations: [], revocations: [] };
   for (const r of [...rows].sort((x, y) => (y.attestation.created > x.attestation.created ? 1 : -1))) {
     const a = r.attestation, ct: string = a.claim_type;
     if (!(ACCEPT[ct] ?? []).some((i) => i.toLowerCase() === String(a.issuer).toLowerCase())) continue;

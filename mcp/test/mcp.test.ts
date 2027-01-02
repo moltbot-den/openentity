@@ -160,8 +160,10 @@ describe("openentity MCP server", () => {
     expect(me.json.last_active).toMatch(/^\d{4}-\d\d-\d\dT/);
 
     const v = await tool("openentity_verify", { eid });
-    expect(v.json.document.ok).toBe(true);
-    expect(v.json.declaration.ok).toBe(true);
+    expect(v.json).toMatchObject({ ok: true, state: { state: "active" }, document: { ok: true }, declaration: { ok: true } });
+    const gone = (await tool("openentity_adopt", { name: "Mcp Gone", operator_kind: "human", agree: true })).json;
+    await tool("openentity_withdraw", { eid: gone.eid, private_key_jwk: gone.private_key_jwk, confirm: true });
+    expect((await tool("openentity_verify", { eid: gone.eid })).json).toMatchObject({ ok: false, state: { state: "withdrawn" }, do_not_accept: "This identity was withdrawn." });
     expect((await tool("openentity_resolve", { did: eid })).json.didDocument).toBeTruthy();
     expect((await tool("openentity_stats", {})).json.entities.total).toBeGreaterThanOrEqual(1);
     const ac = await tool("openentity_card", { eid, url: "https://ada.example/a2a" });

@@ -32,7 +32,7 @@ class Stub(BaseHTTPRequestHandler):
             return self._send(404, {"error": "entity_not_found"})
         if len(parts) == 4:
             return self._send(200, {"eid": parts[3], "name": e["document"]["name"], "document": e["document"], "declaration": e["declaration"],
-                                    "level": "L0", "withdrawn": False, "counts": {"record_entries": len(e["record"])}})
+                                    "level": "L0", "withdrawn": False, "lineage": {"successor": None}, "counts": {"record_entries": len(e["record"])}})
         if parts[4] == "attestations":
             return self._send(200, {"attestations": []})
         last = e["record"][-1] if e["record"] else None

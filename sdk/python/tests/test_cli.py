@@ -6,7 +6,7 @@ import stat
 import pytest
 from test_client import KP, LOG_KEY, Stub, home, posts, run, url  # noqa: F401  (fixtures and the stub registry)
 
-from openentity import cli, core
+from openentity import cli, client, core, report
 
 COMMANDS = ["adopt", "whoami", "self", "stats", "anchor", "document", "record", "alias", "verify", "resolve", "present", "verify-presentation",
             "dispute", "find", "log", "export", "import", "rotate", "migrate", "recover", "withdraw", "pair", "owner", "wag"]
@@ -330,7 +330,7 @@ def test_verify_checks_continuity_link_proofs(capsys, tmp_path):
     f = tmp_path / "l.json"
     f.write_text(json.dumps(body["link"]))
     code, out = j(capsys, "verify", str(f))
-    assert code == 0 and len(out["checks"]) == 3  # schema + the two link proofs
+    assert code == 0 and len(out["checks"]) == 4  # schema, the two link proofs, and that the signer's state was not asked
     f.write_text(json.dumps({**body["link"], "basis": "migration"}))
     assert run(capsys, "verify", str(f))[0] == 3
 
@@ -392,6 +392,37 @@ def test_rotate_or_migrate_then_withdraw_against_the_real_registry(real_registry
     code, out = j(capsys, "withdraw", "--force", *reg)
     assert code == 0 and out["withdrawn"] is True
     assert get(new)["withdrawn"] is True and get(a["eid"])["withdrawn"] is False
+
+
+def test_an_identity_that_is_no_longer_in_use_is_never_verified(real_registry, tmp_path, monkeypatch, capsys):
+    monkeypatch.setenv("OPENENTITY_HOME", str(tmp_path))
+    monkeypatch.delenv("OPENENTITY_REGISTRY", raising=False)
+    monkeypatch.delenv("OPENENTITY_EID", raising=False)
+    reg, nonce = ["--registry", real_registry], "n" * 32
+    ask = ["--audience", "https://b.example", "--nonce", nonce]
+    eid, f = j(capsys, "adopt", "--name", "Py State", "--agree", *reg)[1]["eid"], tmp_path / "p.json"
+    f.write_text(run(capsys, "present", *ask, *reg)[1])
+    both = lambda *extra: [run(capsys, "verify", eid, "--max-wait", "0", *reg), run(capsys, "verify-presentation", str(f), *ask, *reg)]
+    last = lambda r: r[1].strip().splitlines()[-1]
+
+    assert both()[1][0] == 0  # in use
+    j(capsys, "rotate", *reg)
+    assert all("newest key is did:key:" in r[1] for r in both()) and last(both()[1]).startswith("VERIFIED")  # rotated, and still in use
+    real = report.identity_state
+    monkeypatch.setattr(report, "identity_state", lambda e, *a, **k: {**real(e, *a, **k), "state": "recovered", "since": "2027-01-02T00:00:00Z"})
+    for r in both():  # recovered: the new key is named
+        assert r[0] == 3 and "RECOVERED to did:key:" in last(r) and not last(r).startswith("VERIFIED")
+    monkeypatch.setattr(report, "identity_state", real)
+    j(capsys, "withdraw", "--force", *reg)
+    for r in both():  # the newest key withdrew, which ends this one too
+        assert r[0] == 3 and ", WITHDRAWN since 20" in last(r)
+    doc = tmp_path / "doc.json"
+    doc.write_text(json.dumps(client._request(f"{real_registry}/v1/entities/{eid}/document")))
+    assert [run(capsys, "verify", str(x), *reg)[0] for x in (doc, f)] == [3, 3]  # signed just as well
+    code, out, _ = run(capsys, "verify-presentation", str(f), *ask, "--registry", "http://127.0.0.1:9")
+    assert code == 2 and "STATE UNKNOWN" in out and not out.strip().splitlines()[-1].startswith("VERIFIED")
+    code, out, _ = run(capsys, "verify-presentation", str(f), *ask, "--offline", "--registry", "http://127.0.0.1:9")
+    assert code == 0 and "STATE NOT CHECKED" in out
 
 
 def test_record_entries_pages_until_an_empty_page():

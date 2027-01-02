@@ -141,6 +141,48 @@ describe("verify <eid> just after a write", () => {
   });
 });
 
+describe("an identity that is no longer in use is never VERIFIED", () => {
+  const nonce = "n".repeat(32), ask = ["--audience", "https://b.example", "--nonce", nonce];
+  /** A proof the key signed, and both checks of it. */
+  const proof = async (eid: string) => { const f = join(home, `${eid.slice(-8)}.json`); await writeFile(f, (await cli("present", "--eid", eid, "--audience", "https://b.example", "--nonce", nonce, "--registry", real.url)).out); return f; };
+  const check = async (eid: string, f: string) => [await cli("verify", eid, "--registry", real.url, "--max-wait", "0"), await cli("verify-presentation", f, ...ask, "--registry", real.url)];
+  const first = async () => { const eid = JSON.parse((await adopt()).out).eid as string; return { eid, f: await proof(eid) }; };
+  const ends = (rs: { code: number; out: string }[], code: number, last: RegExp) => { for (const r of rs) { expect(r.out).not.toMatch(/^VERIFIED/m); expect(r.out.trim().split("\n").at(-1)).toMatch(last); expect(r.code).toBe(code); } };
+
+  it("withdrawn: says so with the date, exit 3; before that it was fine", async () => {
+    const { eid, f } = await first();
+    expect((await cli("verify-presentation", f, ...ask, "--registry", real.url)).code).toBe(0);
+    await cli("withdraw", "--force", "--registry", real.url);
+    ends(await check(eid, f), 3, /^VALID (RECORD|PROOF), WITHDRAWN since 20\d\d-.*do not accept this identity$/);
+    const j = JSON.parse((await cli("verify", eid, "--registry", real.url, "--max-wait", "0", "--json")).out);
+    expect([j.ok, j.state.state]).toEqual([false, "withdrawn"]);
+    const doc = join(home, "doc.json");
+    await writeFile(doc, JSON.stringify(await (await fetch(`${real.url}/v1/entities/${eid}/document`)).json()));
+    for (const signed of [doc, f]) expect((await cli("verify", signed, "--registry", real.url)).code).toBe(3); // signed just as well
+  });
+  it("recovered: names the new key, exit 3", async () => {
+    const { eid, f } = await first();
+    const c = JSON.parse((await cli("rotate", "--registry", real.url, "--json")).out);
+    // A real recovery needs a proven wallet or domain; what matters here is the basis the registry reports.
+    real.tamper.response = async (req, res) => (new URL(req.url).pathname.endsWith(`/entities/${eid}`) ? Response.json(JSON.parse((await res.text()).replace('"basis":"rotation"', '"basis":"recovery"'))) : res);
+    const next = c.did ?? c.successor ?? c.link?.successor;
+    ends(await check(eid, f), 3, new RegExp(`RECOVERED to ${next}.*do not accept the old key$`));
+  });
+  it("rotated: still in use, and names the newest key; once that one withdrew, the old one is withdrawn too", async () => {
+    const { eid, f } = await first();
+    await cli("rotate", "--registry", real.url);
+    for (const r of await check(eid, f)) expect([/VERIFIED/.test(r.out), /newest key is did:key:/.test(r.out)]).toEqual([true, true]);
+    await cli("withdraw", "--force", "--registry", real.url);
+    ends(await check(eid, f), 3, /WITHDRAWN since/);
+  });
+  it("state unknown: not VERIFIED, exit 2; --offline says that it did not ask", async () => {
+    const { f } = await first();
+    ends([await cli("verify-presentation", f, ...ask, "--registry", "http://127.0.0.1:9")], 2, /^VALID PROOF, STATE UNKNOWN: /);
+    const off = await cli("verify-presentation", f, ...ask, "--offline", "--registry", "http://127.0.0.1:9");
+    expect([off.code, off.out.trim().split("\n").at(-1)]).toEqual([0, expect.stringMatching(/^VALID PROOF by did:key:.*STATE NOT CHECKED/)]);
+  });
+});
+
 describe("withdraw after continuity (spec 9.3)", () => {
   it.each(["rotate", "migrate"])("%s then withdraw: the successor withdraws the inherited Declaration, the predecessor stays active", async (cmd) => {
     const a = JSON.parse((await adopt()).out);

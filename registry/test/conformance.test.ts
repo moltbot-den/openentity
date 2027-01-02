@@ -132,6 +132,19 @@ describe("attestation expiry (spec 8.4)", () => {
 });
 
 describe("continuity (spec 9.2, 9.3)", () => {
+  it("guard: POST /verify is ok for a document only while its identity is in use, and names the state", async () => {
+    const a = await adopted("State"), succ = await generateKeyPair(), v = async () => { const b = (await call("POST", "/verify", a.document)).body; return [b.ok, b.state]; };
+    expect(await v()).toEqual([true, { state: "active" }]);
+    expect((await post(succ, { link: await link(a.kp, succ, "rotation", [a.kp, succ]), document: (await signed(succ, "State")).document })).status).toBe(201);
+    expect(await v()).toEqual([true, { state: "active", successor: succ.did }]);
+    await E.db.run("UPDATE continuity_links SET basis = 'recovery' WHERE previous = $1", [a.kp.did]);
+    expect(await v()).toEqual([false, { state: "recovered", since: expect.stringMatching(/^20/), successor: succ.did }]);
+    await E.db.run("UPDATE continuity_links SET basis = 'rotation' WHERE previous = $1", [a.kp.did]);
+    await E.db.run("UPDATE entities SET withdrawn_at = '2027-01-02T00:00:00Z' WHERE eid = $1", [succ.did]);
+    expect(await v()).toEqual([false, { state: "withdrawn", since: "2027-01-02T00:00:00Z", successor: succ.did }]);
+    expect((await call("POST", "/verify", (await signed(await generateKeyPair(), "Nobody")).document)).body).toMatchObject({ ok: true }); // not listed: nothing to withdraw
+  });
+
   it("a successor cannot have two predecessors by migration or by recovery either", async () => {
     for (const second of ["migration", "recovery"]) {
       const a = await adopted("Old"), b = await adopted("Other");

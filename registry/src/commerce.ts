@@ -7,6 +7,7 @@ import {
 } from "./sdk.ts";
 import { type Env, nowIso } from "./env.ts";
 import { getJson, getText } from "./aliases.ts";
+import { stateOf } from "./state.ts";
 
 export const VERIFIER = "commerce-check/1";
 export const EVIDENCE_DAYS = 400;
@@ -129,7 +130,9 @@ async function agentFacts(env: Env, did: string, now: string): Promise<{ facts: 
   if (band) { facts.security_band = String(claimOf(band).score_band ?? ""); facts.security_issuer = band.issuer; used.push(band.sha256); }
   const viol = await db.first<{ sha256: string }>(`SELECT a.sha256 FROM attestations a JOIN observers o ON o.did = a.issuer WHERE a.subject = $1 AND a.claim_type = 'custom:clawgrc:violation' AND a.revoked_at IS NULL AND a.expires > $2 LIMIT 1`, [eid, now]);
   if (viol) used.push(viol.sha256);
-  return { facts, used, withdrawn: !!e?.withdrawn_at, violation: !!viol, ownerLevel };
+  // Withdrawn, or recovered because its key was lost or stolen; also when that happened to a newer key after a rotation.
+  const state = e ? await stateOf(db, eid) : null;
+  return { facts, used, withdrawn: !!e && state?.state !== "active", violation: !!viol, ownerLevel };
 }
 
 /** The merchant's published `agent_policy` (Entity Document extension `openentity:merchant`), overlaid by the inline policy. */

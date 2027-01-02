@@ -242,6 +242,21 @@ export async function buildPresentation(kp: KeyPair, opts: { audience: string; n
   return signObject({ spec: SPEC, type: "Presentation", eid: kp.did, audience: opts.audience, nonce: opts.nonce, created, ...(opts.attestations?.length ? { attestations: opts.attestations } : {}) }, kp, created);
 }
 
+/**
+ * Whether an identity is still in use. A signature stays valid for ever, so a good signature says nothing about this.
+ * `active`: in use; `successor` is its newest EID when it was rotated. `unlisted`: this registry has no such entity, so no withdrawal can
+ * exist for it. `withdrawn` and `recovered` are final: do not accept the key. Recovered means the key was lost or stolen; `successor` is the
+ * new one. `unknown`: it could not be read, which is not a yes.
+ */
+export type IdentityState = { state: "active" | "unlisted" | "withdrawn" | "recovered" | "unknown"; since?: string; successor?: string; error?: string };
+/** One sentence for a state that must not be accepted, or null for `active` and `unlisted`. */
+export const endedText = (s: IdentityState): string | null => {
+  const when = s.since ? ` since ${s.since}` : "";
+  return s.state === "withdrawn" ? `withdrawn${when}${s.successor ? `, by its newest key ${s.successor}` : ""}`
+    : s.state === "recovered" ? `recovered${when}: its key was lost or stolen, and the new one is ${s.successor}`
+    : s.state === "unknown" ? `state unknown: ${s.error}` : null;
+};
+
 /** @internal */
 export type AttestationCheck = { claim_type?: string; issuer?: string; ok: boolean; error?: string };
 
@@ -249,14 +264,17 @@ export type AttestationCheck = { claim_type?: string; issuer?: string; ok: boole
  * Check a presentation the verifier asked for: schema, signature by the EID itself, audience, nonce, freshness (5 minutes).
  * Each carried attestation is checked for subject, expiry and its issuer's signature; revocation needs the issuer or a
  * registry and is the caller's to check when online. `ok` covers the presentation; attestations are reported one by one.
+ *
+ * A withdrawn or stolen key still signs. Pass `checkState: identityState` and `ok` is true only when the identity is in use; without it
+ * `state` is "not_checked" and `ok` says that the key holder answered, not that the identity is still good.
  */
 export async function verifyPresentation(
   p: any,
-  opts: { audience: string; nonce: string; now?: Date; maxAgeSeconds?: number; resolver?: Resolver },
-): Promise<{ ok: boolean; eid?: string; errors: string[]; attestations: AttestationCheck[] }> {
+  opts: { audience: string; nonce: string; now?: Date; maxAgeSeconds?: number; resolver?: Resolver; checkState?: (eid: string) => Promise<IdentityState> },
+): Promise<{ ok: boolean; eid?: string; state: IdentityState | { state: "not_checked" }; errors: string[]; attestations: AttestationCheck[] }> {
   const errors: string[] = [];
   const v = validate("Presentation", p);
-  if (!v.ok) return { ok: false, errors: v.errors, attestations: [] };
+  if (!v.ok) return { ok: false, state: { state: "not_checked" }, errors: v.errors, attestations: [] };
   const eid = normalizeEid(p.eid), now = (opts.now ?? new Date()).getTime();
   const sig = await verifyObject(p, opts.resolver);
   if (!sig.ok || normalizeEid(sig.signer ?? "") !== eid) errors.push(`signature: ${sig.error ?? `signed by ${sig.signer}, not ${eid}`}`);
@@ -276,7 +294,11 @@ export async function verifyPresentation(
     }
     attestations.push(c);
   }
-  return { ok: errors.length === 0, eid, errors, attestations };
+  // Only a presentation that is good otherwise is worth a read.
+  const state = opts.checkState && !errors.length ? await opts.checkState(eid) : { state: "not_checked" as const };
+  const ended = state.state === "not_checked" ? null : endedText(state);
+  if (ended) errors.push(ended);
+  return { ok: errors.length === 0, eid, state, errors, attestations };
 }
 
 // ---------------------------------------------------------------- A2A Agent Card (spec 11.2)

@@ -1,0 +1,460 @@
+{
+  "description": "Whether an identity is still in use, from what a registry answers at GET /v1/entities/{eid}. `entities` holds the answers: absent is 404, \"down\" is 503. Every case asks for did:key:z6MkA. An implementation must refuse withdrawn, recovered and unknown.",
+  "cases": [
+    {
+      "name": "in use",
+      "entities": {
+        "did:key:z6MkA": {
+          "eid": "did:key:z6MkA",
+          "level": "L0",
+          "withdrawn": false,
+          "withdrawn_at": null,
+          "lineage": {
+            "successor": null,
+            "successor_link": null
+          }
+        }
+      },
+      "state": {
+        "state": "active"
+      }
+    },
+    {
+      "name": "withdrawn",
+      "entities": {
+        "did:key:z6MkA": {
+          "eid": "did:key:z6MkA",
+          "level": "L0",
+          "withdrawn": true,
+          "withdrawn_at": "2027-01-02T03:00:46Z",
+          "lineage": {
+            "successor": null,
+            "successor_link": null
+          }
+        }
+      },
+      "state": {
+        "state": "withdrawn",
+        "since": "2027-01-02T03:00:46Z"
+      }
+    },
+    {
+      "name": "recovered: the key was lost or stolen",
+      "entities": {
+        "did:key:z6MkA": {
+          "eid": "did:key:z6MkA",
+          "level": "L0",
+          "withdrawn": false,
+          "withdrawn_at": null,
+          "lineage": {
+            "successor": "did:key:z6MkB",
+            "successor_link": {
+              "basis": "recovery",
+              "link": {
+                "created": "2027-01-02T00:00:00Z"
+              }
+            }
+          }
+        },
+        "did:key:z6MkB": {
+          "eid": "did:key:z6MkB",
+          "level": "L0",
+          "withdrawn": false,
+          "withdrawn_at": null,
+          "lineage": {
+            "successor": null,
+            "successor_link": null
+          }
+        }
+      },
+      "state": {
+        "state": "recovered",
+        "since": "2027-01-02T00:00:00Z",
+        "successor": "did:key:z6MkB"
+      }
+    },
+    {
+      "name": "rotated, and still in use",
+      "entities": {
+        "did:key:z6MkA": {
+          "eid": "did:key:z6MkA",
+          "level": "L0",
+          "withdrawn": false,
+          "withdrawn_at": null,
+          "lineage": {
+            "successor": "did:key:z6MkB",
+            "successor_link": {
+              "basis": "rotation",
+              "link": {
+                "created": "2027-01-02T00:00:00Z"
+              }
+            }
+          }
+        },
+        "did:key:z6MkB": {
+          "eid": "did:key:z6MkB",
+          "level": "L0",
+          "withdrawn": false,
+          "withdrawn_at": null,
+          "lineage": {
+            "successor": null,
+            "successor_link": null
+          }
+        }
+      },
+      "state": {
+        "state": "active",
+        "successor": "did:key:z6MkB"
+      }
+    },
+    {
+      "name": "migrated, and still in use",
+      "entities": {
+        "did:key:z6MkA": {
+          "eid": "did:key:z6MkA",
+          "level": "L0",
+          "withdrawn": false,
+          "withdrawn_at": null,
+          "lineage": {
+            "successor": "did:key:z6MkB",
+            "successor_link": {
+              "basis": "migration",
+              "link": {
+                "created": "2027-01-02T00:00:00Z"
+              }
+            }
+          }
+        },
+        "did:key:z6MkB": {
+          "eid": "did:key:z6MkB",
+          "level": "L0",
+          "withdrawn": false,
+          "withdrawn_at": null,
+          "lineage": {
+            "successor": null,
+            "successor_link": null
+          }
+        }
+      },
+      "state": {
+        "state": "active",
+        "successor": "did:key:z6MkB"
+      }
+    },
+    {
+      "name": "rotated, then the newest key withdrew",
+      "entities": {
+        "did:key:z6MkA": {
+          "eid": "did:key:z6MkA",
+          "level": "L0",
+          "withdrawn": false,
+          "withdrawn_at": null,
+          "lineage": {
+            "successor": "did:key:z6MkB",
+            "successor_link": {
+              "basis": "rotation",
+              "link": {
+                "created": "2027-01-02T00:00:00Z"
+              }
+            }
+          }
+        },
+        "did:key:z6MkB": {
+          "eid": "did:key:z6MkB",
+          "level": "L0",
+          "withdrawn": false,
+          "withdrawn_at": null,
+          "lineage": {
+            "successor": "did:key:z6MkC",
+            "successor_link": {
+              "basis": "rotation",
+              "link": {
+                "created": "2027-01-02T00:00:00Z"
+              }
+            }
+          }
+        },
+        "did:key:z6MkC": {
+          "eid": "did:key:z6MkC",
+          "level": "L0",
+          "withdrawn": true,
+          "withdrawn_at": "2027-01-02T03:00:46Z",
+          "lineage": {
+            "successor": null,
+            "successor_link": null
+          }
+        }
+      },
+      "state": {
+        "state": "withdrawn",
+        "since": "2027-01-02T03:00:46Z",
+        "successor": "did:key:z6MkC"
+      }
+    },
+    {
+      "name": "rotated, then the newer key was recovered",
+      "entities": {
+        "did:key:z6MkA": {
+          "eid": "did:key:z6MkA",
+          "level": "L0",
+          "withdrawn": false,
+          "withdrawn_at": null,
+          "lineage": {
+            "successor": "did:key:z6MkB",
+            "successor_link": {
+              "basis": "rotation",
+              "link": {
+                "created": "2027-01-02T00:00:00Z"
+              }
+            }
+          }
+        },
+        "did:key:z6MkB": {
+          "eid": "did:key:z6MkB",
+          "level": "L0",
+          "withdrawn": false,
+          "withdrawn_at": null,
+          "lineage": {
+            "successor": "did:key:z6MkC",
+            "successor_link": {
+              "basis": "recovery",
+              "link": {
+                "created": "2027-01-02T00:00:00Z"
+              }
+            }
+          }
+        },
+        "did:key:z6MkC": {
+          "eid": "did:key:z6MkC",
+          "level": "L0",
+          "withdrawn": false,
+          "withdrawn_at": null,
+          "lineage": {
+            "successor": null,
+            "successor_link": null
+          }
+        }
+      },
+      "state": {
+        "state": "recovered",
+        "since": "2027-01-02T00:00:00Z",
+        "successor": "did:key:z6MkC"
+      }
+    },
+    {
+      "name": "not in this registry",
+      "entities": {},
+      "state": {
+        "state": "unlisted"
+      }
+    },
+    {
+      "name": "withdrawn and replaced: withdrawn wins",
+      "entities": {
+        "did:key:z6MkA": {
+          "eid": "did:key:z6MkA",
+          "level": "L0",
+          "withdrawn": true,
+          "withdrawn_at": "2027-01-02T03:00:46Z",
+          "lineage": {
+            "successor": "did:key:z6MkB",
+            "successor_link": {
+              "basis": "rotation",
+              "link": {
+                "created": "2027-01-02T00:00:00Z"
+              }
+            }
+          }
+        },
+        "did:key:z6MkB": {
+          "eid": "did:key:z6MkB",
+          "level": "L0",
+          "withdrawn": false,
+          "withdrawn_at": null,
+          "lineage": {
+            "successor": null,
+            "successor_link": null
+          }
+        }
+      },
+      "state": {
+        "state": "withdrawn",
+        "since": "2027-01-02T03:00:46Z"
+      }
+    },
+    {
+      "name": "the next key cannot be read",
+      "entities": {
+        "did:key:z6MkA": {
+          "eid": "did:key:z6MkA",
+          "level": "L0",
+          "withdrawn": false,
+          "withdrawn_at": null,
+          "lineage": {
+            "successor": "did:key:z6MkB",
+            "successor_link": {
+              "basis": "rotation",
+              "link": {
+                "created": "2027-01-02T00:00:00Z"
+              }
+            }
+          }
+        }
+      },
+      "state": {
+        "state": "unknown"
+      }
+    },
+    {
+      "name": "the registry is down",
+      "entities": {
+        "did:key:z6MkA": "down"
+      },
+      "state": {
+        "state": "unknown"
+      }
+    },
+    {
+      "name": "no word about withdrawal",
+      "entities": {
+        "did:key:z6MkA": {
+          "eid": "did:key:z6MkA",
+          "level": "L0",
+          "withdrawn_at": null,
+          "lineage": {
+            "successor": null,
+            "successor_link": null
+          }
+        }
+      },
+      "state": {
+        "state": "unknown"
+      }
+    },
+    {
+      "name": "withdrawn is not true or false",
+      "entities": {
+        "did:key:z6MkA": {
+          "eid": "did:key:z6MkA",
+          "level": "L0",
+          "withdrawn": "false",
+          "withdrawn_at": null,
+          "lineage": {
+            "successor": null,
+            "successor_link": null
+          }
+        }
+      },
+      "state": {
+        "state": "unknown"
+      }
+    },
+    {
+      "name": "no lineage",
+      "entities": {
+        "did:key:z6MkA": {
+          "eid": "did:key:z6MkA",
+          "level": "L0",
+          "withdrawn": false,
+          "withdrawn_at": null
+        }
+      },
+      "state": {
+        "state": "unknown"
+      }
+    },
+    {
+      "name": "replaced, and not said how",
+      "entities": {
+        "did:key:z6MkA": {
+          "eid": "did:key:z6MkA",
+          "level": "L0",
+          "withdrawn": false,
+          "withdrawn_at": null,
+          "lineage": {
+            "successor": "did:key:z6MkB",
+            "successor_link": null
+          }
+        },
+        "did:key:z6MkB": {
+          "eid": "did:key:z6MkB",
+          "level": "L0",
+          "withdrawn": false,
+          "withdrawn_at": null,
+          "lineage": {
+            "successor": null,
+            "successor_link": null
+          }
+        }
+      },
+      "state": {
+        "state": "unknown"
+      }
+    },
+    {
+      "name": "an answer for somebody else",
+      "entities": {
+        "did:key:z6MkA": {
+          "eid": "did:key:z6MkB",
+          "level": "L0",
+          "withdrawn": false,
+          "withdrawn_at": null,
+          "lineage": {
+            "successor": null,
+            "successor_link": null
+          }
+        }
+      },
+      "state": {
+        "state": "unknown"
+      }
+    },
+    {
+      "name": "not an entity",
+      "entities": {
+        "did:key:z6MkA": null
+      },
+      "state": {
+        "state": "unknown"
+      }
+    },
+    {
+      "name": "rotations in a circle",
+      "entities": {
+        "did:key:z6MkA": {
+          "eid": "did:key:z6MkA",
+          "level": "L0",
+          "withdrawn": false,
+          "withdrawn_at": null,
+          "lineage": {
+            "successor": "did:key:z6MkB",
+            "successor_link": {
+              "basis": "rotation",
+              "link": {
+                "created": "2027-01-02T00:00:00Z"
+              }
+            }
+          }
+        },
+        "did:key:z6MkB": {
+          "eid": "did:key:z6MkB",
+          "level": "L0",
+          "withdrawn": false,
+          "withdrawn_at": null,
+          "lineage": {
+            "successor": "did:key:z6MkA",
+            "successor_link": {
+              "basis": "rotation",
+              "link": {
+                "created": "2027-01-02T00:00:00Z"
+              }
+            }
+          }
+        }
+      },
+      "state": {
+        "state": "unknown"
+      }
+    }
+  ]
+}
